@@ -589,6 +589,9 @@ module.exports = {
           id: piece.aposDocId,
           title: piece.title,
           startsAt: piece.start.toISOString(),
+          allDay: Boolean(piece.allDay),
+          startDate: piece.startDate || instantToLocal(piece.start).date,
+          endDate: piece.endDate || piece.startDate || instantToLocal(piece.start).date,
           announceFrom: piece.announceFrom
             ? new Date(localToInstant(piece.announceFrom, '00:00')).toISOString()
             : new Date(piece.start.getTime() - 14 * 86400000).toISOString(),

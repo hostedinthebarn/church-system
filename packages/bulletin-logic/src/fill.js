@@ -47,6 +47,18 @@ export function whenText(instant) {
   return `${p.weekday}, ${p.month} ${p.day} at ${time}`;
 }
 
+// An all-day event has no time to print: "Sat, Dec 19", or "Sat, Dec 19 to
+// Mon, Dec 21" when it runs over several days.
+export function daysText(startDate, endDate) {
+  const day = date => {
+    const { y, m, d } = parts(date);
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric'
+    }).format(new Date(Date.UTC(y, m - 1, d)));
+  };
+  return endDate && endDate > startDate ? `${day(startDate)} to ${day(endDate)}` : day(startDate);
+}
+
 // ---- Typed text ------------------------------------------------------------
 
 // What the office types: blank-line separated paragraphs, and lines starting
@@ -137,7 +149,7 @@ export function fillEvents({ events = [], printDate, choices = {} }) {
       return {
         id: e.id,
         title: e.title,
-        when: whenText(e.startsAt),
+        when: e.allDay ? daysText(e.startDate, e.endDate) : whenText(e.startsAt),
         location: e.location || '',
         status: e.status,
         statusLabel: STATUS_LABEL[e.status] || '',
