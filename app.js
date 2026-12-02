@@ -50,6 +50,19 @@ require('apostrophe')({
         } ]
       }
     },
+    // The Apostrophe MCP (LGC-55): Claude drafts as the signed-in person, capped at
+    // contributor. Every church value comes from the site config. The member tools
+    // are on for demo data only: they refuse to run unless church-demo says so.
+    '@hostedinthebarn/apostrophe-mcp': {
+      options: {
+        timeZone: site.timeZone,
+        content: { timeZone: site.timeZone },
+        oauth: { siteName: site.shortName, loginUrl: '/sign-in' },
+        tasksModule: 'tasks',
+        memberTools: true,
+        demoModule: 'church-demo'
+      }
+    },
     'church-site': { options: { site } },
     theme: {},
     'church-signin': {},
