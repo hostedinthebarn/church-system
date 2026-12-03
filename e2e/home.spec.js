@@ -22,20 +22,29 @@ test.describe('phone, signed out', () => {
     }
   });
 
-  test('Member sign-in is beside the menu button, above the fold, without opening the menu', async ({ page }) => {
+  // Gary, 2026-12-03 (LGC-115): on a phone Member sign-in is in the menu only;
+  // the button beside the menu button is desktop's.
+  test('on a phone Member sign-in is in the menu, not beside the menu button', async ({ page }) => {
     await page.goto('/');
-    const signIn = page.locator('.site-header-actions').getByRole('link', { name: 'Member sign-in' });
     const menu = page.getByRole('button', { name: 'Menu' });
-    await expect(signIn).toBeVisible();
+    await expect(page.locator('.site-header-actions').getByRole('link', { name: 'Member sign-in' })).toBeHidden();
     await expect(menu).toBeVisible();
-    const a = await signIn.boundingBox();
-    const b = await menu.boundingBox();
-    expect(a.y + a.height).toBeLessThan(800);
-    expect(Math.abs(a.y - b.y)).toBeLessThan(a.height);
-    expect(a.height).toBeGreaterThanOrEqual(44);
-    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect((await menu.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#main-nav')).toBeHidden();
+    await menu.click();
+    await expect(page.locator('#main-nav').getByRole('link', { name: 'Member sign-in' })).toBeVisible();
   });
+
+  for (const width of [ 320, 390 ]) {
+    test(`the header fits at ${width} px: logo and menu button, no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox();
+      expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
 
   test('the menu opens and closes by keyboard and lists the links', async ({ page }) => {
     await page.goto('/');
@@ -68,6 +77,15 @@ test.describe('phone, signed out', () => {
     await expect(page.getByRole('link', { name: /Sign up for the email list/ })).toHaveAttribute('href', /^https:\/\/[a-z0-9.-]+\.list-manage\.com\//);
     await expect(page.getByRole('heading', { level: 3 })).not.toHaveCount(0);
     await expect(page.locator('footer')).toContainText('Wednesday Bible class');
+  });
+
+  test('the footer has a Quick Links column and no building strip without an upload (LGC-115)', async ({ page }) => {
+    await page.goto('/');
+    const links = page.locator('footer').getByRole('navigation').or(page.locator('footer ul[aria-labelledby="footer-links-h"]'));
+    await expect(page.locator('footer').getByRole('heading', { name: 'Quick Links' })).toBeVisible();
+    await expect(links.first().getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/calendar');
+    await expect(links.first().getByRole('link', { name: 'Member sign-in' })).toHaveAttribute('href', '/sign-in');
+    await expect(page.locator('.home-building')).toHaveCount(0);
   });
 
   test('has no axe violations', async ({ page }) => {
