@@ -718,6 +718,8 @@ legend { padding: 0 0.4rem; font-weight: 700; }
   color: var(--church-ink);
   font-family: var(--church-font-heading);
   font-weight: 500;
+  // About 22px like the legacy page's links (LGC-100 gap list, item 3).
+  font-size: 1.375rem;
 }
 
 .home-quick svg { width: 60px; height: 60px; }
@@ -1121,8 +1123,18 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 .home-player p { margin-top: 0; }
 .home-player p:last-child { margin-bottom: 0; }
 
-.home-signup { padding: 4.5rem 1rem; }
+.home-signup { padding: 4.5rem 1rem; background-position: center; background-size: cover; }
 .home-signup h2 { font-size: clamp(1.6rem, 3.5vw, 2.2rem); }
+// With a picture, the brand colour sits over it so the white text keeps its contrast.
+.home-signup.has-photo { position: relative; isolation: isolate; }
+.home-signup.has-photo::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--church-brand);
+  opacity: 0.82;
+}
 
 // The header in one row on desktop: logo, the menu, then the sign-in button.
 
@@ -1184,8 +1196,10 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 // ---------- home page parity with the current site (LGC-100) ----------
 
 // The header floats over the hero on the home page like the legacy page's:
-// a light band (white at 30%, blurred) so the photo stays bright, the logo
-// straight on it, light white text with a soft shadow. Without JavaScript it
+// a translucent band (brand-dark purple at 55%, blurred) so the photo still
+// shows through but the white text keeps 5:1 or better even over a white
+// photo (measured in GEN-422: the old white 30% band gave 1.6:1 to 2.5:1),
+// the logo straight on it, white text with a soft shadow. Without JavaScript it
 // scrolls away with the page; with it (js-float) it is fixed under the demo
 // banner, slides away on scroll and comes back at the top (theme index.js).
 .site-header.is-overlay {
@@ -1194,7 +1208,7 @@ legend { padding: 0 0.4rem; font-weight: 700; }
   right: 0;
   z-index: 5;
   border-bottom: 0;
-  background: rgba(255, 255, 255, 0.3);
+  background: rgba(30, 10, 40, 0.55);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   color: #fff;
@@ -1230,6 +1244,15 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 }
 .site-header.is-overlay .menu-btn svg { stroke-width: 1.5; }
 .site-header.is-overlay :focus-visible { outline-color: #fff; box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.35); }
+
+// The uploaded logo is purple on transparent, so over the dark band it sits on
+// a white chip and stays readable whatever the photo is.
+.site-header.is-overlay .church-home {
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #fff;
+  text-shadow: none;
+}
 
 // The home hero starts under the floating header.
 .home .home-hero { padding-top: 7rem; }
