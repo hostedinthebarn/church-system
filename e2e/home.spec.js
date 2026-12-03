@@ -22,20 +22,29 @@ test.describe('phone, signed out', () => {
     }
   });
 
-  test('Member sign-in is beside the menu button, above the fold, without opening the menu', async ({ page }) => {
+  // Gary, 2026-12-03 (LGC-115): on a phone Member sign-in is in the menu only;
+  // the button beside the menu button is desktop's.
+  test('on a phone Member sign-in is in the menu, not beside the menu button', async ({ page }) => {
     await page.goto('/');
-    const signIn = page.locator('.site-header-actions').getByRole('link', { name: 'Member sign-in' });
     const menu = page.getByRole('button', { name: 'Menu' });
-    await expect(signIn).toBeVisible();
+    await expect(page.locator('.site-header-actions').getByRole('link', { name: 'Member sign-in' })).toBeHidden();
     await expect(menu).toBeVisible();
-    const a = await signIn.boundingBox();
-    const b = await menu.boundingBox();
-    expect(a.y + a.height).toBeLessThan(800);
-    expect(Math.abs(a.y - b.y)).toBeLessThan(a.height);
-    expect(a.height).toBeGreaterThanOrEqual(44);
-    expect(b.height).toBeGreaterThanOrEqual(44);
+    expect((await menu.boundingBox()).height).toBeGreaterThanOrEqual(44);
     await expect(page.locator('#main-nav')).toBeHidden();
+    await menu.click();
+    await expect(page.locator('#main-nav').getByRole('link', { name: 'Member sign-in' })).toBeVisible();
   });
+
+  for (const width of [ 320, 390 ]) {
+    test(`the header fits at ${width} px: logo and menu button, no horizontal scroll`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/');
+      const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox();
+      expect(menu.x + menu.width).toBeLessThanOrEqual(width);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    });
+  }
 
   test('the menu opens and closes by keyboard and lists the links', async ({ page }) => {
     await page.goto('/');

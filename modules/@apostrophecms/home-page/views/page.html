@@ -149,6 +149,7 @@
     {% if page.buildingImage %}
       <section class="home-building" aria-label="{{ page.buildingAlt or __t('church:homeBuildingAlt') }}">
         <img src="{{ apos.attachment.url(page.buildingImage, { size: 'full' }) }}" alt="{{ page.buildingAlt or __t('church:homeBuildingAlt') }}" loading="lazy">
+        {% if info.address %}<a class="home-building-address" href="https://maps.google.com/?q={{ info.address | urlencode }}">{{ info.address }}</a>{% endif %}
       </section>
     {% endif %}
   </main>
