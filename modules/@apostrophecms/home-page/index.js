@@ -84,6 +84,19 @@ module.exports = {
         label: 'church:homeSignupImageLabel',
         help: 'church:homeSignupImageHelp'
       },
+      // The building strip above the footer: an upload, like the others.
+      // Without one there is no strip.
+      buildingImage: {
+        type: 'attachment',
+        fileGroup: 'images',
+        label: 'church:homeBuildingImageLabel',
+        help: 'church:homeBuildingImageHelp'
+      },
+      buildingAlt: {
+        type: 'string',
+        label: 'church:homeBuildingAltLabel',
+        help: 'church:homeEmptyHelp'
+      },
       latestTitle: {
         type: 'string',
         label: 'church:homeLatestTitle',
@@ -126,7 +139,7 @@ module.exports = {
       },
       latest: {
         label: 'church:homeGroupLatest',
-        fields: [ 'latestTitle', 'latestUrl', 'latestBlurb', 'latestImage', 'latestQuote', 'signupImage' ]
+        fields: [ 'latestTitle', 'latestUrl', 'latestBlurb', 'latestImage', 'latestQuote', 'signupImage', 'buildingImage', 'buildingAlt' ]
       }
     }
   },

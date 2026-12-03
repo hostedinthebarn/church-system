@@ -801,7 +801,7 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 
 .home-footer-cols {
   display: grid;
-  grid-template-columns: 1.3fr 1fr 1.2fr;
+  grid-template-columns: 1.3fr 1fr 0.9fr 1.2fr;
   gap: 2rem;
   max-width: 70rem;
   margin: 0 auto;
@@ -1339,3 +1339,18 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 @media (min-width: 1360px) { .header-social { display: flex; } }
 // On the purple footer the square is white with a purple glyph.
 .home-footer .social-icons a { color: var(--church-brand); background: #fff; }
+
+// The building strip above the footer (LGC-115): a wide picture, full width.
+.home-building { margin: 0; line-height: 0; }
+.home-building img { width: 100%; height: clamp(10rem, 28vw, 22rem); object-fit: cover; }
+
+// Type and spacing, to the option 1 mockup's values (LGC-115): sections breathe
+// 4rem top and bottom, the intro and quick links sit 3rem and 1.5rem apart.
+.home-wrap { padding-top: 4rem; padding-bottom: 4rem; }
+.home-intro { margin-top: 3rem; margin-bottom: 1.5rem; }
+.home-quick { margin-bottom: 4rem; }
+.home-footer { padding-top: 3.5rem; padding-bottom: 1.5rem; }
+.home-footer li { margin: 0.4rem 0; }
+@media (min-width: 861px) and (max-width: 1100px) {
+  .home-footer-cols { grid-template-columns: 1fr 1fr; }
+}

@@ -70,6 +70,15 @@ test.describe('phone, signed out', () => {
     await expect(page.locator('footer')).toContainText('Wednesday Bible class');
   });
 
+  test('the footer has a Quick Links column and no building strip without an upload (LGC-115)', async ({ page }) => {
+    await page.goto('/');
+    const links = page.locator('footer').getByRole('navigation').or(page.locator('footer ul[aria-labelledby="footer-links-h"]'));
+    await expect(page.locator('footer').getByRole('heading', { name: 'Quick Links' })).toBeVisible();
+    await expect(links.first().getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/calendar');
+    await expect(links.first().getByRole('link', { name: 'Member sign-in' })).toHaveAttribute('href', '/sign-in');
+    await expect(page.locator('.home-building')).toHaveCount(0);
+  });
+
   test('has no axe violations', async ({ page }) => {
     await page.goto('/');
     await noAxeViolations(page);
