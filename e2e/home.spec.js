@@ -4,6 +4,7 @@
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const site = require('../sites/la-grange/config.js');
 
 const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 const auth = name => path.join(__dirname, '.auth', `${name}.json`);
@@ -104,7 +105,7 @@ test('follow-us icons: header on wide screens, footer always (LGC-100)', async (
   await expect(page.locator('.header-social a')).toHaveCount(4);
   await expect(page.locator('.header-social a').first()).toBeVisible();
   await expect(page.locator('footer .footer-social a')).toHaveText([ /Facebook/, /Instagram/, /YouTube/, /Apple Podcasts/ ]);
-  await expect(page.locator('footer .footer-social').getByRole('link', { name: /Facebook/ })).toHaveAttribute('href', /facebook\.com/);
+  await expect(page.locator('footer .footer-social').getByRole('link', { name: /Facebook/ })).toHaveAttribute('href', site.social.facebook);
   const give = await page.locator('#main-nav .nav-give a').boundingBox();
   const signIn = await page.locator('.site-header-actions .church-signin').boundingBox();
   expect(Math.abs((give.y + give.height / 2) - (signIn.y + signIn.height / 2))).toBeLessThan(12);
