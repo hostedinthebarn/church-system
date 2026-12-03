@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDaysIso, isSunday, longDate, whenText, textToBlocks, fillServing, fillEvents, fillBirthdays
+  addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays
 } from '../src/index.js';
 
 test('dates', () => {
@@ -17,6 +17,12 @@ test('dates', () => {
 test('whenText is in Chicago time', () => {
   assert.equal(whenText('2026-11-22T00:30:00Z'), 'Sat, Nov 21 at 6:30 pm');
   assert.equal(whenText('2026-11-22T16:00:00Z'), 'Sun, Nov 22 at 10 am');
+});
+
+test('daysText: an all-day event prints its days and never a time', () => {
+  assert.equal(daysText('2026-12-19', '2026-12-21'), 'Sat, Dec 19 to Mon, Dec 21');
+  assert.equal(daysText('2026-12-19', '2026-12-19'), 'Sat, Dec 19');
+  assert.equal(daysText('2026-12-19'), 'Sat, Dec 19');
 });
 
 test('textToBlocks: paragraphs, lists, nothing else', () => {
@@ -77,6 +83,15 @@ test('fillServing: a monthly role (date null) covers both Sundays; unknown peopl
 
 const ev = (id, startsAt, extra = {}) => ({
   id, title: id, startsAt, announceFrom: '2026-11-01T00:00:00Z', isRegularService: false, status: 'scheduled', ...extra
+});
+
+test('fillEvents: an all-day event has no time', () => {
+  const events = [
+    ev('gospel', '2026-11-21T06:00:00Z', { allDay: true, startDate: '2026-11-21', endDate: '2026-11-23' }),
+    ev('meal', '2026-11-22T18:00:00Z')
+  ];
+  const { candidates } = fillEvents({ events, printDate: '2026-11-15' });
+  assert.deepEqual(candidates.map(c => c.when), [ 'Sat, Nov 21 to Mon, Nov 23', 'Sun, Nov 22 at 12 pm' ]);
 });
 
 test('fillEvents: public ticked, members-only unticked until the office ticks it', () => {

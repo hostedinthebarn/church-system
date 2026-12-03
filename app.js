@@ -15,10 +15,13 @@ require('apostrophe')({
       options: {
         port: process.env.PORT || 3000,
         // Behind a tunnel or proxy, listen on loopback only (CHURCH_ADDRESS=127.0.0.1)
-        // and trust the proxy's X-Forwarded-For (CHURCH_TRUST_PROXY=1), so the
+        // and trust one proxy hop (CHURCH_TRUST_PROXY=1), so the
         // sign-in rate limit counts real visitors, not the proxy. Both off by default.
         ...(process.env.CHURCH_ADDRESS ? { address: process.env.CHURCH_ADDRESS } : {}),
-        ...(process.env.CHURCH_TRUST_PROXY === '1' ? { trustProxy: true } : {}),
+        // One hop, not `true`: `true` believes the leftmost X-Forwarded-For entry,
+        // which a visitor can write, so rate limits could be dodged. One hop takes
+        // the last entry, which Cloudflare's edge appends (checked 2026-12-01).
+        ...(process.env.CHURCH_TRUST_PROXY === '1' ? { trustProxy: 1 } : {}),
         session: {
           secret: sessionSecret || 'poc-dev-only-not-a-secret',
           // Secure when the request came in over HTTPS (behind the tunnel, read from
@@ -48,6 +51,19 @@ require('apostrophe')({
           name: '@apostrophecms/event-page',
           label: 'Events'
         } ]
+      }
+    },
+    // The Apostrophe MCP (LGC-55): Claude drafts as the signed-in person, capped at
+    // contributor. Every church value comes from the site config. The member tools
+    // are on for demo data only: they refuse to run unless church-demo says so.
+    '@hostedinthebarn/apostrophe-mcp': {
+      options: {
+        timeZone: site.timeZone,
+        content: { timeZone: site.timeZone },
+        oauth: { siteName: site.shortName, loginUrl: '/sign-in' },
+        tasksModule: 'tasks',
+        memberTools: true,
+        demoModule: 'church-demo'
       }
     },
     'church-site': { options: { site } },

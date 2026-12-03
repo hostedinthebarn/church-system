@@ -209,6 +209,9 @@ test('once the church has real events, the calendar panel lists them and not the
   }));
   const potluck = await add({ title: 'Real potluck', startDate: '2026-11-18', place: 'Fellowship hall' });
   const elders = await add({ title: 'Real elders', startDate: '2026-11-19', publicEvent: false });
+  await add({
+    title: 'Real gospel meeting', dateType: 'consecutive', startDate: '2026-11-21', endDate: '2026-11-23', allDay: true
+  });
   await add({ title: 'Too far off', startDate: '2026-12-20' });
   const model = await apos.bulletin.model(req, DATE, await apos.bulletin.findWeek(req, DATE));
   const ids = () => model.sections.find(s => s.id === 'calendar').blocks[0].items.map(i => i.id);
@@ -218,6 +221,8 @@ test('once the church has real events, the calendar panel lists them and not the
   const text = JSON.stringify(model.sections.find(s => s.id === 'calendar'));
   assert.match(text, /Real potluck/);
   assert.match(text, /6:30 pm/, 'Chicago wall-clock time, whatever the server zone');
+  assert.match(text, /Sat, Nov 21 to Mon, Nov 23/, 'an all-day event prints its days');
+  assert.doesNotMatch(text, /12 am/);
   assert.doesNotMatch(text, /Too far off/);
   await apos.bulletin.save(req, DATE, { eventChoices: { [elders.aposDocId]: { membersOk: true } } });
   const ticked = await apos.bulletin.model(req, DATE, await apos.bulletin.findWeek(req, DATE));

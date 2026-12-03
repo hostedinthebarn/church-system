@@ -1,7 +1,7 @@
 export { SECTIONS, SERVING_ROLES, handFields, standingIds, withSwitches } from './sections.js';
 export { SHEET, PAGES, panelIds, checkLayout } from './layout.js';
 export {
-  addDaysIso, isSunday, longDate, whenText, textToBlocks, fillServing, fillEvents, fillBirthdays
+  addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays
 } from './fill.js';
 export { buildBulletin, viewFor, previousSunday } from './model.js';
 export {
