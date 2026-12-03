@@ -86,6 +86,11 @@ test('parity with the current site (LGC-100): four quick links, full mission, Be
     const box = await loc.boundingBox();
     expect(box.y + box.height).toBeLessThan(900);
   }
+  // The labels are about 22px like the legacy page's (GEN-422).
+  const labelPx = await quick.first().evaluate(
+    el => parseFloat(window.getComputedStyle(el).fontSize)
+  );
+  expect(labelPx).toBeGreaterThanOrEqual(21);
   await expect(page.locator('.home-card')).toHaveCount(4);
   await expect(page.locator('.home-card').nth(3)).toContainText('leave our mark on the places where we live');
   const together = page.locator('.home-together');

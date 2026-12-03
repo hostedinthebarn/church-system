@@ -418,6 +418,8 @@
   "rosterWarningCount": "{{count}} to check before publishing",
   "homeHeroImageLabel": "Hero photo",
   "homeHeroImageHelp": "A wide photo behind the heading. Without one, the band is the church's colour.",
+  "homeSignupImageLabel": "Email sign-up background picture",
+  "homeSignupImageHelp": "Shown faintly behind the email sign-up band. Without one, the band is plain purple.",
   "homeLatestImageLabel": "Latest Message picture",
   "homeLatestImageHelp": "Shown beside the Latest Message. Without one, the verse below is shown instead.",
   "homeLatestQuoteLabel": "Latest Message verse",

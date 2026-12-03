@@ -76,6 +76,14 @@ module.exports = {
           }
         }
       },
+      // The email sign-up band's background picture: an upload, like the
+      // others. Without one the band is plain brand purple.
+      signupImage: {
+        type: 'attachment',
+        fileGroup: 'images',
+        label: 'church:homeSignupImageLabel',
+        help: 'church:homeSignupImageHelp'
+      },
       latestTitle: {
         type: 'string',
         label: 'church:homeLatestTitle',
@@ -118,7 +126,7 @@ module.exports = {
       },
       latest: {
         label: 'church:homeGroupLatest',
-        fields: [ 'latestTitle', 'latestUrl', 'latestBlurb', 'latestImage', 'latestQuote' ]
+        fields: [ 'latestTitle', 'latestUrl', 'latestBlurb', 'latestImage', 'latestQuote', 'signupImage' ]
       }
     }
   },

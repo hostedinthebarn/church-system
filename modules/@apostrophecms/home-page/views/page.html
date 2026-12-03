@@ -108,7 +108,7 @@
     </section>
 
     {% if info.mailchimpUrl %}
-      <section class="home-signup" aria-labelledby="signup-h">
+      <section class="home-signup{% if page.signupImage %} has-photo{% endif %}" aria-labelledby="signup-h"{% if page.signupImage %} style="background-image: url('{{ apos.attachment.url(page.signupImage, { size: 'full' }) }}')"{% endif %}>
         <h2 id="signup-h">{{ __t('church:homeSignupTitle') }}</h2>
         <a class="btn light" href="{{ info.mailchimpUrl }}" rel="noopener" target="_blank">{{ __t('church:homeSignupButton') }} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span></a>
       </section>
