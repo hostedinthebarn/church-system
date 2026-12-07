@@ -93,6 +93,7 @@
         <div class="member-toolbar-inner toolbar-office">
           <p class="toolbar-group" id="office-tools">{{ __t('church:officeTools') }}</p>
           <ul aria-labelledby="office-tools">
+            {{ tab(here, '/calendar/edit', __t('church:officeNavEvents')) }}
             {{ tab(here, '/bulletin/this-week', __t('church:officeNavBulletin')) }}
             {{ tab(here, '/bulletin', __t('church:officeNavBulletins'), true) }}
             {{ tab(here, '/tasks', __t('church:tasksTitle')) }}
