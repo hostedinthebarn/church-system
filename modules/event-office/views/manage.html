@@ -1,0 +1,34 @@
+{% extends data.outerLayout %}
+
+{% block title %}{{ __t('church:evoPageTitle') }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="church-main evo" data-evo data-csrf="{{ data.csrfName }}" data-today="{{ data.today }}" data-locale="{{ data.locale }}" data-base="{{ data.prefix }}/calendar/edit">
+    <script type="application/json" data-evo-strings>{{ data.strings | safe }}</script>
+    <div class="evo-head">
+      <h1>{{ __t('church:evoPageTitle') }}</h1>
+      <p class="evo-help">{{ __t('church:evoPageHelp') }}</p>
+    </div>
+    <div class="evo-bar">
+      <div class="evo-nav">
+        <button type="button" class="btn ghost" data-evo-today>{{ __t('church:evoToday') }}</button>
+        <button type="button" class="evo-arrow" data-evo-prev aria-label="{{ __t('church:evoPrev') }}"><span aria-hidden="true">‹</span></button>
+        <button type="button" class="evo-arrow" data-evo-next aria-label="{{ __t('church:evoNext') }}"><span aria-hidden="true">›</span></button>
+        <h2 class="evo-label" data-evo-label aria-live="polite"></h2>
+      </div>
+      <div class="evo-actions">
+        <div class="evo-switch" role="group" aria-label="{{ __t('church:evoViewLabel') }}">
+          <button type="button" class="evo-view" data-evo-view="month" aria-pressed="true">{{ __t('church:evoMonth') }}</button>
+          <button type="button" class="evo-view" data-evo-view="week" aria-pressed="false">{{ __t('church:evoWeek') }}</button>
+        </div>
+        <button type="button" class="btn" data-evo-new>+ {{ __t('church:evoNew') }}</button>
+      </div>
+    </div>
+    <p class="evo-message" data-evo-message role="status"></p>
+    <div class="evo-grid" data-evo-grid></div>
+    <p class="evo-admin">{{ __t('church:evoAdmin') }}</p>
+
+    <dialog class="evo-dialog" data-evo-dialog aria-labelledby="evo-dialog-title"></dialog>
+  </main>
+  <script src="{{ data.prefix }}/calendar/edit/client.js" defer></script>
+{% endblock %}

@@ -9,12 +9,13 @@
     <h1>{{ __t('church:calTitle') }}</h1>
     <p><a href="{{ data.prefix }}/calendar/subscribe">{{ __t('church:calSubscribeTitle') }}</a></p>
 
+    {# The same bar as the office's editor (LGC-118): Today, the arrows, the month. #}
     <nav class="cal-nav" aria-label="{{ __t('church:calMonthNav') }}">
-      {% if data.prevUrl %}<a class="btn ghost" rel="prev" href="{{ data.prefix }}{{ data.prevUrl }}">{{ __t('church:calPrev') }}</a>{% else %}<span></span>{% endif %}
+      {% if data.todayUrl %}<a class="btn ghost" href="{{ data.prefix }}{{ data.todayUrl }}">{{ __t('church:evoToday') }}<span class="visually-hidden"> ({{ __t('church:calThisMonth') }})</span></a>{% endif %}
+      {% if data.prevUrl %}<a class="cal-arrow" rel="prev" href="{{ data.prefix }}{{ data.prevUrl }}"><span aria-hidden="true">‹</span><span class="visually-hidden">{{ __t('church:calPrev') }}</span></a>{% endif %}
+      {% if data.nextUrl %}<a class="cal-arrow" rel="next" href="{{ data.prefix }}{{ data.nextUrl }}"><span aria-hidden="true">›</span><span class="visually-hidden">{{ __t('church:calNext') }}</span></a>{% endif %}
       <h2 class="cal-month">{{ data.title }}</h2>
-      {% if data.nextUrl %}<a class="btn ghost" rel="next" href="{{ data.prefix }}{{ data.nextUrl }}">{{ __t('church:calNext') }}</a>{% else %}<span></span>{% endif %}
     </nav>
-    {% if data.todayUrl %}<p><a href="{{ data.prefix }}{{ data.todayUrl }}">{{ __t('church:calThisMonth') }}</a></p>{% endif %}
 
     {% if data.empty %}<p role="status">{{ __t('church:calNoEvents') }}</p>{% endif %}
     {% if not data.signedIn %}
@@ -50,8 +51,8 @@
           <tr>
             {% for day in week %}
               <td class="{% if not day.inMonth %}outside{% endif %}"{% if day.isToday %} aria-current="date"{% endif %}>
+                <span class="cal-day">{{ day.day }}</span>
                 {% if day.inMonth %}
-                  <span class="cal-day">{{ day.day }}</span>
                   {% if day.events.length %}
                     <ul class="plain">
                       {% for event in day.events %}

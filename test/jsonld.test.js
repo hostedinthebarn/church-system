@@ -209,7 +209,64 @@ test('an Event carries inLanguage when the page has a locale', () => {
 });
 
 test('an event with no place of its own is at the church', () => {
-  const node = eventNode(piece({ place: '' }), { ...ctx, churchName: 'A Church' });
+  const node = eventNode(piece({ place: '' }), {
+    ...ctx,
+    churchName: 'A Church'
+  });
   assert.equal(node.location.name, 'A Church');
   assert.equal(node.location.address.postalCode, '78000');
+});
+
+// Gary, 2026-12-07: a repeating event is one Event, on its next occurrence.
+test('a repeating event is marked up once: its next occurrence, plus any cancelled one', () => {
+  const rule = JSON.stringify({
+    freq: 'weekly',
+    start: '2026-11-04',
+    time: '18:00',
+    durationMinutes: 60
+  });
+  const occurrence = (date, extra = {}) => piece({
+    title: 'Choir practice',
+    eventGroupId: 'g1',
+    seriesRule: rule,
+    ruleDate: date,
+    startDate: date,
+    isClone: date !== '2026-11-04',
+    ...extra
+  });
+  const on = {
+    ...ctx,
+    today: '2026-12-07'
+  };
+  // Monday 7 Dec: the next Wednesday is the 9th.
+  assert.equal(eventNode(occurrence('2026-12-02'), on), null);
+  assert.ok(eventNode(occurrence('2026-12-09'), on));
+  assert.equal(eventNode(occurrence('2026-12-16'), on), null);
+  assert.equal(eventNode(occurrence('2026-11-04'), on), null);
+  // A cancelled one is still news.
+  assert.equal(eventNode(occurrence('2026-12-16', { status: 'cancelled' }), on).eventStatus, 'https://schema.org/EventCancelled');
+  // Moved to the Thursday: it keeps its rule date, so it is still the lead.
+  assert.ok(eventNode(occurrence('2026-12-09', { startDate: '2026-12-10' }), on));
+  // On the day itself it is still the next one.
+  assert.ok(eventNode(occurrence('2026-12-09'), {
+    ...ctx,
+    today: '2026-12-09'
+  }));
+  // An ended series marks nothing up.
+  const ended = JSON.stringify({
+    freq: 'weekly',
+    start: '2026-01-07',
+    time: '18:00',
+    until: '2026-03-25'
+  });
+  assert.equal(eventNode(occurrence('2026-03-25', { seriesRule: ended }), on), null);
+  // No readable rule: only the series' first record.
+  assert.ok(eventNode(occurrence('2026-11-04', { seriesRule: 'not json' }), on));
+  assert.equal(eventNode(occurrence('2026-12-09', { seriesRule: undefined }), on), null);
+  // A series that starts months from now is marked on its first occurrence.
+  const later = JSON.stringify({ freq: 'weekly', start: '2027-06-02', time: '18:00' });
+  assert.ok(eventNode(occurrence('2027-06-02', { seriesRule: later }), on));
+  assert.equal(eventNode(occurrence('2027-06-09', { seriesRule: later }), on), null);
+  // A one-off is unaffected.
+  assert.ok(eventNode(piece(), on));
 });

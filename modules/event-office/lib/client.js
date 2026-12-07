@@ -1,0 +1,783 @@
+/* global document, window, fetch, history, location, Intl */
+// The office calendar editor's script (LGC-118), served at
+// /calendar/edit/client.js. Draws a month or week, and opens a dialog to add,
+// see, edit, cancel or delete an event. A change to a repeating event asks
+// "this event / this and following / all events" when the server says it can.
+(function () {
+  'use strict';
+  const root = document.querySelector('[data-evo]');
+  if (!root) {
+    return;
+  }
+  const S = JSON.parse(root.querySelector('[data-evo-strings]').textContent);
+  const base = root.getAttribute('data-base');
+  const csrf = root.getAttribute('data-csrf');
+  const locale = root.getAttribute('data-locale') || 'en';
+  const today = root.getAttribute('data-today');
+  const grid = root.querySelector('[data-evo-grid]');
+  const label = root.querySelector('[data-evo-label]');
+  const message = root.querySelector('[data-evo-message]');
+  const dialog = root.querySelector('[data-evo-dialog]');
+
+  const params = new URLSearchParams(location.search);
+  const state = {
+    view: params.get('view') === 'week' ? 'week' : 'month',
+    date: /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : today,
+    events: []
+  };
+  let opener = null;
+
+  // ---- dates: 'YYYY-MM-DD' strings, worked on at noon UTC ------------------
+  const toDate = s => new Date(`${s}T12:00:00Z`);
+  const iso = d => d.toISOString().slice(0, 10);
+  const addDays = (s, n) => {
+    const d = toDate(s);
+    d.setUTCDate(d.getUTCDate() + n);
+    return iso(d);
+  };
+  const addMonths = (s, n) => {
+    const d = toDate(s);
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() + n);
+    return iso(d);
+  };
+  const weekStart = s => addDays(s, -toDate(s).getUTCDay());
+  const fmt = (s, opts) => new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC',
+    ...opts
+  }).format(toDate(s));
+  const weekdayName = s => fmt(s, { weekday: 'long' });
+  const timeText = hhmm => {
+    if (!hhmm) {
+      return '';
+    }
+    const [ h, m ] = hhmm.split(':').map(Number);
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: 'UTC',
+      hour: 'numeric',
+      minute: '2-digit'
+    }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
+  };
+  const t = (key, data) => String(S[key] || key).replace(/\{\{\s*(\w+)\s*\}\}/g, (all, name) => (data && name in data ? data[name] : ''));
+  const nthText = s => {
+    const n = Math.ceil(toDate(s).getUTCDate() / 7);
+    return t(n >= 5 ? 'evoNthLast' : `evoNth${n}`);
+  };
+  const repeatText = (pattern, s) => (pattern === 'nth-weekday'
+    ? t('evoRepeatMonthly', {
+      nth: nthText(s),
+      day: weekdayName(s)
+    })
+    : t('evoRepeatWeekly', { day: weekdayName(s) }));
+
+  // ---- talking to the server ----------------------------------------------
+  function token() {
+    const m = document.cookie.split('; ').filter(c => c.indexOf(`${csrf}=`) === 0)[0];
+    return m ? decodeURIComponent(m.split('=')[1]) : '';
+  }
+  async function call(pathName, payload) {
+    const r = await fetch(base + pathName, {
+      method: payload ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      headers: payload
+        ? {
+          'Content-Type': 'application/json',
+          'X-XSRF-TOKEN': token()
+        }
+        : {},
+      body: payload ? JSON.stringify(payload) : undefined
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const error = new Error(j.message || String(r.status));
+      error.field = j.field;
+      throw error;
+    }
+    return j;
+  }
+  let sayTimer = null;
+  const say = (text, { sticky = false } = {}) => {
+    message.textContent = text;
+    window.clearTimeout(sayTimer);
+    if (!sticky) {
+      sayTimer = window.setTimeout(() => {
+        message.textContent = '';
+      }, 5000);
+    }
+  };
+
+  // ---- the calendar -------------------------------------------------------
+  function bounds() {
+    if (state.view === 'week') {
+      const from = weekStart(state.date);
+      return {
+        from,
+        to: addDays(from, 6)
+      };
+    }
+    const first = `${state.date.slice(0, 7)}-01`;
+    const from = weekStart(first);
+    const lastOfMonth = addDays(addMonths(first, 1), -1);
+    return {
+      from,
+      to: addDays(weekStart(lastOfMonth), 6)
+    };
+  }
+  async function load() {
+    const { from, to } = bounds();
+    history.replaceState(null, '', `${base}?view=${state.view}&date=${state.date}`);
+    root.querySelectorAll('[data-evo-view]').forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('data-evo-view') === state.view)));
+    label.textContent = state.view === 'month'
+      ? fmt(state.date, {
+        month: 'long',
+        year: 'numeric'
+      })
+      : `${fmt(from, {
+        month: 'short',
+        day: 'numeric'
+      })} – ${fmt(to, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric'
+      })}`;
+    grid.setAttribute('aria-busy', 'true');
+    try {
+      state.events = (await call(`/range?from=${from}&to=${to}`)).events;
+      draw(from, to);
+    } catch (error) {
+      say(`${t('evoFailed')} ${error.message}`, { sticky: true });
+    }
+    grid.removeAttribute('aria-busy');
+  }
+  function onDay(day) {
+    return state.events
+      .filter(e => e.startDate <= day && e.endDate >= day)
+      .sort((a, b) => (a.allDay === b.allDay ? (a.startTime < b.startTime ? -1 : 1) : (a.allDay ? -1 : 1)));
+  }
+  function el(tag, attrs, ...kids) {
+    const node = document.createElement(tag);
+    for (const [ k, v ] of Object.entries(attrs || {})) {
+      if (v === false || v === null || v === undefined) {
+        continue;
+      }
+      if (k === 'class') {
+        node.className = v;
+      } else if (k === 'text') {
+        node.textContent = v;
+      } else if (k.startsWith('on')) {
+        node.addEventListener(k.slice(2), v);
+      } else {
+        node.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    for (const kid of kids) {
+      if (kid) {
+        node.append(kid);
+      }
+    }
+    return node;
+  }
+  function chip(e) {
+    const cls = [ 'evo-chip' ];
+    if (e.status === 'cancelled') {
+      cls.push('is-cancelled');
+    }
+    if (!e.published) {
+      cls.push('is-draft');
+    }
+    if (!e.publicEvent) {
+      cls.push('is-members');
+    }
+    if (e.allDay) {
+      cls.push('is-allday');
+    }
+    const extra = [];
+    if (e.status === 'cancelled') {
+      extra.push(t('evoCancelled'));
+    }
+    if (!e.published) {
+      extra.push(t('evoDraft'));
+    }
+    if (!e.publicEvent) {
+      extra.push(t('evoMembersTag'));
+    }
+    return el('button', {
+      type: 'button',
+      class: cls.join(' '),
+      'data-evo-event': e.id,
+      onclick: ev => {
+        opener = ev.currentTarget;
+        showEvent(e);
+      }
+    },
+    e.allDay
+      ? null
+      : el('span', {
+        class: 'evo-time',
+        text: timeText(e.startTime)
+      }),
+    el('span', {
+      class: 'evo-name',
+      text: e.title
+    }),
+    extra.length
+      ? el('span', {
+        class: 'visually-hidden',
+        text: ` (${extra.join(', ')})`
+      })
+      : null);
+  }
+  function addButton(day, text) {
+    return el('button', {
+      type: 'button',
+      class: 'evo-add',
+      'aria-label': t('evoAddOn', { date: fmt(day, { dateStyle: 'full' }) }),
+      onclick: ev => {
+        opener = ev.currentTarget;
+        showForm(null, day);
+      }
+    }, el('span', {
+      'aria-hidden': 'true',
+      text
+    }));
+  }
+  function draw(from, to) {
+    grid.textContent = '';
+    grid.className = `evo-grid is-${state.view}`;
+    const heads = el('div', {
+      class: 'evo-heads',
+      'aria-hidden': 'true'
+    });
+    for (let i = 0; i < 7; i++) {
+      const day = addDays(from, i);
+      heads.append(el('div', {
+        class: 'evo-headday',
+        text: state.view === 'week'
+          ? `${fmt(day, { weekday: 'short' })} ${fmt(day, { day: 'numeric' })}`
+          : fmt(day, { weekday: 'short' })
+      }));
+    }
+    grid.append(heads);
+    const list = el('ol', { class: 'evo-days' });
+    const max = state.view === 'month' ? 4 : 99;
+    for (let day = from; day <= to; day = addDays(day, 1)) {
+      const events = onDay(day);
+      const cls = [ 'evo-day' ];
+      if (day === today) {
+        cls.push('is-today');
+      }
+      if (state.view === 'month' && day.slice(0, 7) !== state.date.slice(0, 7)) {
+        cls.push('is-other');
+      }
+      const items = el('ul', { class: 'evo-events' });
+      events.slice(0, max).forEach(e => items.append(el('li', null, chip(e))));
+      const more = events.length > max
+        ? el('button', {
+          type: 'button',
+          class: 'evo-more',
+          text: t('evoMoreCount', { count: events.length - max }),
+          onclick: () => {
+            state.view = 'week';
+            state.date = day;
+            load();
+          }
+        })
+        : null;
+      list.append(el('li', {
+        class: cls.join(' '),
+        'data-day': day
+      },
+      el('div', { class: 'evo-dayhead' },
+        el('h3', {
+          class: 'evo-daynum',
+          'aria-label': fmt(day, { dateStyle: 'full' }),
+          text: state.view === 'week'
+            ? fmt(day, {
+              weekday: 'short',
+              day: 'numeric'
+            })
+            : fmt(day, { day: 'numeric' })
+        }),
+        addButton(day, '+')),
+      items,
+      more));
+    }
+    grid.append(list);
+  }
+
+  // ---- dialogs ------------------------------------------------------------
+  function open(title, ...body) {
+    dialog.textContent = '';
+    dialog.append(el('h2', {
+      id: 'evo-dialog-title',
+      text: title
+    }), ...body.filter(Boolean));
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+    const first = dialog.querySelector('[autofocus], input, select, textarea, button');
+    if (first) {
+      first.focus();
+    }
+  }
+  function close() {
+    if (dialog.open) {
+      dialog.close();
+    }
+  }
+  dialog.addEventListener('close', () => {
+    if (opener && document.contains(opener)) {
+      opener.focus();
+    }
+  });
+  dialog.addEventListener('click', ev => {
+    if (ev.target === dialog) {
+      close();
+    }
+  });
+
+  function whenText(e) {
+    const days = e.endDate > e.startDate
+      ? `${fmt(e.startDate, { dateStyle: 'full' })} – ${fmt(e.endDate, { dateStyle: 'full' })}`
+      : fmt(e.startDate, { dateStyle: 'full' });
+    return e.allDay ? `${days}, ${t('evoAllDay')}` : `${days}, ${timeText(e.startTime)} – ${timeText(e.endTime)}`;
+  }
+
+  function showEvent(e) {
+    const facts = el('dl', { class: 'evo-facts' });
+    const fact = (k, v) => {
+      if (v) {
+        facts.append(el('dt', { text: k }), el('dd', { text: v }));
+      }
+    };
+    fact(t('evoDate'), whenText(e));
+    fact(t('evoPlace'), e.place);
+    fact(t('evoRepeats'), e.series && e.repeat ? repeatText(e.repeat.pattern, e.startDate) : '');
+    fact(t('evoWhoSees'), e.publicEvent ? t('evoPublic') : t('evoMembers'));
+    const flags = [];
+    if (e.status === 'cancelled') {
+      flags.push(t('evoCancelled'));
+    }
+    if (e.status === 'changed') {
+      flags.push(t('evoChanged'));
+    }
+    if (!e.published) {
+      flags.push(t('evoDraft'));
+    }
+    const actions = el('div', { class: 'evo-buttons' },
+      el('button', {
+        type: 'button',
+        class: 'btn',
+        text: t('evoEdit'),
+        onclick: () => showForm(e)
+      }),
+      !e.published
+        ? el('button', {
+          type: 'button',
+          class: 'btn',
+          text: t('evoPublish'),
+          onclick: () => act('/publish', { id: e.id })
+        })
+        : null,
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: e.status === 'cancelled' ? t('evoRestore') : t('evoCancelEvent'),
+        onclick: () => withScope(e, 'evoScopeTitleCancel', '/status', {
+          id: e.id,
+          status: e.status === 'cancelled' ? 'scheduled' : 'cancelled'
+        })
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost danger',
+        text: t('evoDelete'),
+        onclick: () => confirmDelete(e)
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoClose'),
+        onclick: close
+      }));
+    open(e.title,
+      flags.length
+        ? el('p', {
+          class: 'evo-flags',
+          text: flags.join(' · ')
+        })
+        : null,
+      facts,
+      e.description
+        ? el('p', {
+          class: 'evo-desc',
+          text: e.description
+        })
+        : null,
+      actions);
+  }
+
+  function confirmDelete(e) {
+    if (e.series) {
+      return withScope(e, 'evoScopeTitleDelete', '/delete', { id: e.id });
+    }
+    open(t('evoDeleteConfirm', { title: e.title }),
+      el('div', { class: 'evo-buttons' },
+        el('button', {
+          type: 'button',
+          class: 'btn danger',
+          text: t('evoDelete'),
+          onclick: () => act('/delete', {
+            id: e.id,
+            scope: 'this'
+          })
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn ghost',
+          text: t('evoCancelForm'),
+          onclick: close
+        })));
+  }
+
+  // Asks "this / following / all" for a repeating event, then sends.
+  function withScope(e, titleKey, pathName, payload) {
+    if (!e.series) {
+      return act(pathName, {
+        ...payload,
+        scope: 'this'
+      });
+    }
+    return askScope(titleKey, [ 'this', 'following', 'all' ], scope => act(pathName, {
+      ...payload,
+      scope
+    }));
+  }
+  function askScope(titleKey, scopes, then) {
+    const names = {
+      this: 'evoScopeThis',
+      following: 'evoScopeFollowing',
+      all: 'evoScopeAll'
+    };
+    const fieldset = el('fieldset', { class: 'evo-scopes' },
+      el('legend', {
+        class: 'visually-hidden',
+        text: t(titleKey)
+      }));
+    scopes.forEach((s, i) => fieldset.append(el('label', null,
+      el('input', {
+        type: 'radio',
+        name: 'evo-scope',
+        value: s,
+        checked: i === 0
+      }),
+      ` ${t(names[s])}`)));
+    const form = el('form', {
+      method: 'dialog',
+      onsubmit: ev => {
+        ev.preventDefault();
+        then(form.querySelector('input[name="evo-scope"]:checked').value);
+      }
+    }, fieldset, el('div', { class: 'evo-buttons' },
+      el('button', {
+        type: 'submit',
+        class: 'btn',
+        text: t('evoOk')
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoCancelForm'),
+        onclick: close
+      })));
+    open(t(titleKey), form);
+  }
+
+  async function act(pathName, payload) {
+    try {
+      const result = await call(pathName, payload);
+      if (result.needsScope) {
+        return askScope('evoScopeTitleEdit', result.needsScope, scope => act(pathName, {
+          ...payload,
+          scope
+        }));
+      }
+      close();
+      say(t('evoSaved'));
+      await load();
+    } catch (error) {
+      const box = dialog.querySelector('[data-evo-error]');
+      if (dialog.open && box) {
+        box.textContent = error.message;
+        const field = error.field && dialog.querySelector(`[name="${error.field}"]`);
+        if (field) {
+          field.setAttribute('aria-invalid', 'true');
+          field.focus();
+        }
+      } else {
+        close();
+        say(`${t('evoFailed')} ${error.message}`);
+      }
+    }
+  }
+
+  // The add and edit form. `e` is null for a new event on `day`.
+  function showForm(e, day) {
+    const v = e || {
+      title: '',
+      startDate: day || state.date,
+      endDate: day || state.date,
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:00',
+      place: '',
+      description: '',
+      publicEvent: true,
+      regularService: false,
+      announceFrom: ''
+    };
+    let uid = 0;
+    const field = (labelText, input, hint) => {
+      uid++;
+      input.id = `evo-f${uid}`;
+      const hintNode = hint
+        ? el('span', {
+          class: 'evo-hint',
+          id: `evo-h${uid}`,
+          text: hint
+        })
+        : null;
+      if (hint) {
+        input.setAttribute('aria-describedby', `evo-h${uid}`);
+      }
+      return el('div', { class: 'evo-field' }, el('label', {
+        for: input.id,
+        text: labelText
+      }), input, hintNode);
+    };
+    const input = (name, type, value, extra) => el('input', {
+      name,
+      type,
+      value: value || '',
+      ...extra
+    });
+    const title = input('title', 'text', v.title, {
+      required: true,
+      autofocus: true,
+      maxlength: '200'
+    });
+    const date = input('startDate', 'date', v.startDate, { required: true });
+    const allDay = input('allDay', 'checkbox', '', { checked: v.allDay });
+    const start = input('startTime', 'time', v.startTime, { step: '300' });
+    const end = input('endTime', 'time', v.endTime, { step: '300' });
+    const times = el('div', { class: 'evo-row evo-times' }, field(t('evoStart'), start), field(t('evoEnd'), end));
+    const place = input('place', 'text', v.place, { maxlength: '200' });
+    const visibility = el('fieldset', { class: 'evo-radios' },
+      el('legend', { text: t('evoWhoSees') }),
+      el('label', null, el('input', {
+        type: 'radio',
+        name: 'publicEvent',
+        value: 'yes',
+        checked: v.publicEvent
+      }), ` ${t('evoPublic')}`),
+      el('label', null, el('input', {
+        type: 'radio',
+        name: 'publicEvent',
+        value: 'no',
+        checked: !v.publicEvent
+      }), ` ${t('evoMembers')}`));
+
+    // Repeats: a new event picks from plain words; an existing one shows its rule.
+    let repeat = null;
+    let ends = null;
+    let repeatBox;
+    if (!e) {
+      repeat = el('select', { name: 'repeat' });
+      const fillRepeat = () => {
+        const keep = repeat.value || 'none';
+        repeat.textContent = '';
+        [ [ 'none', t('evoRepeatNone') ], [ 'weekly', repeatText('weekly', date.value) ], [ 'nth-weekday', repeatText('nth-weekday', date.value) ] ]
+          .forEach(([ value, text ]) => repeat.append(el('option', {
+            value,
+            text,
+            selected: value === keep
+          })));
+      };
+      fillRepeat();
+      date.addEventListener('change', fillRepeat);
+      const endsSel = el('select', { name: 'repeatEnds' },
+        el('option', {
+          value: 'never',
+          text: t('evoEndsNever')
+        }),
+        el('option', {
+          value: 'until',
+          text: t('evoEndsOn')
+        }),
+        el('option', {
+          value: 'count',
+          text: t('evoEndsAfter')
+        }));
+      const until = input('repeatUntil', 'date', '');
+      const count = input('repeatCount', 'number', '10', {
+        min: '1',
+        max: '520'
+      });
+      const untilField = field(t('evoEndsOn'), until);
+      const countField = field(t('evoEndsAfter'), count);
+      ends = el('div', { class: 'evo-row evo-ends' }, field(t('evoEnds'), endsSel), untilField, countField);
+      const sync = () => {
+        ends.hidden = repeat.value === 'none';
+        untilField.hidden = endsSel.value !== 'until';
+        countField.hidden = endsSel.value !== 'count';
+      };
+      repeat.addEventListener('change', sync);
+      endsSel.addEventListener('change', sync);
+      sync();
+      repeatBox = el('div', null, field(t('evoRepeat'), repeat), ends);
+    } else if (e.series && e.repeat) {
+      repeatBox = el('p', {
+        class: 'evo-hint',
+        text: `${repeatText(e.repeat.pattern, e.startDate)}. ${t('evoRepeatFixed')}`
+      });
+    }
+
+    const endDate = input('endDate', 'date', v.endDate > v.startDate ? v.endDate : '');
+    const description = el('textarea', {
+      name: 'description',
+      rows: '3',
+      maxlength: '4000'
+    });
+    description.value = v.description || '';
+    const regular = input('regularService', 'checkbox', '', { checked: v.regularService });
+    const announce = input('announceFrom', 'date', v.announceFrom);
+    const moreBox = el('div', { class: 'evo-more-box' },
+      e && e.series ? null : field(t('evoEndDate'), endDate),
+      field(t('evoDescription'), description),
+      field(t('evoAnnounceFrom'), announce, t('evoAnnounceHelp')),
+      el('div', { class: 'evo-check' }, regular, el('label', {
+        for: 'evo-regular',
+        text: t('evoRegular')
+      }), el('span', {
+        class: 'evo-hint',
+        text: t('evoRegularHelp')
+      })));
+    regular.id = 'evo-regular';
+    const hasMore = Boolean(v.description || v.announceFrom || v.regularService || v.endDate > v.startDate);
+    moreBox.hidden = !hasMore;
+    const toggle = el('button', {
+      type: 'button',
+      class: 'evo-link',
+      'aria-expanded': String(hasMore),
+      text: hasMore ? t('evoFewerOptions') : t('evoMoreOptions'),
+      onclick: () => {
+        moreBox.hidden = !moreBox.hidden;
+        toggle.setAttribute('aria-expanded', String(!moreBox.hidden));
+        toggle.textContent = moreBox.hidden ? t('evoMoreOptions') : t('evoFewerOptions');
+      }
+    });
+    const syncTimes = () => {
+      times.hidden = allDay.checked;
+    };
+    allDay.addEventListener('change', syncTimes);
+    syncTimes();
+
+    const form = el('form', {
+      class: 'evo-form',
+      novalidate: true,
+      onsubmit: ev => {
+        ev.preventDefault();
+        form.querySelectorAll('[aria-invalid]').forEach(n => n.removeAttribute('aria-invalid'));
+        const event = {
+          title: title.value,
+          startDate: date.value,
+          endDate: endDate.value || date.value,
+          allDay: allDay.checked,
+          startTime: start.value,
+          endTime: end.value,
+          place: place.value,
+          description: description.value,
+          publicEvent: form.querySelector('input[name="publicEvent"]:checked').value === 'yes',
+          regularService: regular.checked,
+          announceFrom: announce.value
+        };
+        if (e) {
+          act('/update', {
+            id: e.id,
+            event
+          });
+        } else {
+          act('/create', {
+            ...event,
+            repeat: repeat.value,
+            repeatEnds: form.querySelector('[name="repeatEnds"]').value,
+            repeatUntil: form.querySelector('[name="repeatUntil"]').value,
+            repeatCount: form.querySelector('[name="repeatCount"]').value
+          });
+        }
+      }
+    },
+    field(t('evoTitle'), title),
+    el('div', { class: 'evo-row' }, field(t('evoDate'), date), el('div', { class: 'evo-check evo-allday' }, allDay, el('label', {
+      for: 'evo-allday',
+      text: t('evoAllDay')
+    }))),
+    times,
+    field(t('evoPlace'), place),
+    visibility,
+    repeatBox,
+    toggle,
+    moreBox,
+    el('p', {
+      class: 'evo-error',
+      'data-evo-error': true,
+      role: 'alert'
+    }),
+    el('div', { class: 'evo-buttons' },
+      el('button', {
+        type: 'submit',
+        class: 'btn',
+        text: t('evoSave')
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoCancelForm'),
+        onclick: close
+      })));
+    allDay.id = 'evo-allday';
+    open(e ? t('evoEdit') : t('evoNew'), form);
+  }
+
+  // ---- the bar ------------------------------------------------------------
+  root.querySelector('[data-evo-today]').addEventListener('click', () => {
+    state.date = today;
+    load();
+  });
+  root.querySelector('[data-evo-prev]').addEventListener('click', () => {
+    state.date = state.view === 'month' ? addMonths(state.date, -1) : addDays(state.date, -7);
+    load();
+  });
+  root.querySelector('[data-evo-next]').addEventListener('click', () => {
+    state.date = state.view === 'month' ? addMonths(state.date, 1) : addDays(state.date, 7);
+    load();
+  });
+  root.querySelectorAll('[data-evo-view]').forEach(b => b.addEventListener('click', () => {
+    state.view = b.getAttribute('data-evo-view');
+    load();
+  }));
+  root.querySelector('[data-evo-new]').addEventListener('click', ev => {
+    opener = ev.currentTarget;
+    showForm(null, state.view === 'month' && state.date.slice(0, 7) === today.slice(0, 7) ? today : state.date);
+  });
+  window.addEventListener('keydown', ev => {
+    if (dialog.open || ev.target.closest('input, textarea, select')) {
+      return;
+    }
+    if (ev.key === 't') {
+      state.date = today;
+      load();
+    }
+  });
+  load();
+}());
