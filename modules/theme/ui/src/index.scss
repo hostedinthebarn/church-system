@@ -559,9 +559,15 @@ legend { padding: 0 0.4rem; font-weight: 700; }
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1rem;
-  max-width: 70rem;
-  margin: 0 auto;
   padding: 0.5rem 1rem;
+}
+
+// Full width like the header, and on a wide screen the members' pages and the
+// office's sit on one row.
+@media (min-width: 861px) {
+  .member-toolbar { display: flex; flex-wrap: wrap; align-items: center; padding: 0 0.5rem; }
+  .member-toolbar-inner { padding: 0.5rem 1rem; }
+  .toolbar-office { padding-top: 0.5rem; }
 }
 
 .member-toolbar ul {
@@ -1224,30 +1230,47 @@ legend { padding: 0 0.4rem; font-weight: 700; }
   transform: translateY(calc(-100% - var(--banner-h, 0px)));
 }
 
-.site-header.is-overlay .church-name a,
-.site-header.is-overlay .header-who,
-.site-header.is-overlay .site-nav a {
+// .is-dark is on both: the shared look (white text, logo on a white chip).
+// Every other page: the same header as a solid band in the dark brand colour,
+// ending in the hero's wave (.page-wave), so the site reads as one design.
+.site-header.is-band {
+  border-bottom: 0;
+  background: var(--church-brand-dark);
+  color: #fff;
+}
+.page-wave {
+  display: block;
+  width: 100%;
+  height: 2rem;
+  margin-top: -1px;
+  color: var(--church-brand-dark);
+}
+
+.site-header.is-dark .church-name a,
+.site-header.is-dark .header-who,
+.site-header.is-dark .site-nav a {
   color: #fff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
-.site-header.is-overlay .site-nav a { font-weight: 400; }
-.site-header.is-overlay .site-nav a:hover { border-bottom-color: #fff; }
-.site-header.is-overlay .site-nav a[aria-current='page'] { border-bottom-color: #fff; font-weight: 400; }
-.site-header.is-overlay .church-signin,
-.site-header.is-overlay button.church-signin { color: var(--church-brand); background: #fff; }
+.site-header.is-dark .site-nav a { font-weight: 400; }
+.site-header.is-dark .site-nav a:hover { border-bottom-color: #fff; }
+.site-header.is-dark .site-nav a[aria-current='page'] { border-bottom-color: #fff; font-weight: 400; }
+.site-header.is-dark .tag.office { color: var(--church-brand); background: #fff; border-color: #fff; }
+.site-header.is-dark .church-signin,
+.site-header.is-dark button.church-signin { color: var(--church-brand); background: #fff; }
 // A thin three-line icon with no box.
-.site-header.is-overlay .menu-btn {
+.site-header.is-dark .menu-btn {
   color: #fff;
   background: transparent;
   border-color: transparent;
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
 }
-.site-header.is-overlay .menu-btn svg { stroke-width: 1.5; }
-.site-header.is-overlay :focus-visible { outline-color: #fff; box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.35); }
+.site-header.is-dark .menu-btn svg { stroke-width: 1.5; }
+.site-header.is-dark :focus-visible { outline-color: #fff; box-shadow: 0 0 0 6px rgba(0, 0, 0, 0.35); }
 
 // The uploaded logo is purple on transparent, so over the dark band it sits on
 // a white chip and stays readable whatever the photo is.
-.site-header.is-overlay .church-home {
+.site-header.is-dark .church-home {
   padding: 0.25rem 0.75rem;
   border-radius: 0.5rem;
   background: #fff;
@@ -1259,21 +1282,23 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 
 .site-header .church-signin { white-space: normal; }
 @media (min-width: 380px) { .site-header .church-signin { white-space: nowrap; } }
+// Full width on every page (it was a 70rem column on inner pages, so the menu
+// wrapped onto two lines on a desktop).
 @media (min-width: 861px) {
-  .site-header.is-overlay { padding-left: 1.5rem; padding-right: 1.5rem; }
-  .site-header.is-overlay .site-nav ul { flex-wrap: nowrap; }
-  .site-header.is-overlay .site-nav a { padding: 0 0.5rem; white-space: nowrap; }
-  .site-header.is-overlay .church-logo { width: 16rem; }
+  .site-header.is-dark { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .site-header.is-dark .site-nav ul { flex-wrap: nowrap; }
+  .site-header.is-dark .site-nav a { padding: 0 0.5rem; white-space: nowrap; }
+  .site-header.is-dark .church-logo { width: 16rem; }
 }
 @media (min-width: 1360px) {
-  .site-header.is-overlay .church-logo { width: 20rem; }
+  .site-header.is-dark .church-logo { width: 20rem; }
 }
 .menu-btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.5rem 0.7rem; }
 
 @media (max-width: 860px) {
-  .site-header.is-overlay .church-logo { width: 13rem; max-height: none; }
-  .site-header.is-overlay .site-nav { padding-bottom: 0.75rem; }
-  .site-header.is-overlay .site-nav ul { flex-direction: column; }
+  .site-header.is-dark .church-logo { width: 13rem; max-height: none; }
+  .site-header.is-dark .site-nav { padding-bottom: 0.75rem; }
+  .site-header.is-dark .site-nav ul { flex-direction: column; }
   .home .home-hero { min-height: 10rem; padding-top: 8rem; }
   .site-header.is-overlay .site-nav.open { background: rgba(30, 10, 40, 0.88); }
 }

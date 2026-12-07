@@ -25,7 +25,11 @@
   {% set info = apos.modules['church-site'].info(data.global) %}
   {# The sign-in button sits beside the menu button, outside the menu, so a
      returning member never has to open it (public-home-poc.md). #}
-  <header class="site-header{% if data.page and data.page.type == '@apostrophecms/home-page' %} is-overlay{% endif %}">
+  {# The home page's header floats over the hero photo; every other page gets the
+     same look as a solid dark band ending in the hero's wave. Signed in, the home
+     header is the band too: floating, it covered the members' toolbar (LGC-117). #}
+  {% set isHome = data.page and data.page.type == '@apostrophecms/home-page' %}
+  <header class="site-header is-dark {% if isHome and not data.user %}is-overlay{% else %}is-band{% endif %}">
     <div class="site-header-bar">
       {% if data.global.logo %}
         <a class="church-home" href="{{ data.prefix }}/"><img class="church-logo" src="{{ apos.attachment.url(data.global.logo, { size: 'full' }) }}" alt="{{ data.global.logoAlt or site.name }}"></a>
@@ -74,6 +78,7 @@
       </ul>
     </nav>
   </header>
+  {% if not isHome %}<svg class="page-wave" viewBox="0 0 1440 40" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 0 H1440 V14 Q 1080 34 720 20 T 0 22 Z" fill="currentColor"/></svg>{% endif %}
   {% if data.user %}
     <nav class="member-toolbar" aria-label="{{ __t('church:memberToolbar') }}">
       <div class="member-toolbar-inner">
