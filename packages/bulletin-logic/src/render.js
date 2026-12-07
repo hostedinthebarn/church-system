@@ -112,6 +112,9 @@ export function sheetCss({ sheet = SHEET } = {}) {
 :root { --gold: #c9a227; --ink: #1a1a1a; --paper: #fff; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 10pt/1.3 ${FONT_BODY}; color: var(--ink); background: var(--paper); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+/* The sheet sets its own type, so a page it is drawn inside (the editor's
+   preview) can't change the size of the text and throw off the panel-fit check. */
+.sheet-page { font: 10pt/1.3 ${FONT_BODY}; color: var(--ink); text-align: left; }
 .sheet-page { display: grid; width: ${sheet.widthIn}in; height: ${sheet.heightIn}in; overflow: hidden; break-after: page; }
 .sheet-page--outside { page: outside; }
 .sheet-page--inside { page: inside; break-after: auto; }
@@ -119,9 +122,9 @@ body { margin: 0; font: 10pt/1.3 ${FONT_BODY}; color: var(--ink); background: va
 .panel__body { height: calc(${sheet.heightIn}in - ${pad * 2}in); overflow: hidden; }
 .band { margin: 0.12in 0 0.05in; padding: 2px 6px; background: var(--gold); color: var(--ink); font: 700 10.5pt/1.3 ${FONT_HEADING}; text-transform: uppercase; letter-spacing: 0.04em; }
 .sec:first-child .band { margin-top: 0; }
-h3 { margin: 0.08in 0 0.02in; font: 700 10pt/1.3 ${FONT_HEADING}; }
-p { margin: 0 0 0.06in; }
-ul, dl { margin: 0 0 0.06in; padding-left: 0.18in; }
+.sheet-page h3 { margin: 0.08in 0 0.02in; font: 700 10pt/1.3 ${FONT_HEADING}; }
+.sheet-page p { margin: 0 0 0.06in; }
+.sheet-page ul, .sheet-page dl { margin: 0 0 0.06in; padding-left: 0.18in; }
 dl.serving { padding: 0; display: grid; grid-template-columns: max-content 1fr; gap: 0 0.1in; }
 dl.serving dt { font-weight: bold; }
 dl.serving dd { margin: 0; }

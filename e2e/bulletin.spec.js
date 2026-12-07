@@ -255,3 +255,35 @@ test('the office finds the bulletin: list, this week, links, no admin-bar entry'
   const results = await new AxeBuilder({ page: await (async () => { await page.goto('/bulletin'); return page; })() }).withTags(AXE_TAGS).analyze();
   expect(results.violations).toEqual([]);
 });
+
+// The editor draws the sheet inside its own page, whose styles (.editor's
+// 1rem/1.5 text, .editor h3) once leaked into the preview: the panel-fit
+// check then said "full by 11 lines" for a week whose PDF had room to spare
+// (2026-12-06). The preview must measure exactly as the print page does.
+test('the editor preview measures the panels as the print page does', async ({ page }) => {
+  await signIn(page);
+  const paragraph = 'The ladies class will meet Thursday at 10 am at the building to wrap gifts. Bring scissors and tape; paper is provided.';
+  await save(page, OTHER, Array.from({ length: 9 }, () => paragraph).join('\n\n'));
+
+  const measure = async path => {
+    await page.goto(`/bulletin/${OTHER}/${path}`);
+    await page.waitForFunction(() => Array.isArray(window.__bulletinOverflow));
+    return page.evaluate(() => {
+      const body = document.querySelector('[data-panel="left"] [data-body]');
+      const p = body.querySelector('p');
+      const h3 = document.querySelector('.sheet-page h3');
+      return {
+        overflow: window.__bulletinOverflow,
+        used: body.scrollHeight,
+        font: window.getComputedStyle(p).font,
+        heading: h3 ? window.getComputedStyle(h3).font : null
+      };
+    });
+  };
+  const edit = await measure('edit');
+  const print = await measure('print');
+  expect(edit.font).toBe(print.font);
+  expect(edit.heading).toBe(print.heading);
+  expect(edit.used).toBe(print.used);
+  expect(edit.overflow).toEqual(print.overflow);
+});
