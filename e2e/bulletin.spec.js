@@ -1,13 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const rules = require('../lib/rules.js');
 
 const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 
 // The demo events are dated from today (lib/demo-data.js): the elders' meeting
 // (members-only) falls 9 days after the coming Sunday and the fellowship meal 13
 // days after it, so the Sunday a week after that one has both in its two weeks.
+// "Today" is the seed's own (rules.todayIso, a UTC date), not Chicago's: on a
+// Sunday evening in Chicago it is already Monday in UTC, the seed's coming Sunday
+// is a week later, and a Chicago-based date missed the events (2026-12-06).
 function sundayAfterNext() {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const today = rules.todayIso();
   const day = new Date(`${today}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7 + 7);
   return day;
@@ -218,7 +222,8 @@ test('the office finds the bulletin: list, this week, links, no admin-bar entry'
   expect((await request.get('/bulletin/this-week', { maxRedirects: 0 })).status()).toBe(404);
 
   await signIn(page);
-  const thisWeek = iso(new Date(sundayAfterNext().getTime() - 7 * 86400000));
+  // "This week" is the site's own rule, in church time (Chicago).
+  const thisWeek = rules.bulletinSunday();
 
   // The members' toolbar links straight to this week's edit screen; the public
   // menu carries no office pages.
