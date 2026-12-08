@@ -64,6 +64,11 @@ test('the printable list is plain and accessible', async ({ page }) => {
   await expect(page.getByRole('table').first()).toBeVisible();
   const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(axe.violations).toEqual([]);
+  // The way back uses the month's YYYY-MM, not its display name (it 404'd).
+  await expect(page.getByRole('link', { name: 'Back to the rosters' })).toHaveAttribute('href', new RegExp(`/roster/${MONTH}$`));
+  await page.getByRole('link', { name: 'Back to the rosters' }).click();
+  await expect(page).toHaveURL(new RegExp(`/roster/${MONTH}$`));
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 });
 
 test('the office can open the away-dates screen and pick a household', async ({ page }) => {
