@@ -31,7 +31,7 @@ const rules = require('../../../lib/rules.js');
 // "this one only": moving every later occurrence is a different rule.
 const SERIES_FIELDS = [
   'title', 'description', 'place', 'startTime', 'endTime', 'status',
-  'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom'
+  'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup', 'rsvp'
 ];
 const ONE_ONLY_FIELDS = [ 'startDate', 'endDate', 'allDay' ];
 const RELATIONSHIPS = [ '_image', '_contact' ];
@@ -53,6 +53,23 @@ module.exports = {
         place: {
           type: 'string',
           label: 'church:eventPlace'
+        },
+        // The group an event is for, a men's breakfast for the men's class
+        // (LGC-123). The office can email the group about it from
+        // /calendar/edit. Empty for a church-wide event.
+        forGroup: {
+          type: 'select',
+          label: 'church:eventForGroup',
+          help: 'church:eventForGroupHelp',
+          choices: 'groupChoices'
+        },
+        // The group's email carries each person's own yes/no link, and the
+        // organiser sees who is coming and how many (LGC-123).
+        rsvp: {
+          type: 'boolean',
+          label: 'church:eventRsvp',
+          help: 'church:eventRsvpHelp',
+          def: false
         },
         regularService: {
           type: 'boolean',
@@ -202,7 +219,7 @@ module.exports = {
         basics: {
           fields: [
             'description', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
-            'status', 'publicEvent', 'regularService'
+            'forGroup', 'rsvp', 'status', 'publicEvent', 'regularService'
           ]
         },
         announce: {
@@ -337,6 +354,29 @@ module.exports = {
   },
   methods(self) {
     return {
+      // The forGroup field's choices: every group, by name, plus "none".
+      async groupChoices(req) {
+        const groups = await self.apos.doc.db.find({
+          type: 'group',
+          aposMode: { $in: [ 'published', null ] },
+          archived: { $ne: true }
+        }).sort({ title: 1 }).toArray();
+        const seen = new Set();
+        const choices = [ {
+          label: 'church:eventForGroupNone',
+          value: ''
+        } ];
+        for (const group of groups) {
+          if (!seen.has(group.aposDocId || group._id)) {
+            seen.add(group.aposDocId || group._id);
+            choices.push({
+              label: group.title,
+              value: group.aposDocId || group._id
+            });
+          }
+        }
+        return choices;
+      },
       // The scope the admin prompt chose, sent in the body (`_seriesScope`) or
       // the query (`seriesScope`); null when the save didn't say.
       seriesScopeOf(req) {

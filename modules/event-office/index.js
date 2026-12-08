@@ -5,10 +5,13 @@
 // events". Everything goes through the event module (editSeries, insert,
 // publish), so the feeds, the bulletin, the top-up and the MCP connector see
 // the same records. The Apostrophe admin still works as a fallback.
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { instantToLocal } = require('@church-system/calendar-logic');
 const office = require('../../lib/event-office.js');
+const notice = require('../../lib/group-notice.js');
+const { formatDate } = require('../../lib/dates.js');
 
 const PAGE = '/calendar/edit';
 const RANGE_LIMIT = 2000;
@@ -27,11 +30,33 @@ const STRINGS = [
   'evoScopeTitleDelete', 'evoScopeThis', 'evoScopeFollowing', 'evoScopeAll', 'evoOk',
   'evoDeleteConfirm', 'evoSaved', 'evoFailed', 'evoDayLabel', 'evoAddOn', 'evoMoreCount',
   'evoRepeatFixed', 'evoAdmin', 'evoLoading', 'evoNth1', 'evoNth2', 'evoNth3', 'evoNth4',
-  'evoNthLast', 'evoMembersTag', 'evoWhoSees'
+  'evoNthLast', 'evoMembersTag', 'evoWhoSees', 'evoForGroup', 'evoForGroupNone',
+  'evoForGroupHelp', 'evoNotify', 'evoNotifyTitle', 'evoNotifyHow', 'evoNotifyEmail',
+  'evoNotifyText', 'evoNotifyApp', 'evoComingSoon', 'evoNotifyWho', 'evoNotifySend',
+  'evoNotifySent', 'evoNotifyAgain', 'evoNotifyLast', 'evoNotifyNone', 'evoNotifyPreview',
+  'evoNotifyDraft', 'evoNotifyDone', 'evoNotifyRefused', 'evoRsvp', 'evoRsvpHelp',
+  'evoTabDetails', 'evoTabRsvps', 'evoRsvpComing', 'evoRsvpNotComing', 'evoRsvpWaiting',
+  'evoRsvpPeople', 'evoRsvpNone', 'evoRsvpName', 'evoRsvpAnswer', 'evoRsvpCount',
+  'evoRsvpNote', 'evoRsvpYes', 'evoRsvpNo', 'evoRsvpNoAnswer', 'evoRsvpTotals',
+  'evoRsvpInEmail'
 ];
 
 module.exports = {
-  options: { alias: 'eventOffice' },
+  options: {
+    alias: 'eventOffice',
+    // The RSVP page is a plain form; its unguessable link is the key.
+    csrfExceptions: [ '/rsvp/*' ]
+  },
+  async init(self) {
+    // One row per send: which event, which group, by whom, how many (LGC-123).
+    self.notices = self.apos.db.collection('churchEventNotices');
+    // One row per person asked to RSVP to an event, keyed by their link's token.
+    self.rsvps = self.apos.db.collection('churchRsvps');
+    await self.rsvps.createIndex({
+      eventId: 1,
+      personId: 1
+    }, { unique: true });
+  },
   methods(self) {
     const draftReq = req => req.clone({
       mode: 'draft',
@@ -48,8 +73,31 @@ module.exports = {
       today() {
         return instantToLocal(new Date()).date;
       },
+      // Every group, for the "For group" choice: id, name, type.
+      async groups() {
+        const docs = await self.apos.doc.db.find({
+          type: 'group',
+          archived: { $ne: true }
+        }).sort({ title: 1 }).toArray();
+        const byId = new Map();
+        for (const doc of docs) {
+          const id = doc.aposDocId || doc._id;
+          if (!byId.has(id) || doc.aposMode === 'published') {
+            byId.set(id, {
+              id,
+              title: doc.title,
+              groupType: doc.groupType || 'fellowship',
+              membersIds: doc.membersIds || []
+            });
+          }
+        }
+        return [ ...byId.values() ];
+      },
+      async group(id) {
+        return id ? (await self.groups()).find(group => group.id === id) || null : null;
+      },
       // The occurrences that touch [from, to], drafts included, in the shape
-      // the page draws.
+      // the page draws, with each one's group name and last email to it.
       async range(req, from, to) {
         const pieces = await self.apos.event.find(req.clone({ mode: 'draft' }), {
           startDate: { $lte: to },
@@ -58,7 +106,30 @@ module.exports = {
           startDate: 1,
           start: 1
         }).limit(RANGE_LIMIT).toArray();
-        return pieces.map(self.shape);
+        const names = new Map((await self.groups()).map(group => [ group.id, group.title ]));
+        const ids = pieces.filter(piece => piece.forGroup).map(piece => piece.aposDocId);
+        const last = new Map();
+        if (ids.length) {
+          const rows = await self.notices.find({ eventId: { $in: ids } }).sort({ at: 1 }).toArray();
+          for (const row of rows) {
+            last.set(row.eventId, {
+              at: row.at,
+              sent: row.sent,
+              by: row.by
+            });
+          }
+        }
+        return pieces.map(piece => ({
+          ...self.shape(piece),
+          groupName: (piece.forGroup && names.get(piece.forGroup)) || '',
+          lastNotice: last.get(piece.aposDocId) || null
+        }));
+      },
+      // The form's group, checked: empty, or a group that exists.
+      async checkGroup(fields) {
+        if (fields.forGroup && !(await self.group(fields.forGroup))) {
+          throw new office.FormError('forGroup', 'That group is gone. Pick another.');
+        }
       },
       shape(piece) {
         const hhmm = value => (value ? String(value).slice(0, 5) : '');
@@ -74,6 +145,8 @@ module.exports = {
           description: piece.description || '',
           publicEvent: piece.publicEvent !== false,
           regularService: Boolean(piece.regularService),
+          forGroup: piece.forGroup || '',
+          rsvp: Boolean(piece.rsvp),
           announceFrom: piece.announceFrom || '',
           status: piece.status || 'scheduled',
           series: Boolean(piece.eventGroupId),
@@ -102,6 +175,7 @@ module.exports = {
       // Publishing the first occurrence publishes the rest of a series.
       async create(req, body) {
         const fields = office.readForm(body);
+        await self.checkGroup(fields);
         const r = req.clone({ mode: 'draft' });
         const piece = await self.apos.event.insert(r, {
           ...self.apos.event.newInstance(),
@@ -136,6 +210,7 @@ module.exports = {
       async edit(req, id, scope, body) {
         const piece = await self.opened(req, id);
         const form = office.readForm(body, { withRepeat: false });
+        await self.checkGroup(form);
         const changes = office.changesFrom(piece, form);
         if (!Object.keys(changes).length) {
           return { changed: 0 };
@@ -222,6 +297,165 @@ module.exports = {
         }
         return { changed: all.length };
       },
+      // Email the event's group about it (LGC-123). Text and app notices are
+      // "coming soon" on the page; only email is sent. Returns the counts.
+      async notify(req, id) {
+        const piece = await self.opened(req, id);
+        if (!piece.lastPublishedAt) {
+          throw self.apos.error('invalid', 'Publish the event first, so the link in the email works.');
+        }
+        const group = await self.group(piece.forGroup);
+        if (!group) {
+          throw self.apos.error('invalid', 'This event isn\'t for a group. Edit it and pick one first.');
+        }
+        const people = await self.apos.doc.db.find({
+          type: 'person',
+          aposDocId: { $in: group.membersIds },
+          aposMode: { $in: [ 'published', null ] }
+        }).toArray();
+        const { to, skipped } = notice.recipientsOf(people);
+        const data = notice.noticeData({
+          event: piece,
+          group,
+          site: self.siteName(),
+          when: self.whenText(req, piece),
+          url: await self.eventUrl(req, piece)
+        });
+        const t = (key, values) => self.apos.i18n.i18next.t(key, {
+          lng: req.locale || 'en',
+          interpolation: { escapeValue: false },
+          ...values
+        });
+        const mailer = self.apos.churchSignin && self.apos.churchSignin.mailer;
+        if (!mailer) {
+          throw new Error('No mailer configured');
+        }
+        let sent = 0;
+        let refused = 0;
+        for (const person of to) {
+          const rsvpUrl = piece.rsvp ? await self.rsvpUrl(req, piece, person) : '';
+          const result = await mailer.send(notice.message(person, data, t, rsvpUrl));
+          if (result.sent) {
+            sent++;
+          } else {
+            refused++;
+          }
+        }
+        const row = {
+          eventId: piece.aposDocId,
+          groupId: group.id,
+          groupName: group.title,
+          channel: 'email',
+          at: new Date().toISOString(),
+          by: (req.user && (req.user.title || req.user.username)) || '',
+          sent,
+          refused,
+          skipped
+        };
+        await self.notices.insertOne(row);
+        self.apos.util.info(`event-office: emailed group ${group.id} about ${piece.aposDocId}: ${sent} sent, ${refused} refused`);
+        return {
+          ok: true,
+          sent,
+          refused,
+          skipped,
+          group: group.title
+        };
+      },
+      // The person's own RSVP link for the event: made once, the same on a resend.
+      async rsvpUrl(req, piece, person) {
+        const name = [ person.preferredName || person.firstName, person.lastName ].filter(Boolean).join(' ');
+        await self.rsvps.updateOne({
+          eventId: piece.aposDocId,
+          personId: person._id
+        }, {
+          $setOnInsert: {
+            _id: crypto.randomBytes(24).toString('base64url'),
+            eventId: piece.aposDocId,
+            personId: person._id,
+            answer: null,
+            createdAt: new Date().toISOString()
+          },
+          $set: { name }
+        }, { upsert: true });
+        const row = await self.rsvps.findOne({
+          eventId: piece.aposDocId,
+          personId: person._id
+        });
+        const signin = self.apos.churchSignin;
+        return (signin && signin.absoluteUrl(req, `/rsvp/${row._id}`)) || '';
+      },
+      async rsvpList(req, id) {
+        const piece = await self.opened(req, id);
+        const rows = await self.rsvps.find({ eventId: piece.aposDocId }).toArray();
+        return notice.summarize(rows);
+      },
+      // The answer page's facts, or null for a link that doesn't match.
+      async rsvpPage(req, token) {
+        if (typeof token !== 'string' || !/^[\w-]{20,60}$/.test(token)) {
+          return null;
+        }
+        const row = await self.rsvps.findOne({ _id: token });
+        if (!row) {
+          return null;
+        }
+        const piece = await self.apos.event.find(req.clone({ mode: 'published' }), { aposDocId: row.eventId })
+          .permission(false).toObject();
+        if (!piece) {
+          return null;
+        }
+        const ended = (piece.endDate || piece.startDate) < self.today();
+        return {
+          row,
+          event: {
+            title: piece.title,
+            when: self.whenText(req, piece),
+            place: piece.place || '',
+            cancelled: piece.status === 'cancelled'
+          },
+          open: Boolean(piece.rsvp) && piece.status !== 'cancelled' && !ended,
+          ended
+        };
+      },
+      siteName() {
+        const site = self.apos.modules['church-site'];
+        return (site && site.options.site && site.options.site.name) || '';
+      },
+      timeZone() {
+        const site = self.apos.modules['church-site'];
+        return site && site.options.site && site.options.site.timeZone;
+      },
+      // "Saturday, December 12, 2026, 7:00 AM – 8:30 AM", in the reader's locale.
+      whenText(req, piece) {
+        const locale = req.locale || 'en';
+        const days = piece.endDate && piece.endDate > piece.startDate
+          ? `${formatDate(piece.startDate, 'long', locale)} – ${formatDate(piece.endDate, 'long', locale)}`
+          : formatDate(piece.startDate, 'long', locale);
+        if (piece.allDay || !piece.startTime) {
+          return days;
+        }
+        const clock = value => {
+          const [ h, m ] = String(value).split(':').map(Number);
+          return new Intl.DateTimeFormat(locale, {
+            timeZone: 'UTC',
+            hour: 'numeric',
+            minute: '2-digit'
+          }).format(new Date(Date.UTC(2000, 0, 1, h, m)));
+        };
+        return piece.endTime ? `${days}, ${clock(piece.startTime)} – ${clock(piece.endTime)}` : `${days}, ${clock(piece.startTime)}`;
+      },
+      async eventUrl(req, piece) {
+        const published = await self.apos.event.find(req.clone({ mode: 'published' }), { aposDocId: piece.aposDocId }).toObject();
+        const url = published && published._url;
+        if (!url) {
+          return '';
+        }
+        if (/^https?:\/\//.test(url)) {
+          return url;
+        }
+        const signin = self.apos.churchSignin;
+        return (signin && signin.absoluteUrl(req, url)) || '';
+      },
       strings(req) {
         const out = {};
         for (const key of STRINGS) {
@@ -254,6 +488,23 @@ module.exports = {
       }
     };
     const body = req => req.body || {};
+    // The RSVP page: anyone with the link, no sign-in. GET only shows the
+    // form, so a mail scanner opening the link answers nothing.
+    const rsvpPage = async (req, res, extra = {}) => {
+      const page = await self.rsvpPage(req, req.params.token);
+      res.set('Cache-Control', 'no-store');
+      res.set('X-Robots-Tag', 'noindex');
+      if (!page) {
+        res.status(404);
+        return self.sendPage(req, 'rsvp', { missing: true });
+      }
+      return self.sendPage(req, 'rsvp', {
+        ...page,
+        partyMax: notice.PARTY_MAX,
+        noteMax: notice.NOTE_MAX,
+        ...extra
+      });
+    };
     const scopeOf = req => self.apos.launder.select(body(req).scope, [ 'this', 'following', 'all' ], null);
     return {
       get: {
@@ -263,8 +514,25 @@ module.exports = {
             csrfName: self.apos.csrfCookieName,
             today: self.today(),
             strings: JSON.stringify(self.strings(req)),
+            groups: JSON.stringify((await self.groups()).map(group => ({
+              id: group.id,
+              title: group.title,
+              groupType: group.groupType
+            }))),
             locale: req.locale || 'en'
           });
+        }),
+        '/rsvp/:token': async (req, res) => {
+          try {
+            return await rsvpPage(req, res);
+          } catch (error) {
+            self.apos.util.error(error);
+            return res.status(500).send('Something went wrong.');
+          }
+        },
+        [`${PAGE}/rsvps`]: safe(async (req, res) => {
+          res.set('Cache-Control', 'no-store');
+          return res.json(await self.rsvpList(req, req.query.id));
         }),
         [`${PAGE}/client.js`]: (req, res) => {
           res.type('application/javascript').send(CLIENT);
@@ -279,6 +547,35 @@ module.exports = {
         })
       },
       post: {
+        '/rsvp/:token': async (req, res) => {
+          try {
+            const page = await self.rsvpPage(req, req.params.token);
+            if (!page || !page.open) {
+              return rsvpPage(req, res);
+            }
+            let answer;
+            try {
+              answer = notice.readRsvp(body(req));
+            } catch (error) {
+              res.status(400);
+              return rsvpPage(req, res, {
+                error: error.message,
+                field: error.field,
+                typed: body(req)
+              });
+            }
+            await self.rsvps.updateOne({ _id: page.row._id }, {
+              $set: {
+                ...answer,
+                answeredAt: new Date().toISOString()
+              }
+            });
+            return rsvpPage(req, res, { saved: answer.answer });
+          } catch (error) {
+            self.apos.util.error(error);
+            return res.status(500).send('Something went wrong.');
+          }
+        },
         [`${PAGE}/create`]: safe(async (req, res) => {
           const piece = await self.create(req, body(req));
           return res.json({
@@ -301,6 +598,9 @@ module.exports = {
         }),
         [`${PAGE}/publish`]: safe(async (req, res) => {
           return res.json(await self.publishEvent(req, body(req).id));
+        }),
+        [`${PAGE}/notify`]: safe(async (req, res) => {
+          return res.json(await self.notify(req, body(req).id));
         })
       }
     };
