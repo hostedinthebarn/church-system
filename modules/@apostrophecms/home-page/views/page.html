@@ -145,6 +145,13 @@
         </div>
       </div>
     </section>
+
+    {% if page.buildingImage %}
+      <section class="home-building" aria-label="{{ page.buildingAlt or __t('church:homeBuildingAlt') }}">
+        <img src="{{ apos.attachment.url(page.buildingImage, { size: 'full' }) }}" alt="{{ page.buildingAlt or __t('church:homeBuildingAlt') }}" loading="lazy">
+        {% if info.address %}<a class="home-building-address" href="https://maps.google.com/?q={{ info.address | urlencode }}">{{ info.address }}</a>{% endif %}
+      </section>
+    {% endif %}
   </main>
 
   <footer class="church-footer home-footer" id="contact">
@@ -159,6 +166,15 @@
           {% for item in info.serviceTimes %}
             <li>{{ item.label }}: {{ item.time or __t('church:timesToBeConfirmed') }}</li>
           {% endfor %}
+        </ul>
+      </div>
+      <div>
+        <h2 id="footer-links-h">{{ __t('church:homeQuickLinks') }}</h2>
+        <ul class="plain footer-links" aria-labelledby="footer-links-h">
+          <li><a href="{{ data.prefix }}/calendar">{{ __t('church:homeQuickCalendar') }}</a></li>
+          {% if info.podcastUrl %}<li><a href="{{ info.podcastUrl }}" rel="noopener" target="_blank">{{ __t('church:homeQuickPodcast') }} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span></a></li>{% endif %}
+          {% if info.giveUrl %}<li><a href="{{ info.giveUrl }}">{{ __t('church:give') }}</a></li>{% endif %}
+          {% if not data.user %}<li><a href="{{ data.prefix }}/sign-in">{{ __t('church:memberSignIn') }}</a></li>{% endif %}
         </ul>
       </div>
       <div>

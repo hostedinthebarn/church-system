@@ -23,8 +23,8 @@
   </p>
   {% set site = apos.modules['church-site'].site() %}
   {% set info = apos.modules['church-site'].info(data.global) %}
-  {# The sign-in button sits beside the menu button, outside the menu, so a
-     returning member never has to open it (public-home-poc.md). #}
+  {# On desktop the sign-in button sits in the header row. On a phone it is in
+     the menu only (Gary, 2026-12-03, LGC-115). #}
   {# The home page's header floats over the hero photo; every other page gets the
      same look as a solid dark band ending in the hero's wave. Signed in, the home
      header is the band too: floating, it covered the members' toolbar (LGC-117). #}
@@ -48,7 +48,7 @@
         {% elif data.user %}
           <a class="church-signin" href="{{ data.prefix }}/members">{{ __t('church:membersArea') }}</a>
         {% else %}
-          <a class="church-signin" href="{{ data.prefix }}/sign-in">{{ __t('church:memberSignIn') }}</a>
+          <a class="church-signin signin-wide" href="{{ data.prefix }}/sign-in">{{ __t('church:memberSignIn') }}</a>
         {% endif %}
         <button type="button" class="menu-btn" aria-expanded="false" aria-controls="main-nav" data-menu-button hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="visually-hidden">{{ __t('church:menu') }}</span></button>
       </div>
@@ -73,7 +73,7 @@
           <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/contact" rel="noopener">{{ __t('church:navContact') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
         {% endif %}
         <li class="nav-give"><a href="{{ info.giveUrl }}">{{ __t('church:give') }}</a></li>
-        {# On desktop the sign-in button sits beside the menu, so this one is the phone menu's. #}
+        {# On desktop the sign-in button sits in the header row, so this one is the phone menu's. #}
         {% if not data.user %}{{ tab(here, '/sign-in', __t('church:memberSignIn'), false, 'nav-signin') }}{% endif %}
       </ul>
     </nav>
