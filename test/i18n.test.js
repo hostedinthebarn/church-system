@@ -56,7 +56,9 @@ test('templates contain no hard-coded visible text', () => {
 test('templates contain no hard-coded text attributes', () => {
   const attrs = /\s(alt|title|aria-label|placeholder|value)="([^"]*)"/g;
   for (const file of templates) {
-    const html = literalHtml(fs.readFileSync(file, 'utf8'));
+    // A radio, checkbox or hidden input's value is sent, never shown.
+    const html = literalHtml(fs.readFileSync(file, 'utf8'))
+      .replace(/<input\b[^>]*\btype="(?:radio|checkbox|hidden)"[^>]*>/g, tag => tag.replace(/\svalue="[^"]*"/g, ''));
     for (const [ , name, value ] of html.matchAll(attrs)) {
       assert.equal(value.trim(), '', `${rel(file)} has literal ${name}="${value}"`);
     }

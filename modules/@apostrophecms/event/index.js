@@ -31,7 +31,7 @@ const rules = require('../../../lib/rules.js');
 // "this one only": moving every later occurrence is a different rule.
 const SERIES_FIELDS = [
   'title', 'description', 'place', 'startTime', 'endTime', 'status',
-  'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup'
+  'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup', 'rsvp'
 ];
 const ONE_ONLY_FIELDS = [ 'startDate', 'endDate', 'allDay' ];
 const RELATIONSHIPS = [ '_image', '_contact' ];
@@ -62,6 +62,14 @@ module.exports = {
           label: 'church:eventForGroup',
           help: 'church:eventForGroupHelp',
           choices: 'groupChoices'
+        },
+        // The group's email carries each person's own yes/no link, and the
+        // organiser sees who is coming and how many (LGC-123).
+        rsvp: {
+          type: 'boolean',
+          label: 'church:eventRsvp',
+          help: 'church:eventRsvpHelp',
+          def: false
         },
         regularService: {
           type: 'boolean',
@@ -211,7 +219,7 @@ module.exports = {
         basics: {
           fields: [
             'description', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
-            'forGroup', 'status', 'publicEvent', 'regularService'
+            'forGroup', 'rsvp', 'status', 'publicEvent', 'regularService'
           ]
         },
         announce: {

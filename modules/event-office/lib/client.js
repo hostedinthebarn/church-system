@@ -413,6 +413,17 @@
         text: t('evoClose'),
         onclick: close
       }));
+    if (e.rsvp) {
+      fact(t('evoRsvp'), t('evoRsvpInEmail'));
+    }
+    const details = el('div', { class: 'evo-panel' },
+      facts,
+      e.description
+        ? el('p', {
+          class: 'evo-desc',
+          text: e.description
+        })
+        : null);
     open(e.title,
       flags.length
         ? el('p', {
@@ -420,14 +431,120 @@
           text: flags.join(' · ')
         })
         : null,
-      facts,
-      e.description
-        ? el('p', {
-          class: 'evo-desc',
-          text: e.description
-        })
-        : null,
+      e.rsvp ? tabs(e, details) : details,
       actions);
+  }
+
+  // Details and RSVPs, as tabs (LGC-123): the organiser sees who is coming and
+  // how many, to cater for.
+  function tabs(e, details) {
+    const rsvpPanel = el('div', {
+      class: 'evo-panel',
+      id: 'evo-panel-rsvps',
+      role: 'tabpanel',
+      'aria-labelledby': 'evo-tab-rsvps',
+      tabindex: '0'
+    });
+    details.id = 'evo-panel-details';
+    details.setAttribute('role', 'tabpanel');
+    details.setAttribute('aria-labelledby', 'evo-tab-details');
+    rsvpPanel.hidden = true;
+    let loaded = false;
+    const tabButton = (key, panel) => el('button', {
+      type: 'button',
+      role: 'tab',
+      id: `evo-tab-${key}`,
+      'aria-controls': panel.id,
+      text: key === 'details' ? t('evoTabDetails') : t('evoTabRsvps')
+    });
+    const list = [ tabButton('details', details), tabButton('rsvps', rsvpPanel) ];
+    const panels = [ details, rsvpPanel ];
+    const select = (i, focus) => {
+      list.forEach((b, j) => {
+        b.setAttribute('aria-selected', String(i === j));
+        b.tabIndex = i === j ? 0 : -1;
+        panels[j].hidden = i !== j;
+      });
+      if (focus) {
+        list[i].focus();
+      }
+      if (i === 1 && !loaded) {
+        loaded = true;
+        loadRsvps(e, rsvpPanel);
+      }
+    };
+    list.forEach((b, i) => {
+      b.addEventListener('click', () => select(i, false));
+      b.addEventListener('keydown', ev => {
+        if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') {
+          ev.preventDefault();
+          select((i + 1) % 2, true);
+        }
+      });
+    });
+    select(0, false);
+    return el('div', { class: 'evo-tabs' },
+      el('div', {
+        role: 'tablist',
+        class: 'evo-tablist',
+        'aria-label': e.title
+      }, ...list),
+      details,
+      rsvpPanel);
+  }
+
+  async function loadRsvps(e, panel) {
+    panel.textContent = t('evoLoading');
+    try {
+      const r = await call(`/rsvps?id=${encodeURIComponent(e.id)}`);
+      panel.textContent = '';
+      if (!r.list.length) {
+        panel.append(el('p', { text: t('evoRsvpNone') }));
+        return;
+      }
+      panel.append(el('p', {
+        class: 'evo-rsvp-totals',
+        text: t('evoRsvpTotals', {
+          people: r.people,
+          coming: r.coming,
+          notComing: r.notComing,
+          waiting: r.waiting
+        })
+      }));
+      const answerText = a => ({
+        yes: t('evoRsvpYes'),
+        no: t('evoRsvpNo')
+      }[a] || t('evoRsvpNoAnswer'));
+      const body = el('tbody', null, ...r.list.map(row => el('tr', { class: `is-${row.answer}` },
+        el('th', {
+          scope: 'row',
+          text: row.name
+        }),
+        el('td', { text: answerText(row.answer) }),
+        el('td', { text: row.answer === 'yes' ? String(row.count) : '' }),
+        el('td', { text: row.note }))));
+      panel.append(el('table', { class: 'evo-rsvp-table' },
+        el('thead', null, el('tr', null,
+          el('th', {
+            scope: 'col',
+            text: t('evoRsvpName')
+          }),
+          el('th', {
+            scope: 'col',
+            text: t('evoRsvpAnswer')
+          }),
+          el('th', {
+            scope: 'col',
+            text: t('evoRsvpCount')
+          }),
+          el('th', {
+            scope: 'col',
+            text: t('evoRsvpNote')
+          }))),
+        body));
+    } catch (error) {
+      panel.textContent = `${t('evoFailed')} ${error.message}`;
+    }
   }
 
   // "Dec 8, 9:40 AM by Casey Office: 12 emailed"
@@ -640,6 +757,7 @@
       publicEvent: true,
       regularService: false,
       forGroup: '',
+      rsvp: false,
       announceFrom: ''
     };
     let uid = 0;
@@ -689,6 +807,15 @@
         text: g.title,
         selected: g.id === v.forGroup
       })));
+    const rsvp = input('rsvp', 'checkbox', '', { checked: v.rsvp });
+    rsvp.id = 'evo-rsvp';
+    const rsvpBox = el('div', { class: 'evo-check' }, rsvp, el('label', {
+      for: 'evo-rsvp',
+      text: t('evoRsvp')
+    }), el('span', {
+      class: 'evo-hint',
+      text: t('evoRsvpHelp')
+    }));
     const visibility = el('fieldset', { class: 'evo-radios' },
       el('legend', { text: t('evoWhoSees') }),
       el('label', null, el('input', {
@@ -825,6 +952,7 @@
           publicEvent: form.querySelector('input[name="publicEvent"]:checked').value === 'yes',
           regularService: regular.checked,
           forGroup: forGroup.value,
+          rsvp: rsvp.checked,
           announceFrom: announce.value
         };
         if (e) {
@@ -851,6 +979,7 @@
     times,
     field(t('evoPlace'), place),
     field(t('evoForGroup'), forGroup, t('evoForGroupHelp')),
+    rsvpBox,
     visibility,
     repeatBox,
     toggle,

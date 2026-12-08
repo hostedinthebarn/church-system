@@ -1590,3 +1590,45 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
   .is-month .evo-day.is-other { display: none; }
   .evo-name { white-space: normal; }
 }
+
+// ---------- group events: notify and RSVPs (LGC-123) ----------
+.evo-preview { padding: 0.75rem 1rem; border-left: 4px solid var(--church-brand); border-radius: 4px; background: #f7f3f9; }
+.evo-preview p { margin: 0.2rem 0; }
+.evo-preview .evo-hint { margin-bottom: 0.4rem; }
+.evo-preview-title { font-weight: 700; }
+.church-main .evo-channels { display: grid; gap: 0.25rem; }
+.evo-channels input:disabled + label { color: #4d4d4d; }
+.evo-tablist { display: flex; gap: 0.25rem; margin-bottom: 0.75rem; border-bottom: 2px solid #d6cfdb; }
+.evo-tablist [role='tab'] {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  color: var(--church-ink);
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.evo-tablist [role='tab'][aria-selected='true'] { border-bottom-color: var(--church-brand); color: var(--church-brand); }
+.evo-panel[hidden] { display: none; }
+.evo-rsvp-totals { font-weight: 700; }
+.evo-rsvp-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.evo-rsvp-table th, .evo-rsvp-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid #e6e0ea; text-align: left; vertical-align: top; }
+.evo-rsvp-table tr.is-none { color: #4d4d4d; }
+
+.rsvp .rsvp-when { font-size: 1.15rem; }
+.rsvp-saved { padding: 0.75rem 1rem; border-radius: 6px; background: #e8f3e8; font-weight: 600; }
+.rsvp-error { color: #b00020; font-weight: 600; }
+.rsvp-form { display: grid; gap: 1rem; max-width: 34rem; }
+.rsvp-form fieldset { margin: 0; padding: 0; border: 0; display: grid; gap: 0.25rem; }
+.rsvp-form legend { font-weight: 700; font-size: 1.15rem; margin-bottom: 0.25rem; }
+.rsvp-form fieldset label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.rsvp-form input[type='radio'] { width: 22px; height: 22px; }
+.rsvp-field { display: grid; gap: 0.25rem; }
+.rsvp-field label { font-weight: 600; }
+.rsvp-hint { font-size: 0.9rem; color: #4d4d4d; }
+.rsvp-field input, .rsvp-field textarea { min-height: 44px; padding: 0.4rem 0.6rem; border: 1px solid #8d8d8d; border-radius: 6px; font: inherit; }
+.rsvp-field input { max-width: 7rem; }
+.rsvp-field input[aria-invalid='true'] { border: 2px solid #b00020; }

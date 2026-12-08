@@ -5,6 +5,7 @@
 // events". Everything goes through the event module (editSeries, insert,
 // publish), so the feeds, the bulletin, the top-up and the MCP connector see
 // the same records. The Apostrophe admin still works as a fallback.
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { instantToLocal } = require('@church-system/calendar-logic');
@@ -33,14 +34,28 @@ const STRINGS = [
   'evoForGroupHelp', 'evoNotify', 'evoNotifyTitle', 'evoNotifyHow', 'evoNotifyEmail',
   'evoNotifyText', 'evoNotifyApp', 'evoComingSoon', 'evoNotifyWho', 'evoNotifySend',
   'evoNotifySent', 'evoNotifyAgain', 'evoNotifyLast', 'evoNotifyNone', 'evoNotifyPreview',
-  'evoNotifyDraft', 'evoNotifyDone', 'evoNotifyRefused'
+  'evoNotifyDraft', 'evoNotifyDone', 'evoNotifyRefused', 'evoRsvp', 'evoRsvpHelp',
+  'evoTabDetails', 'evoTabRsvps', 'evoRsvpComing', 'evoRsvpNotComing', 'evoRsvpWaiting',
+  'evoRsvpPeople', 'evoRsvpNone', 'evoRsvpName', 'evoRsvpAnswer', 'evoRsvpCount',
+  'evoRsvpNote', 'evoRsvpYes', 'evoRsvpNo', 'evoRsvpNoAnswer', 'evoRsvpTotals',
+  'evoRsvpInEmail'
 ];
 
 module.exports = {
-  options: { alias: 'eventOffice' },
-  init(self) {
+  options: {
+    alias: 'eventOffice',
+    // The RSVP page is a plain form; its unguessable link is the key.
+    csrfExceptions: [ '/rsvp/*' ]
+  },
+  async init(self) {
     // One row per send: which event, which group, by whom, how many (LGC-123).
     self.notices = self.apos.db.collection('churchEventNotices');
+    // One row per person asked to RSVP to an event, keyed by their link's token.
+    self.rsvps = self.apos.db.collection('churchRsvps');
+    await self.rsvps.createIndex({
+      eventId: 1,
+      personId: 1
+    }, { unique: true });
   },
   methods(self) {
     const draftReq = req => req.clone({
@@ -131,6 +146,7 @@ module.exports = {
           publicEvent: piece.publicEvent !== false,
           regularService: Boolean(piece.regularService),
           forGroup: piece.forGroup || '',
+          rsvp: Boolean(piece.rsvp),
           announceFrom: piece.announceFrom || '',
           status: piece.status || 'scheduled',
           series: Boolean(piece.eventGroupId),
@@ -317,7 +333,8 @@ module.exports = {
         let sent = 0;
         let refused = 0;
         for (const person of to) {
-          const result = await mailer.send(notice.message(person, data, t));
+          const rsvpUrl = piece.rsvp ? await self.rsvpUrl(req, piece, person) : '';
+          const result = await mailer.send(notice.message(person, data, t, rsvpUrl));
           if (result.sent) {
             sent++;
           } else {
@@ -343,6 +360,61 @@ module.exports = {
           refused,
           skipped,
           group: group.title
+        };
+      },
+      // The person's own RSVP link for the event: made once, the same on a resend.
+      async rsvpUrl(req, piece, person) {
+        const name = [ person.preferredName || person.firstName, person.lastName ].filter(Boolean).join(' ');
+        await self.rsvps.updateOne({
+          eventId: piece.aposDocId,
+          personId: person._id
+        }, {
+          $setOnInsert: {
+            _id: crypto.randomBytes(24).toString('base64url'),
+            eventId: piece.aposDocId,
+            personId: person._id,
+            answer: null,
+            createdAt: new Date().toISOString()
+          },
+          $set: { name }
+        }, { upsert: true });
+        const row = await self.rsvps.findOne({
+          eventId: piece.aposDocId,
+          personId: person._id
+        });
+        const signin = self.apos.churchSignin;
+        return (signin && signin.absoluteUrl(req, `/rsvp/${row._id}`)) || '';
+      },
+      async rsvpList(req, id) {
+        const piece = await self.opened(req, id);
+        const rows = await self.rsvps.find({ eventId: piece.aposDocId }).toArray();
+        return notice.summarize(rows);
+      },
+      // The answer page's facts, or null for a link that doesn't match.
+      async rsvpPage(req, token) {
+        if (typeof token !== 'string' || !/^[\w-]{20,60}$/.test(token)) {
+          return null;
+        }
+        const row = await self.rsvps.findOne({ _id: token });
+        if (!row) {
+          return null;
+        }
+        const piece = await self.apos.event.find(req.clone({ mode: 'published' }), { aposDocId: row.eventId })
+          .permission(false).toObject();
+        if (!piece) {
+          return null;
+        }
+        const ended = (piece.endDate || piece.startDate) < self.today();
+        return {
+          row,
+          event: {
+            title: piece.title,
+            when: self.whenText(req, piece),
+            place: piece.place || '',
+            cancelled: piece.status === 'cancelled'
+          },
+          open: Boolean(piece.rsvp) && piece.status !== 'cancelled' && !ended,
+          ended
         };
       },
       siteName() {
@@ -416,6 +488,23 @@ module.exports = {
       }
     };
     const body = req => req.body || {};
+    // The RSVP page: anyone with the link, no sign-in. GET only shows the
+    // form, so a mail scanner opening the link answers nothing.
+    const rsvpPage = async (req, res, extra = {}) => {
+      const page = await self.rsvpPage(req, req.params.token);
+      res.set('Cache-Control', 'no-store');
+      res.set('X-Robots-Tag', 'noindex');
+      if (!page) {
+        res.status(404);
+        return self.sendPage(req, 'rsvp', { missing: true });
+      }
+      return self.sendPage(req, 'rsvp', {
+        ...page,
+        partyMax: notice.PARTY_MAX,
+        noteMax: notice.NOTE_MAX,
+        ...extra
+      });
+    };
     const scopeOf = req => self.apos.launder.select(body(req).scope, [ 'this', 'following', 'all' ], null);
     return {
       get: {
@@ -433,6 +522,18 @@ module.exports = {
             locale: req.locale || 'en'
           });
         }),
+        '/rsvp/:token': async (req, res) => {
+          try {
+            return await rsvpPage(req, res);
+          } catch (error) {
+            self.apos.util.error(error);
+            return res.status(500).send('Something went wrong.');
+          }
+        },
+        [`${PAGE}/rsvps`]: safe(async (req, res) => {
+          res.set('Cache-Control', 'no-store');
+          return res.json(await self.rsvpList(req, req.query.id));
+        }),
         [`${PAGE}/client.js`]: (req, res) => {
           res.type('application/javascript').send(CLIENT);
         },
@@ -446,6 +547,35 @@ module.exports = {
         })
       },
       post: {
+        '/rsvp/:token': async (req, res) => {
+          try {
+            const page = await self.rsvpPage(req, req.params.token);
+            if (!page || !page.open) {
+              return rsvpPage(req, res);
+            }
+            let answer;
+            try {
+              answer = notice.readRsvp(body(req));
+            } catch (error) {
+              res.status(400);
+              return rsvpPage(req, res, {
+                error: error.message,
+                field: error.field,
+                typed: body(req)
+              });
+            }
+            await self.rsvps.updateOne({ _id: page.row._id }, {
+              $set: {
+                ...answer,
+                answeredAt: new Date().toISOString()
+              }
+            });
+            return rsvpPage(req, res, { saved: answer.answer });
+          } catch (error) {
+            self.apos.util.error(error);
+            return res.status(500).send('Something went wrong.');
+          }
+        },
         [`${PAGE}/create`]: safe(async (req, res) => {
           const piece = await self.create(req, body(req));
           return res.json({

@@ -227,3 +227,69 @@ test('an event for the men\'s class, emailed to the class', async ({ page, reque
   // Only the office can send.
   expect((await request.post('/calendar/edit/notify', { data: { id: 'x' } })).status()).toBeGreaterThanOrEqual(400);
 });
+
+// LGC-123: RSVPs. The email carries each person's own link; opening it answers
+// nothing (a mail scanner may open it); the organiser's RSVPs tab counts people.
+test('RSVPs: the link in the email, the answer page, and the organiser\'s tab', async ({ page, browser, request }) => {
+  const title = `Men's supper ${Date.now()}`;
+  const chip = () => page.locator('[data-day="2031-04-12"] .evo-chip', { hasText: title });
+  await page.setViewportSize({
+    width: 1280,
+    height: 900
+  });
+  await signIn(page);
+  await page.goto('/calendar/edit?view=month&date=2031-04-12');
+  await page.locator('[data-day="2031-04-12"] .evo-add').click();
+  await page.locator('input[name="title"]').fill(title);
+  await page.locator('input[name="startTime"]').fill('18:00');
+  await page.locator('input[name="endTime"]').fill('19:30');
+  await page.getByLabel('For group').selectOption({ label: 'Men\'s class' });
+  await page.getByLabel('Ask for RSVPs').check();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-evo-dialog]')).not.toBeVisible();
+
+  await chip().click();
+  await page.getByRole('tab', { name: 'RSVPs' }).click();
+  await expect(page.getByRole('tabpanel')).toContainText('No one has been asked yet');
+  await page.getByRole('button', { name: 'Notify Men\'s class' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('[data-evo-message]')).toContainText('Emailed 4 people');
+
+  // Sam's email has his own link.
+  await page.goto('/dev/outbox');
+  const mail = page.locator('li', { hasText: title }).filter({ hasText: 'sam.sample@example.com' });
+  const text = await mail.locator('pre').textContent();
+  const link = text.match(/https?:\/\/\S+\/rsvp\/[\w-]+/)[0];
+  const rsvpPath = new URL(link).pathname;
+
+  // A stranger (no sign-in) opens it: a form, nothing recorded yet.
+  const guest = await browser.newContext();
+  const answer = await guest.newPage();
+  await answer.goto(rsvpPath);
+  await expect(answer.getByRole('heading', { level: 1 })).toHaveText(title);
+  const axe = await new AxeBuilder({ page: answer }).withTags(AXE_TAGS).analyze();
+  expect(axe.violations).toEqual([]);
+  // Yes with no party size is refused, and the form says why.
+  await answer.getByLabel('Yes, I\'ll be there').check();
+  await answer.getByLabel('How many are coming, including you?').fill('0');
+  await answer.getByRole('button', { name: 'Send my answer' }).click();
+  await expect(answer.getByRole('alert')).toHaveText('Between 1 and 20.');
+  await answer.getByLabel('How many are coming, including you?').fill('3');
+  await answer.getByLabel(/Anything the organiser should know/).fill('Bringing a pie');
+  await answer.getByRole('button', { name: 'Send my answer' }).click();
+  await expect(answer.getByRole('status').first()).toContainText('got you down as coming');
+  await guest.close();
+
+  // The organiser sees it.
+  await page.goto('/calendar/edit?view=month&date=2031-04-12');
+  await chip().click();
+  await page.getByRole('tab', { name: 'RSVPs' }).click();
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toContainText('3 people coming (1 replies). 0 can\'t come. 3 haven\'t answered.');
+  await expect(panel.getByRole('row', { name: /Sam/ })).toContainText('Bringing a pie');
+  await noAxeViolations(page);
+
+  // A made-up link is a plain "doesn't work" page.
+  const bad = await request.get('/rsvp/not-a-real-token-123456789');
+  expect(bad.status()).toBe(404);
+});

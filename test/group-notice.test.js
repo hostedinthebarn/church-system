@@ -94,3 +94,87 @@ test('the office form carries the group, and changing it is an edit', () => {
     allDay: true
   }).forGroup, '');
 });
+
+const { readRsvp, summarize } = require('../lib/group-notice.js');
+
+test('an RSVP: yes needs a party size, no doesn\'t', () => {
+  assert.deepEqual(readRsvp({
+    answer: 'yes',
+    count: '3',
+    note: ' No nuts, please. '
+  }), {
+    answer: 'yes',
+    count: 3,
+    note: 'No nuts, please.'
+  });
+  assert.deepEqual(readRsvp({
+    answer: 'no',
+    count: 'abc'
+  }), {
+    answer: 'no',
+    count: 0,
+    note: ''
+  });
+  assert.throws(() => readRsvp({ answer: 'maybe' }), { field: 'answer' });
+  assert.throws(() => readRsvp({
+    answer: 'yes',
+    count: '0'
+  }), { field: 'count' });
+  assert.throws(() => readRsvp({
+    answer: 'yes',
+    count: '21'
+  }), { field: 'count' });
+  assert.equal(readRsvp({
+    answer: 'no',
+    note: 'x'.repeat(900)
+  }).note.length, 500);
+});
+
+test('the organiser\'s totals count people, not replies', () => {
+  const out = summarize([
+    {
+      name: 'Pat',
+      answer: null
+    },
+    {
+      name: 'Sam',
+      answer: 'yes',
+      count: 3,
+      note: 'Bringing biscuits'
+    },
+    {
+      name: 'Eli',
+      answer: 'no'
+    },
+    {
+      name: 'Al',
+      answer: 'yes',
+      count: 1
+    }
+  ]);
+  assert.equal(out.people, 4);
+  assert.equal(out.coming, 2);
+  assert.equal(out.notComing, 1);
+  assert.equal(out.waiting, 1);
+  assert.deepEqual(out.list.map(row => row.name), [ 'Al', 'Sam', 'Eli', 'Pat' ]);
+  assert.equal(out.list[1].note, 'Bringing biscuits');
+});
+
+test('the RSVP link goes in the email, but not for a cancelled event', () => {
+  const data = noticeData({
+    event: {
+      title: 'Breakfast',
+      status: 'scheduled'
+    },
+    group: { title: 'Men\'s class' },
+    site: 'Demo',
+    when: 'Sat',
+    url: ''
+  });
+  assert.ok(message(adult('sam'), data, t, 'https://example.org/rsvp/abc').text.includes('groupNoticeRsvp|{"url":"https://example.org/rsvp/abc"}'));
+  assert.ok(!message(adult('sam'), data, t).text.includes('groupNoticeRsvp'));
+  assert.ok(!message(adult('sam'), {
+    ...data,
+    cancelled: true
+  }, t, 'https://example.org/rsvp/abc').text.includes('groupNoticeRsvp'));
+});
