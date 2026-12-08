@@ -92,7 +92,13 @@ module.exports = {
             return res.redirect('/sign-in');
           }
           return self.subscribePage(req, {});
-        }
+        },
+        // The page that shows a new link is the answer to a POST, so its address
+        // is /new or /off. A reload, the back button, or a phone reloading the tab
+        // after the Calendar app asks for that address again (LGC-110: a 404 on
+        // live). Send them back to the subscribe page; the link is shown once only.
+        [`${SUBSCRIBE_PATH}/new`]: (req, res) => res.redirect(SUBSCRIBE_PATH),
+        [`${SUBSCRIBE_PATH}/off`]: (req, res) => res.redirect(SUBSCRIBE_PATH)
       },
       post: {
         [`${SUBSCRIBE_PATH}/new`]: async (req, res) => {
