@@ -10,6 +10,8 @@
     return;
   }
   const S = JSON.parse(root.querySelector('[data-evo-strings]').textContent);
+  const groupsNode = root.querySelector('[data-evo-groups]');
+  const GROUPS = groupsNode ? JSON.parse(groupsNode.textContent) : [];
   const base = root.getAttribute('data-base');
   const csrf = root.getAttribute('data-csrf');
   const locale = root.getAttribute('data-locale') || 'en';
@@ -354,6 +356,8 @@
     fact(t('evoPlace'), e.place);
     fact(t('evoRepeats'), e.series && e.repeat ? repeatText(e.repeat.pattern, e.startDate) : '');
     fact(t('evoWhoSees'), e.publicEvent ? t('evoPublic') : t('evoMembers'));
+    fact(t('evoForGroup'), e.groupName);
+    fact(t('evoNotifyLast'), e.lastNotice ? sentText(e.lastNotice) : '');
     const flags = [];
     if (e.status === 'cancelled') {
       flags.push(t('evoCancelled'));
@@ -377,6 +381,15 @@
           class: 'btn',
           text: t('evoPublish'),
           onclick: () => act('/publish', { id: e.id })
+        })
+        : null,
+      e.forGroup && e.groupName
+        ? el('button', {
+          type: 'button',
+          class: 'btn',
+          text: t('evoNotify', { group: e.groupName }),
+          'data-evo-notify': true,
+          onclick: () => showNotify(e)
         })
         : null,
       el('button', {
@@ -415,6 +428,98 @@
         })
         : null,
       actions);
+  }
+
+  // "Dec 8, 9:40 AM by Casey Office: 12 emailed"
+  function sentText(n) {
+    const at = new Intl.DateTimeFormat(locale, {
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }).format(new Date(n.at));
+    return t('evoNotifySent', {
+      count: n.sent,
+      at,
+      by: n.by || ''
+    });
+  }
+
+  // Tell the group about the event (LGC-123). Email goes now; text and app
+  // notifications are shown, switched off, as coming soon.
+  function showNotify(e) {
+    const channel = (name, labelText, on, soon) => {
+      const box = el('input', {
+        type: 'checkbox',
+        name,
+        id: `evo-ch-${name}`,
+        checked: on,
+        disabled: soon
+      });
+      return el('div', { class: 'evo-check' }, box, el('label', {
+        for: box.id,
+        text: soon ? `${labelText} (${t('evoComingSoon')})` : labelText
+      }));
+    };
+    const preview = el('div', { class: 'evo-preview' },
+      el('p', { class: 'evo-hint', text: t('evoNotifyPreview') }),
+      el('p', { class: 'evo-preview-title', text: e.title }),
+      el('p', { text: whenText(e) }),
+      e.place ? el('p', { text: e.place }) : null,
+      e.description ? el('p', { class: 'evo-desc', text: e.description }) : null);
+    const sendButton = el('button', {
+      type: 'submit',
+      class: 'btn',
+      text: e.lastNotice ? t('evoNotifyAgain') : t('evoNotifySend')
+    });
+    const form = el('form', {
+      class: 'evo-form',
+      novalidate: true,
+      onsubmit: async ev => {
+        ev.preventDefault();
+        sendButton.disabled = true;
+        const box = form.querySelector('[data-evo-error]');
+        box.textContent = '';
+        try {
+          const r = await call('/notify', { id: e.id });
+          close();
+          const done = t('evoNotifyDone', {
+            count: r.sent,
+            group: r.group
+          });
+          say(r.refused ? `${done} ${t('evoNotifyRefused', { count: r.refused })}` : done, { sticky: true });
+          await load();
+        } catch (error) {
+          sendButton.disabled = false;
+          box.textContent = error.message;
+        }
+      }
+    },
+    el('p', { text: t('evoNotifyWho', { group: e.groupName }) }),
+    e.lastNotice ? el('p', { class: 'evo-flags', text: `${t('evoNotifyLast')}: ${sentText(e.lastNotice)}` }) : null,
+    !e.published ? el('p', { class: 'evo-flags', text: t('evoNotifyDraft') }) : null,
+    el('fieldset', { class: 'evo-radios evo-channels' },
+      el('legend', { text: t('evoNotifyHow') }),
+      channel('email', t('evoNotifyEmail'), true, false),
+      channel('text', t('evoNotifyText'), false, true),
+      channel('app', t('evoNotifyApp'), false, true)),
+    preview,
+    el('p', {
+      class: 'evo-error',
+      'data-evo-error': true,
+      role: 'alert'
+    }),
+    el('div', { class: 'evo-buttons' },
+      sendButton,
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoCancelForm'),
+        onclick: close
+      })));
+    // Email is the only channel today, so it stays on.
+    form.querySelector('[name="email"]').addEventListener('change', ev => {
+      ev.target.checked = true;
+    });
+    open(t('evoNotifyTitle', { group: e.groupName }), form);
   }
 
   function confirmDelete(e) {
@@ -534,6 +639,7 @@
       description: '',
       publicEvent: true,
       regularService: false,
+      forGroup: '',
       announceFrom: ''
     };
     let uid = 0;
@@ -572,6 +678,17 @@
     const end = input('endTime', 'time', v.endTime, { step: '300' });
     const times = el('div', { class: 'evo-row evo-times' }, field(t('evoStart'), start), field(t('evoEnd'), end));
     const place = input('place', 'text', v.place, { maxlength: '200' });
+    const forGroup = el('select', { name: 'forGroup' },
+      el('option', {
+        value: '',
+        text: t('evoForGroupNone'),
+        selected: !v.forGroup
+      }),
+      ...GROUPS.map(g => el('option', {
+        value: g.id,
+        text: g.title,
+        selected: g.id === v.forGroup
+      })));
     const visibility = el('fieldset', { class: 'evo-radios' },
       el('legend', { text: t('evoWhoSees') }),
       el('label', null, el('input', {
@@ -676,6 +793,14 @@
         toggle.textContent = moreBox.hidden ? t('evoMoreOptions') : t('evoFewerOptions');
       }
     });
+    // A new event for a group is for members unless the office says otherwise.
+    if (!e) {
+      forGroup.addEventListener('change', () => {
+        if (forGroup.value) {
+          form.querySelector('input[name="publicEvent"][value="no"]').checked = true;
+        }
+      });
+    }
     const syncTimes = () => {
       times.hidden = allDay.checked;
     };
@@ -699,6 +824,7 @@
           description: description.value,
           publicEvent: form.querySelector('input[name="publicEvent"]:checked').value === 'yes',
           regularService: regular.checked,
+          forGroup: forGroup.value,
           announceFrom: announce.value
         };
         if (e) {
@@ -724,6 +850,7 @@
     }))),
     times,
     field(t('evoPlace'), place),
+    field(t('evoForGroup'), forGroup, t('evoForGroupHelp')),
     visibility,
     repeatBox,
     toggle,

@@ -45,6 +45,8 @@ test('"this one only" changes one occurrence and marks it as edited on its own',
   await page.getByLabel('Place').fill('Parking lot');
   await update(page).click();
   await expect(dialog(page)).toBeVisible();
+  // The confirm fades in; axe read mid-fade colours as low contrast (LGC-112).
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
   const results = await new AxeBuilder({ page }).include('.apos-confirm').withTags([ 'wcag2a', 'wcag2aa' ]).analyze();
   expect(results.violations).toEqual([]);
   await dialog(page).getByText('This one only', { exact: true }).click();

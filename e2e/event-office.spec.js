@@ -170,3 +170,60 @@ test('a form error names the field and keeps the form open', async ({ page }) =>
   await expect(page.locator('[data-evo-error]')).toHaveText('The end time must be after the start.');
   await expect(page.locator('input[name="endTime"]')).toHaveAttribute('aria-invalid', 'true');
 });
+
+// LGC-123: an event for a group, and an email to the group about it. Text and
+// app notifications show as coming soon. The demo men's class is Sam, Eli,
+// Pat and Riley, all adults with example.com addresses.
+test('an event for the men\'s class, emailed to the class', async ({ page, request }) => {
+  const title = `Men's breakfast ${Date.now()}`;
+  await page.setViewportSize({
+    width: 1280,
+    height: 900
+  });
+  await signIn(page);
+  await page.goto('/calendar/edit?view=month&date=2031-04-05');
+  await page.locator('[data-day="2031-04-05"] .evo-add').click();
+  await page.locator('input[name="title"]').fill(title);
+  await page.locator('input[name="startTime"]').fill('07:00');
+  await page.locator('input[name="endTime"]').fill('08:30');
+  await page.locator('input[name="place"]').fill('Fellowship hall');
+  await page.getByLabel('For group').selectOption({ label: 'Men\'s class' });
+  // A group's event is for members unless the office says otherwise.
+  await expect(page.locator('input[name="publicEvent"][value="no"]')).toBeChecked();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-evo-dialog]')).not.toBeVisible();
+
+  await page.locator('[data-day="2031-04-05"] .evo-chip', { hasText: title }).click();
+  await expect(page.locator('.evo-facts')).toContainText('Men\'s class');
+  await page.getByRole('button', { name: 'Notify Men\'s class' }).click();
+  await expect(page.getByLabel('Email')).toBeChecked();
+  await expect(page.getByLabel('Text message (coming soon)')).toBeDisabled();
+  await expect(page.getByLabel('App notification (coming soon)')).toBeDisabled();
+  await expect(page.locator('.evo-preview')).toContainText('Fellowship hall');
+  await noAxeViolations(page);
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('[data-evo-message]')).toHaveText('Emailed 4 people in Men\'s class.');
+
+  // The office sees it was sent, and the button now says "Send again".
+  await page.locator('[data-day="2031-04-05"] .evo-chip', { hasText: title }).click();
+  await expect(page.locator('.evo-facts')).toContainText('4 emailed');
+  await page.getByRole('button', { name: 'Notify Men\'s class' }).click();
+  await expect(page.getByRole('button', { name: 'Send again' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+
+  // Each of the class got it, and no one else.
+  await page.goto('/dev/outbox');
+  const mails = page.locator('li', { hasText: title });
+  await expect(mails).toHaveCount(4);
+  for (const email of [ 'sam.sample@example.com', 'eli.example@example.com', 'pat.placeholder@example.com', 'riley.test@example.com' ]) {
+    await expect(mails.filter({ hasText: email })).toHaveCount(1);
+  }
+  await expect(mails.first()).toContainText(`Men's class: ${title}`);
+  await expect(mails.first()).toContainText('Fellowship hall');
+
+  // Members only: not on the public calendar.
+  const pub = await request.get('/calendar?month=2031-04');
+  expect(await pub.text()).not.toContain(title);
+  // Only the office can send.
+  expect((await request.post('/calendar/edit/notify', { data: { id: 'x' } })).status()).toBeGreaterThanOrEqual(400);
+});

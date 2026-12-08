@@ -5,6 +5,7 @@
 {% block main %}
   <main id="main" class="church-main evo" data-evo data-csrf="{{ data.csrfName }}" data-today="{{ data.today }}" data-locale="{{ data.locale }}" data-base="{{ data.prefix }}/calendar/edit">
     <script type="application/json" data-evo-strings>{{ data.strings | safe }}</script>
+    <script type="application/json" data-evo-groups>{{ data.groups | safe }}</script>
     <div class="evo-head">
       <h1>{{ __t('church:evoPageTitle') }}</h1>
       <p class="evo-help">{{ __t('church:evoPageHelp') }}</p>
