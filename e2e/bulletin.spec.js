@@ -1,13 +1,17 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const rules = require('../lib/rules.js');
 
 const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 
 // The demo events are dated from today (lib/demo-data.js): the elders' meeting
 // (members-only) falls 9 days after the coming Sunday and the fellowship meal 13
 // days after it, so the Sunday a week after that one has both in its two weeks.
+// "Today" is the seed's own (rules.todayIso, a UTC date), not Chicago's: on a
+// Sunday evening in Chicago it is already Monday in UTC, the seed's coming Sunday
+// is a week later, and a Chicago-based date missed the events (2026-12-06).
 function sundayAfterNext() {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const today = rules.todayIso();
   const day = new Date(`${today}T00:00:00Z`);
   day.setUTCDate(day.getUTCDate() + (7 - day.getUTCDay()) % 7 + 7);
   return day;
@@ -218,7 +222,8 @@ test('the office finds the bulletin: list, this week, links, no admin-bar entry'
   expect((await request.get('/bulletin/this-week', { maxRedirects: 0 })).status()).toBe(404);
 
   await signIn(page);
-  const thisWeek = iso(new Date(sundayAfterNext().getTime() - 7 * 86400000));
+  // "This week" is the site's own rule, in church time (Chicago).
+  const thisWeek = rules.bulletinSunday();
 
   // The members' toolbar links straight to this week's edit screen; the public
   // menu carries no office pages.
@@ -254,4 +259,36 @@ test('the office finds the bulletin: list, this week, links, no admin-bar entry'
 
   const results = await new AxeBuilder({ page: await (async () => { await page.goto('/bulletin'); return page; })() }).withTags(AXE_TAGS).analyze();
   expect(results.violations).toEqual([]);
+});
+
+// The editor draws the sheet inside its own page, whose styles (.editor's
+// 1rem/1.5 text, .editor h3) once leaked into the preview: the panel-fit
+// check then said "full by 11 lines" for a week whose PDF had room to spare
+// (2026-12-06). The preview must measure exactly as the print page does.
+test('the editor preview measures the panels as the print page does', async ({ page }) => {
+  await signIn(page);
+  const paragraph = 'The ladies class will meet Thursday at 10 am at the building to wrap gifts. Bring scissors and tape; paper is provided.';
+  await save(page, OTHER, Array.from({ length: 9 }, () => paragraph).join('\n\n'));
+
+  const measure = async path => {
+    await page.goto(`/bulletin/${OTHER}/${path}`);
+    await page.waitForFunction(() => Array.isArray(window.__bulletinOverflow));
+    return page.evaluate(() => {
+      const body = document.querySelector('[data-panel="left"] [data-body]');
+      const p = body.querySelector('p');
+      const h3 = document.querySelector('.sheet-page h3');
+      return {
+        overflow: window.__bulletinOverflow,
+        used: body.scrollHeight,
+        font: window.getComputedStyle(p).font,
+        heading: h3 ? window.getComputedStyle(h3).font : null
+      };
+    });
+  };
+  const edit = await measure('edit');
+  const print = await measure('print');
+  expect(edit.font).toBe(print.font);
+  expect(edit.heading).toBe(print.heading);
+  expect(edit.used).toBe(print.used);
+  expect(edit.overflow).toEqual(print.overflow);
 });

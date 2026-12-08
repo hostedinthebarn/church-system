@@ -235,7 +235,6 @@ ${next.join('\n')}
 </div>
 </main>`;
   const css = `${fontCss}
-${sheetCss()}
 html { scroll-padding-bottom: 6rem; }
 body { margin: 0; }
 .editor { max-width: 96rem; margin: 0 auto; padding: 1rem 1rem 0; font: 1rem/1.5 ${FONT_BODY}; color: #1d1d1f; }
@@ -300,6 +299,9 @@ fieldset, .editor-grid > * { min-width: 0; }
   .action-bar button { flex: 1; }
   html { scroll-padding-bottom: 9rem; }
 }
+/* Last, so the sheet's own rules win over the editor's (.editor h3 and the
+   like) and the preview measures the same as the printed PDF. */
+${sheetCss()}
 `;
   return renderDocument({
     title: `${S.title}: ${model.heading}`,

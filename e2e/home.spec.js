@@ -257,3 +257,42 @@ test.describe('the office at desktop width', () => {
     await noAxeViolations(page);
   });
 });
+
+// Inner pages wear the home page's header as a solid band ending in its wave,
+// full width, so the menu stays on one line on a desktop.
+test('an inner page has the full-width band header with the menu on one line', async ({ page }) => {
+  for (const width of [ 1100, 1440 ]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/calendar');
+    const header = page.locator('.site-header');
+    await expect(header).toHaveClass(/is-band/);
+    await expect(header).not.toHaveClass(/is-overlay/);
+    await expect(page.locator('.page-wave')).toHaveAttribute('aria-hidden', 'true');
+    const box = await header.boundingBox();
+    expect(box.width).toBe(width);
+    const links = page.locator('#main-nav > ul > li > a:visible');
+    const tops = new Set();
+    for (const link of await links.all()) {
+      const b = await link.boundingBox();
+      tops.add(Math.round(b.y));
+    }
+    expect(tops.size).toBe(1);
+  }
+  await noAxeViolations(page);
+});
+
+test.describe('signed in as the office', () => {
+  test.use({ storageState: auth('office') });
+
+  // LGC-117: the floating header covered the members' toolbar on the home page.
+  test('the members\' toolbar is visible and clickable on the home page', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto('/');
+    await expect(page.locator('.site-header')).not.toHaveClass(/is-overlay/);
+    const link = page.locator('.member-toolbar').getByRole('link', { name: 'This week\'s bulletin' });
+    await expect(link).toBeVisible();
+    const b = await link.boundingBox();
+    const hit = await page.evaluate(([ x, y ]) => document.elementFromPoint(x, y)?.closest('a')?.textContent?.trim(), [ b.x + b.width / 2, b.y + b.height / 2 ]);
+    expect(hit).toBe('This week\'s bulletin');
+  });
+});
