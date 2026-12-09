@@ -75,10 +75,11 @@ function handForm(hand, figuresDefault) {
       }
       return `<p>${label(id, field.label)}<br><textarea id="${id}" data-hand="${field.key}" rows="4">${esc(hand[field.key] || '')}</textarea></p>`;
     }).join('');
-    // A section with one box gets no group title: the box's own label says it,
-    // and a legend above it repeated the same words (Gary, 2026-12-09).
+    // A section with one box keeps the same framed group as the others but no
+    // group title: the box's own label says it, in bold like a group title, so
+    // the name isn't shown twice (Gary, 2026-12-09).
     if (fields.length === 1) {
-      return `<div class="hand-single">${inputs}</div>`;
+      return `<fieldset class="single">${inputs}</fieldset>`;
     }
     return `<fieldset><legend>${esc(section.title)}</legend>${inputs}</fieldset>`;
   }).join('\n');
@@ -270,6 +271,8 @@ fieldset { margin: 0 0 1rem; padding: .5rem 1rem 1rem; border: 1px solid #d9d2df
 legend { padding: 0 .5rem; font-weight: 700; }
 fieldset p { margin: .5rem 0 0; }
 fieldset label { font-weight: 600; }
+fieldset.single label { font-weight: 700; }
+fieldset.single p:first-child { margin-top: 0; }
 textarea, input[type="date"] { box-sizing: border-box; width: 100%; padding: .5rem .75rem; border: 1px solid #8a7d94; border-radius: 6px; font: 1rem/1.5 ${FONT_BODY}; }
 textarea { min-height: 6rem; field-sizing: content; resize: vertical; }
 input[type="date"] { width: auto; min-height: 44px; }
