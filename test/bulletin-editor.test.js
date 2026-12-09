@@ -16,12 +16,22 @@ test('one-box sections have no legend; multi-box sections keep theirs', async ()
     const legend = `<legend>${section.title}</legend>`;
     if (n === 1) {
       assert.ok(!html.includes(legend), `${id} (1 box) should have no legend`);
+      const field = logic.handFields().find(f => f.section === id);
+      const framed = new RegExp(`<fieldset class="single"><p><label for="hand-${field.key}">`);
+      assert.ok(framed.test(html), `${id} (1 box) should keep the framed group, label first`);
     } else {
       assert.ok(html.includes(legend), `${id} (${n} boxes) should keep its legend`);
     }
   }
   assert.ok([ ...counts.values() ].some(n => n === 1), 'the test needs a one-box section');
   assert.ok([ ...counts.values() ].some(n => n > 1), 'the test needs a multi-box section');
+});
+
+test('a one-box group label is bold, like a group title', () => {
+  const { renderEditor } = require('../modules/bulletin/lib/editor.js');
+  assert.equal(typeof renderEditor, 'function');
+  const src = require('node:fs').readFileSync(require.resolve('../modules/bulletin/lib/editor.js'), 'utf8');
+  assert.match(src, /fieldset\.single label \{ font-weight: 700; \}/);
 });
 
 test('every box still has its own label', async () => {
