@@ -1,0 +1,33 @@
+// The bulletin editor's typed-in boxes: a section with one box has no group
+// title above it, so its name isn't shown twice; a section with several keeps one.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { handForm } = require('../modules/bulletin/lib/editor.js');
+
+test('one-box sections have no legend; multi-box sections keep theirs', async () => {
+  const logic = await import('../packages/bulletin-logic/src/index.js');
+  const html = handForm({}, '2026-12-06');
+  const counts = new Map();
+  for (const field of logic.handFields()) {
+    counts.set(field.section, (counts.get(field.section) || 0) + 1);
+  }
+  for (const [ id, n ] of counts) {
+    const section = logic.SECTIONS.find(s => s.id === id);
+    const legend = `<legend>${section.title}</legend>`;
+    if (n === 1) {
+      assert.ok(!html.includes(legend), `${id} (1 box) should have no legend`);
+    } else {
+      assert.ok(html.includes(legend), `${id} (${n} boxes) should keep its legend`);
+    }
+  }
+  assert.ok([ ...counts.values() ].some(n => n === 1), 'the test needs a one-box section');
+  assert.ok([ ...counts.values() ].some(n => n > 1), 'the test needs a multi-box section');
+});
+
+test('every box still has its own label', async () => {
+  const logic = await import('../packages/bulletin-logic/src/index.js');
+  const html = handForm({}, '2026-12-06');
+  for (const field of logic.handFields()) {
+    assert.ok(html.includes(`<label for="hand-${field.key}">`), `${field.key} lost its label`);
+  }
+});

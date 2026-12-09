@@ -75,6 +75,11 @@ function handForm(hand, figuresDefault) {
       }
       return `<p>${label(id, field.label)}<br><textarea id="${id}" data-hand="${field.key}" rows="4">${esc(hand[field.key] || '')}</textarea></p>`;
     }).join('');
+    // A section with one box gets no group title: the box's own label says it,
+    // and a legend above it repeated the same words (Gary, 2026-12-09).
+    if (fields.length === 1) {
+      return `<div class="hand-single">${inputs}</div>`;
+    }
     return `<fieldset><legend>${esc(section.title)}</legend>${inputs}</fieldset>`;
   }).join('\n');
 }
@@ -313,5 +318,6 @@ ${sheetCss()}
 
 module.exports = {
   renderEditor,
+  handForm,
   S
 };
