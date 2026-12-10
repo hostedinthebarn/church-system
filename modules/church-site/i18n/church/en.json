@@ -43,6 +43,7 @@
   "eventStatus": "Status",
   "eventStatusScheduled": "Scheduled",
   "eventStatusChanged": "Changed",
+  "eventMovedFrom": "Moved from {{when}}",
   "eventStatusCancelled": "Cancelled",
   "eventAnnounceFrom": "Announce from",
   "eventAnnounceFromHelp": "The first day this is announced on Facebook and in the bulletin. Leave blank for 14 days before the event.",

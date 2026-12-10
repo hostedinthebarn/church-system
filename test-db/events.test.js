@@ -413,12 +413,21 @@ test('series fields sent by a client are ignored', async () => {
 
 test('the demo seed makes an Events page and events, so the feeds are not empty (LGC-70)', async () => {
   const demo = require('../lib/demo-data.js');
-  const result = await demo.seed(apos, { reset: true, today: '2026-11-19' });
+  const result = await demo.seed(apos, {
+    reset: true,
+    today: '2026-11-19'
+  });
   assert.ok(result.events >= 4);
-  const page = await apos.doc.db.findOne({ type: '@apostrophecms/event-page', aposMode: 'published' });
+  const page = await apos.doc.db.findOne({
+    type: '@apostrophecms/event-page',
+    aposMode: 'published'
+  });
   assert.ok(page, 'an Events page exists');
   const worship = await apos.doc.db.findOne({
-    type: '@apostrophecms/event', aposMode: 'published', title: 'Sunday worship', isClone: { $ne: true }
+    type: '@apostrophecms/event',
+    aposMode: 'published',
+    title: 'Sunday worship',
+    isClone: { $ne: true }
   });
   assert.equal(worship.startDate, '2026-11-22');
   assert.equal(worship.start.toISOString(), '2026-11-22T16:00:00.000Z');
@@ -427,12 +436,21 @@ test('the demo seed makes an Events page and events, so the feeds are not empty 
   assert.match(ics, /SUMMARY:CANCELLED: Singing night/);
   assert.doesNotMatch(ics, /Elders' meeting/);
   // Seeding again with a reset leaves one page, not two.
-  await demo.seed(apos, { reset: true, today: '2026-11-19' });
-  assert.equal(await apos.doc.db.countDocuments({ type: '@apostrophecms/event-page', aposMode: 'published' }), 1);
+  await demo.seed(apos, {
+    reset: true,
+    today: '2026-11-19'
+  });
+  assert.equal(await apos.doc.db.countDocuments({
+    type: '@apostrophecms/event-page',
+    aposMode: 'published'
+  }), 1);
 });
 
 test('an unknown address gets Apostrophe\'s 404 page, not a template error (LGC-49)', async () => {
-  const res = await apos.http.get('/no-such-page', { fullResponse: true, originalResponse: true }).catch(e => e);
+  const res = await apos.http.get('/no-such-page', {
+    fullResponse: true,
+    originalResponse: true
+  }).catch(e => e);
   assert.equal(res.status, 404);
   const body = res.body && typeof res.body.getReader === 'function' ? await new Response(res.body).text() : String(res.body);
   assert.match(body, /noindex/, 'the 404 page is the site layout, so it is noindexed like the rest');
@@ -571,12 +589,19 @@ test('a direct save with "this one only" is a one-off; "this and all after" reac
 // so an API caller (the planned MCP server) can't make a hidden event by
 // sending only what it means to set. An explicit value still wins.
 test('an API insert with only title and date is public and scheduled', async () => {
-  const piece = await event.convertInsertAndRefresh(req, { ...base, title: 'Fellowship meal' });
+  const piece = await event.convertInsertAndRefresh(req, {
+    ...base,
+    title: 'Fellowship meal'
+  });
   assert.equal(piece.publicEvent, true);
   assert.equal(piece.status, 'scheduled');
   assert.notEqual(piece.visibility, 'loginRequired');
 
-  const hidden = await event.convertInsertAndRefresh(req, { ...base, title: 'Elders only', publicEvent: false });
+  const hidden = await event.convertInsertAndRefresh(req, {
+    ...base,
+    title: 'Elders only',
+    publicEvent: false
+  });
   assert.equal(hidden.publicEvent, false, 'what the caller sends is kept');
 });
 
@@ -584,4 +609,109 @@ test('other piece types get their defaults the same way (household)', async () =
   const household = await apos.household.convertInsertAndRefresh(req, { title: 'Apicaller' });
   assert.equal(household.autoName, true);
   assert.equal(household.directoryOptOut, false);
+});
+
+// LGC-102: a published move is remembered.
+async function publishedEvent(extra = {}) {
+  const draft = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Moves',
+    slug: `moves-${apos.util.generateId()}`,
+    ...extra
+  });
+  await event.publish(req, draft);
+  return draft;
+}
+async function editAndPublish(id, changes, { publish = true } = {}) {
+  const draft = await event.findOneForEditing(req, { _id: id });
+  Object.assign(draft, changes);
+  event.denormalizeDatesAndTimes(draft);
+  await event.update(req, draft);
+  if (publish) {
+    await event.publish(req, await event.findOneForEditing(req, { _id: id }));
+  }
+}
+const publishedOf = id => apos.doc.db.findOne({ _id: id.replace(':draft', ':published') });
+
+test('a detail edit records no move; a draft edit and a first publish record none either', async () => {
+  const draft = await publishedEvent();
+  await editAndPublish(draft._id, { description: 'Guest speaker: Kirk' });
+  assert.deepEqual((await publishedOf(draft._id)).previousStartDates || [], []);
+  // Moved in the draft only: the public copy hasn't moved, so nothing is kept.
+  await editAndPublish(draft._id, {
+    startTime: '11:00:00',
+    endTime: '12:00:00'
+  }, { publish: false });
+  assert.deepEqual((await publishedOf(draft._id)).previousStartDates || [], []);
+  const unpublished = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    slug: `never-${apos.util.generateId()}`
+  });
+  await editAndPublish(unpublished._id, { startDate: '2027-02-01' });
+  assert.deepEqual((await publishedOf(unpublished._id)).previousStartDates || [], []);
+});
+
+test('moving a published event keeps the old start, once per published move', async () => {
+  const draft = await publishedEvent();
+  // Two draft edits, one publish: one move.
+  await editAndPublish(draft._id, {
+    startTime: '11:00:00',
+    endTime: '12:00:00'
+  }, { publish: false });
+  await editAndPublish(draft._id, {
+    startTime: '12:00:00',
+    endTime: '13:00:00'
+  });
+  let now = await publishedOf(draft._id);
+  assert.deepEqual(now.previousStartDates.map(p => p.at), [ '2027-01-03T16:00:00.000Z' ]);
+  // A second move, to another date; re-publishing unchanged adds nothing.
+  await editAndPublish(draft._id, { startDate: '2027-01-10' });
+  await event.publish(req, await event.findOneForEditing(req, { _id: draft._id }));
+  now = await publishedOf(draft._id);
+  assert.deepEqual(now.previousStartDates.map(p => p.at), [ '2027-01-03T16:00:00.000Z', '2027-01-03T18:00:00.000Z' ]);
+  assert.equal(now.start.toISOString(), '2027-01-10T18:00:00.000Z');
+});
+
+test('a whole-day event moves by date, and a regular service is never recorded', async () => {
+  const day = await publishedEvent({ allDay: true });
+  await editAndPublish(day._id, { startDate: '2027-01-04' });
+  const moved = await publishedOf(day._id);
+  assert.equal(moved.previousStartDates.length, 1);
+  assert.equal(moved.previousStartDates[0].allDay, true);
+  const service = await publishedEvent({ regularService: true });
+  await editAndPublish(service._id, {
+    startTime: '11:00:00',
+    endTime: '12:00:00'
+  });
+  assert.deepEqual((await publishedOf(service._id)).previousStartDates || [], []);
+});
+
+test('a client cannot set previousStartDates', async () => {
+  const draft = await publishedEvent();
+  const saved = await saveThroughConvert(draft, {
+    ...clientFields(draft),
+    previousStartDates: [ { at: '2020-01-01T00:00:00.000Z' } ]
+  });
+  assert.deepEqual(saved.previousStartDates || [], []);
+});
+
+test('the visitor text says where a moved event was, and nothing for a cancelled one', async () => {
+  const draft = await publishedEvent();
+  await editAndPublish(draft._id, { startDate: '2027-01-10' });
+  const now = await publishedOf(draft._id);
+  assert.equal(event.movedFromText(now, 'en'), 'Sun, Jan 3');
+  assert.match(event.movedFromText(now, 'es'), /3/);
+  assert.equal(event.movedFromText({
+    ...now,
+    status: 'cancelled'
+  }, 'en'), '');
+  assert.equal(event.movedFromText({ start: now.start }, 'en'), '');
+  // Same day, new time: the old time is shown too.
+  await editAndPublish(draft._id, {
+    startTime: '14:00:00',
+    endTime: '15:00:00'
+  });
+  assert.equal(event.movedFromText(await publishedOf(draft._id), 'en'), 'Sun, Jan 10, 10:00 AM');
 });
