@@ -264,9 +264,67 @@ test('a repeating event is marked up once: its next occurrence, plus any cancell
   assert.ok(eventNode(occurrence('2026-11-04', { seriesRule: 'not json' }), on));
   assert.equal(eventNode(occurrence('2026-12-09', { seriesRule: undefined }), on), null);
   // A series that starts months from now is marked on its first occurrence.
-  const later = JSON.stringify({ freq: 'weekly', start: '2027-06-02', time: '18:00' });
+  const later = JSON.stringify({
+    freq: 'weekly',
+    start: '2027-06-02',
+    time: '18:00'
+  });
   assert.ok(eventNode(occurrence('2027-06-02', { seriesRule: later }), on));
   assert.equal(eventNode(occurrence('2027-06-09', { seriesRule: later }), on), null);
   // A one-off is unaffected.
   assert.ok(eventNode(piece(), on));
+});
+
+// LGC-102: a recorded move.
+const earlier = (at, allDay = false) => ({
+  at,
+  allDay
+});
+
+test('a moved one-off is EventRescheduled with its old start, in the offset of that day', () => {
+  // Moved from Tue 15 Dec (CST) to a summer date (CDT): each offset is its own.
+  const node = eventNode(piece({
+    start: new Date('2026-06-02T17:00:00Z'),
+    end: new Date('2026-06-02T18:00:00Z'),
+    previousStartDates: [ earlier('2026-12-15T18:00:00.000Z') ]
+  }), ctx);
+  assert.equal(node.eventStatus, 'https://schema.org/EventRescheduled');
+  assert.equal(node.previousStartDate, '2026-12-15T12:00:00-06:00');
+  assert.equal(node.startDate, '2026-06-02T12:00:00-05:00');
+  assert.equal(eventNode(piece({
+    previousStartDates: [ earlier('2026-06-02T17:00:00.000Z') ]
+  }), ctx).previousStartDate, '2026-06-02T12:00:00-05:00');
+});
+
+test('a second move gives two previousStartDate values, oldest first', () => {
+  const node = eventNode(piece({
+    previousStartDates: [ earlier('2026-12-01T18:00:00.000Z'), earlier('2026-12-03T18:00:00.000Z') ]
+  }), ctx);
+  assert.deepEqual(node.previousStartDate, [ '2026-12-01T12:00:00-06:00', '2026-12-03T12:00:00-06:00' ]);
+});
+
+test('a moved whole-day event gives dates only', () => {
+  const node = eventNode(piece({
+    allDay: true,
+    startDate: '2026-12-20',
+    previousStartDates: [ earlier('2026-12-15T06:00:00.000Z', true) ]
+  }), ctx);
+  assert.equal(node.previousStartDate, '2026-12-15');
+});
+
+test('a moved and then cancelled event is EventCancelled with no previousStartDate', () => {
+  const node = eventNode(piece({
+    status: 'cancelled',
+    previousStartDates: [ earlier('2026-12-01T18:00:00.000Z') ]
+  }), ctx);
+  assert.equal(node.eventStatus, 'https://schema.org/EventCancelled');
+  assert.equal('previousStartDate' in node, false);
+});
+
+test('a changed event with no recorded move, or an empty list, still has no eventStatus', () => {
+  assert.equal('eventStatus' in eventNode(piece({
+    status: 'changed',
+    previousStartDates: []
+  }), ctx), false);
+  assert.equal('previousStartDate' in eventNode(piece({ status: 'changed' }), ctx), false);
 });

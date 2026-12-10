@@ -13,6 +13,10 @@
     {% elif status == 'changed' %}
       <p role="status"><strong>{{ __t('church:eventStatusChanged') }}</strong></p>
     {% endif %}
+    {% set movedFrom = apos.event.movedFromText(data.piece, data.locale) %}
+    {% if movedFrom %}
+      <p role="status">{{ __t('church:eventMovedFrom', { when: movedFrom }) }}</p>
+    {% endif %}
     {% if data.piece.publicEvent == false %}
       <p>{{ __t('church:eventMembersOnly') }}</p>
     {% endif %}
