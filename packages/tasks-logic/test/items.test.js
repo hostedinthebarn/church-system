@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { templateAsOf, buildWeek, tickItem, syncSystemItems } from '../src/index.js';
+import { templateAsOf, buildWeek, tickItem, untickItem, syncSystemItems } from '../src/index.js';
 
 const v1 = {
   effectiveFrom: '2026-10-01T00:00:00Z',
@@ -145,4 +145,44 @@ test('an item resolved by the system is not re-opened if the condition returns',
   const back = syncSystemItems(closed, [fbFailed], '2026-11-12T09:00:00Z');
   assert.equal(back.length, 1);
   assert.equal(back[0].done, true);
+});
+
+test('untickItem reopens a ticked item and keeps the history', () => {
+  const items = buildWeek({ weekStart: '2026-11-09', templateVersions: [v1] });
+  const id = '2026-11-09:template:print';
+  const ticked = tickItem(items, id, { by: 'scott', at: '2026-11-14T15:00:00Z' });
+  const open = untickItem(ticked, id, { by: 'brynna', at: '2026-11-14T16:00:00Z' });
+  assert.equal(open[1].done, false);
+  assert.equal(open[1].doneBy, null);
+  assert.equal(open[1].doneAt, null);
+  assert.equal(ticked[1].done, true); // input untouched
+  assert.equal(ticked[1].history.length, 1);
+  const again = tickItem(open, id, { by: 'ann', at: '2026-11-14T17:00:00Z' });
+  assert.deepEqual(again[1].history.map((h) => [h.action, h.by]), [
+    ['ticked', 'scott'], ['unticked', 'brynna'], ['ticked', 'ann']
+  ]);
+  assert.equal(open[1].history[1].at, '2026-11-14T16:00:00.000Z');
+});
+
+test('unticking an open item changes nothing; an unknown item is an error', () => {
+  const items = buildWeek({ weekStart: '2026-11-09', templateVersions: [v1] });
+  const after = untickItem(items, '2026-11-09:template:print', { by: 'a', at: '2026-11-14T15:00:00Z' });
+  assert.deepEqual(after, items);
+  assert.throws(() => untickItem(items, 'nope', { by: 'a', at: '2026-11-14T15:00:00Z' }), RangeError);
+});
+
+test('a system-resolved item cannot be unticked, a hand-ticked system item can', () => {
+  const synced = syncSystemItems([], [{ sourceKey: 'fb:1', title: 'Post failed' }], '2026-11-10T12:00:00Z');
+  const resolved = syncSystemItems(synced, [], '2026-11-11T12:00:00Z');
+  assert.throws(() => untickItem(resolved, 'system:fb:1', { by: 'a', at: '2026-11-12T00:00:00Z' }), RangeError);
+  const byHand = tickItem(synced, 'system:fb:1', { by: 'scott', at: '2026-11-11T12:00:00Z' });
+  const reopened = untickItem(byHand, 'system:fb:1', { by: 'scott', at: '2026-11-11T13:00:00Z' });
+  assert.equal(reopened[0].done, false);
+});
+
+test('an item ticked before history existed can be unticked', () => {
+  const legacy = [{ id: 'x', title: 'Old', kind: 'one-off', done: true, doneBy: 'a', doneAt: '2026-11-10T00:00:00.000Z', resolvedBySystem: false }];
+  const [open] = untickItem(legacy, 'x', { by: 'b', at: '2026-11-11T00:00:00Z' });
+  assert.equal(open.done, false);
+  assert.deepEqual(open.history.map((h) => h.action), ['unticked']);
 });
