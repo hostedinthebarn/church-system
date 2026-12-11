@@ -1,7 +1,7 @@
 import { dueDate, weekFromStart } from './week.js';
 
 // An item: { id, title, kind: 'template'|'one-off'|'system', owner, dueDate,
-//   fromLastWeek, sourceKey, done, doneBy, doneAt, resolvedBySystem }
+//   fromLastWeek, sourceKey, done, doneBy, doneAt, resolvedBySystem, history: [{action, by, at}] }
 
 function openItem(fields) {
   return {
@@ -60,14 +60,50 @@ export function buildWeek({ weekStart, templateVersions = [], previousItems = []
 }
 
 // A manual tick closes any item, system items included. Ticking a closed item changes nothing.
+// Every manual tick and untick is also appended to the item's `history`, so unticking never
+// loses who ticked it first. An item with no `history` counts as having an empty one.
 export function tickItem(items, id, { by, at }) {
   if (!items.some((item) => item.id === id)) {
     throw new RangeError(`No such item: ${id}`);
   }
+  const when = new Date(at).toISOString();
   return items.map((item) =>
     item.id !== id || item.done
       ? item
-      : { ...item, done: true, doneBy: by, doneAt: new Date(at).toISOString(), resolvedBySystem: false }
+      : {
+          ...item,
+          done: true,
+          doneBy: by,
+          doneAt: when,
+          resolvedBySystem: false,
+          history: [...(item.history ?? []), { action: 'ticked', by, at: when }]
+        }
+  );
+}
+
+// Puts a ticked item back on the open list. An open item is left alone (so two people
+// unticking at once both land). An item the system resolved can't be unticked by hand:
+// its condition has cleared, so the next sync would only resolve it again.
+export function untickItem(items, id, { by, at }) {
+  const found = items.find((item) => item.id === id);
+  if (!found) {
+    throw new RangeError(`No such item: ${id}`);
+  }
+  if (found.done && found.resolvedBySystem) {
+    throw new RangeError(`Resolved by the system, can't be unticked: ${id}`);
+  }
+  const when = new Date(at).toISOString();
+  return items.map((item) =>
+    item.id !== id || !item.done
+      ? item
+      : {
+          ...item,
+          done: false,
+          doneBy: null,
+          doneAt: null,
+          resolvedBySystem: false,
+          history: [...(item.history ?? []), { action: 'unticked', by, at: when }]
+        }
   );
 }
 
