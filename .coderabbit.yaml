@@ -1,0 +1,68 @@
+# CodeRabbit review config (SW-81). Quiet on purpose: findings only.
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+early_access: false
+tone_instructions: "Terse and specific. Only flag real problems; no praise, no filler."
+
+reviews:
+  profile: chill
+  request_changes_workflow: false
+  high_level_summary: false
+  poem: false
+  review_status: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  estimate_code_review_effort: false
+  assess_linked_issues: false
+  related_issues: false
+  related_prs: false
+  suggested_labels: false
+  suggested_reviewers: false
+  auto_review:
+    enabled: true
+    drafts: true   # the Worker opens draft PRs; review them at once so the review is done before Gary looks
+    base_branches:
+      - main
+  path_filters:
+    - "!package-lock.json"
+    - "!reference/**"
+  path_instructions:
+    - path: "modules/**"
+      instructions: |
+        Nothing here may name the church: its name, address, times and links live
+        in sites/<name>/. All interface text goes through __t('church:...'), never
+        literals. Who may see a record is decided in the query, not hidden in the
+        template: flag members-only data that could reach an anonymous visitor.
+    - path: "lib/signin.js"
+      instructions: |
+        Sign-in links work once, expire, and a new one voids the old. Answers must
+        not reveal whether an address has an account. Tokens never reach logs.
+    - path: "lib/mail.js"
+      instructions: |
+        Every send goes through the allowlist. Flag any path around it, and any
+        default that could mail a real person from the demo.
+    - path: "lib/demo-seed/**"
+      instructions: |
+        Made-up people only: every address is @example.com. The seed refuses a
+        database that isn't empty or a demo. Flag anything that loosens that.
+    - path: "packages/**"
+      instructions: |
+        Pure logic with its own tests at 100% coverage. Flag a new branch or
+        function the change leaves untested, and date maths that ignores the
+        church's time zone.
+    - path: ".github/**"
+      instructions: |
+        Actions pinned to a commit SHA with the version in a comment. Flag any
+        step that exposes secrets to pull-request code, or puts text a contributor
+        chooses (branch names, titles) inside ${{ }} in a run script.
+  tools:
+    gitleaks:
+      enabled: true
+    github-checks:
+      enabled: false
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  opt_out: false
