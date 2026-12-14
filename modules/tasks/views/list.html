@@ -81,6 +81,10 @@
                   {% if item.resolvedBySystem %}{{ __t('church:tasksResolvedBySystem') }}{% else %}{{ __t('church:tasksDoneBy') }} {{ item.doneBy }}{% endif %}
                   <time datetime="{{ item.doneAt }}">{{ item.doneAtText }}</time>
                 </span>
+                {% if data.isCurrent and not item.resolvedBySystem %}
+                  <button type="button" class="untick-task" data-untick="{{ item.id }}"
+                    aria-label="{{ __t('church:tasksUntickLabel', { task: item.title }) }}">{{ __t('church:tasksUntick') }}</button>
+                {% endif %}
               </li>
             {% endfor %}
           </ul>
