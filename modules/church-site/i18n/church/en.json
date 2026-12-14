@@ -236,6 +236,8 @@
   "tasksFromLastWeek": "from last week",
   "tasksSystem": "added by the system",
   "tasksResolvedBySystem": "Resolved by the system",
+  "tasksUntick": "Untick",
+  "tasksUntickLabel": "Untick: {{task}}",
   "tasksDoneBy": "Done by",
   "tasksOwner": "Owner",
   "tasksNoOwner": "Nobody (the office)",

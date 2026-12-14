@@ -236,6 +236,8 @@
   "tasksFromLastWeek": "de la semana pasada",
   "tasksSystem": "añadida por el sistema",
   "tasksResolvedBySystem": "Resuelta por el sistema",
+  "tasksUntick": "Desmarcar",
+  "tasksUntickLabel": "Desmarcar tarea: {{task}}",
   "tasksDoneBy": "Hecha por",
   "tasksOwner": "Responsable",
   "tasksNoOwner": "Nadie (la oficina)",

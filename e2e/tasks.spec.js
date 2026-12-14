@@ -18,8 +18,10 @@ test('the tasks screens are for the office only', async ({ request }) => {
   for (const url of [ '/tasks', '/tasks/template', '/tasks/week/2026-11-16' ]) {
     expect((await request.get(url)).status(), url).toBe(404);
   }
-  const post = await request.post('/tasks/tick', { data: {} });
-  expect(post.status()).toBeGreaterThanOrEqual(400);
+  for (const url of [ '/tasks/tick', '/tasks/untick' ]) {
+    const post = await request.post(url, { data: {} });
+    expect(post.status(), url).toBeGreaterThanOrEqual(400);
+  }
 });
 
 test('this week: the template is there, add a one-off, tick it', async ({ page }) => {
@@ -44,6 +46,12 @@ test('this week: the template is there, add a one-off, tick it', async ({ page }
   await expect(page.locator('.task-card', { hasText: title })).toHaveCount(0);
   await done.locator('summary').click();
   await expect(done.locator('li', { hasText: title })).toContainText('Done by');
+  // Ticked by mistake: Untick puts it back on the open list.
+  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  expect(results.violations).toEqual([]);
+  await done.getByRole('button', { name: `Untick: ${title}` }).click();
+  await expect(page.locator('.task-card', { hasText: title })).toBeVisible();
+  await expect(page.locator('details.done-tasks li', { hasText: title })).toHaveCount(0);
 });
 
 test('the tasks screens have no axe violations', async ({ page }) => {

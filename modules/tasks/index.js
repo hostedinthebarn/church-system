@@ -16,9 +16,9 @@
 //   GET  /tasks                   this week's list
 //   GET  /tasks/week/<monday>     any week kept (past weeks are read-only)
 //   GET  /tasks/template          the template editor
-//   POST /tasks/tick | /tasks/add | /tasks/owner | /tasks/template/save
+//   POST /tasks/tick | /tasks/untick | /tasks/add | /tasks/owner | /tasks/template/save
 //
-// Calls for the MCP to wrap (LGC-47 or later): `list`, `tick`, `addOneOff`.
+// Calls for the MCP to wrap (LGC-47 or later): `list`, `tick`, `untick`, `addOneOff`.
 // They take the caller's `req`, so a tick is recorded under their own name.
 //
 // Where the system items come from: the site config's `tasks.sources
@@ -297,6 +297,29 @@ module.exports = {
             by,
             at
           });
+        });
+      },
+      async untick(req, weekStart, id) {
+        if (!self.apos.permission.isAdmin(req)) {
+          throw self.apos.error('forbidden');
+        }
+        const at = self.now();
+        const by = self.who(req);
+        return self.change(req, weekStart, items => {
+          if (!items.some(item => item.id === id)) {
+            throw self.apos.error('notfound', 'No such task.');
+          }
+          try {
+            return logic.untickItem(items, id, {
+              by,
+              at
+            });
+          } catch (error) {
+            if (error instanceof RangeError) {
+              throw self.apos.error('invalid', 'The system resolved this task, so it can\'t be unticked.');
+            }
+            throw error;
+          }
         });
       },
       async addOneOff(req, fields) {
@@ -582,6 +605,10 @@ module.exports = {
           await self.tick(req, week(req), body(req).id);
           return res.json({ ok: true });
         }),
+        '/tasks/untick': office(async (req, res) => {
+          await self.untick(req, week(req), body(req).id);
+          return res.json({ ok: true });
+        }),
         '/tasks/add': office(async (req, res) => {
           const item = await self.addOneOff(req, body(req));
           return res.json({
@@ -645,6 +672,12 @@ const CLIENT = `
       if (!box.checked) { return; }
       box.disabled = true;
       run(post('/tasks/tick', { weekStart: weekStart, id: box.getAttribute('data-tick') }));
+    });
+  });
+  document.querySelectorAll('[data-untick]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      run(post('/tasks/untick', { weekStart: weekStart, id: btn.getAttribute('data-untick') }));
     });
   });
   document.querySelectorAll('[data-owner-for]').forEach(function (sel) {
