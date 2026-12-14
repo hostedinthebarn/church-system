@@ -139,7 +139,19 @@ test('edit screen: actions stay in view, warnings link to their fix, preview fit
   await expect(bar.getByRole('button', { name: 'Sign off', exact: true })).toBeInViewport();
   const unfilled = page.locator('[data-warning="unfilled"]');
   if (await unfilled.count()) {
-    await expect(unfilled.getByRole('link', { name: 'Open the roster' })).toHaveAttribute('href', `/roster/${DATE.slice(0, 7)}`);
+    // One link per month that has empty slots. The bulletin's two Sundays can
+    // straddle a month end, and then only the second month may have any
+    // (2026-12-14: 12/27 and 1/3), so the expected months come from the warning.
+    const text = await unfilled.innerText();
+    const name = day => new Date(`${day}T00:00:00Z`).toLocaleString('en-US', { month: 'long', timeZone: 'UTC' });
+    const listed = text.split(/Open the roster/)[0];
+    const months = [ ...new Set([ DATE, OTHER ].filter(day => listed.includes(name(day))).map(day => day.slice(0, 7))) ];
+    expect(months.length).toBeGreaterThan(0);
+    const links = unfilled.getByRole('link', { name: 'Open the roster' });
+    await expect(links).toHaveCount(months.length);
+    for (const [ i, month ] of months.entries()) {
+      await expect(links.nth(i)).toHaveAttribute('href', `/roster/${month}`);
+    }
   }
   // The preview is scaled into its column, not cut off or scrolled sideways.
   const box = await page.locator('.preview').boundingBox();
