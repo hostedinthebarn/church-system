@@ -161,6 +161,7 @@ module.exports = {
           endDate: piece.endDate || piece.startDate,
           time: piece.allDay ? '' : time.format(piece.start),
           cancelled: piece.status === 'cancelled',
+          movedFrom: self.apos.event.movedFromText(piece, req.locale || 'en'),
           membersOnly: piece.publicEvent === false
         }));
       },

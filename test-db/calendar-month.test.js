@@ -106,7 +106,10 @@ test('anonymous visitors see public events, never a members-only title', async (
 });
 
 test('a signed-in member also sees members-only events, marked, and the response is not cached', async () => {
-  const res = await page('?month=2031-05', { jar: member, fullResponse: true });
+  const res = await page('?month=2031-05', {
+    jar: member,
+    fullResponse: true
+  });
   assert.match(res.body, /Elders secret meeting/);
   assert.match(res.body, /Public picnic/);
   assert.match(res.body, /<span class="tag">Members<\/span>/);
@@ -183,4 +186,51 @@ test('far-off months render empty, with a message', async () => {
 test('the picker month names come from Intl', async () => {
   const html = await page('?month=2031-05');
   assert.match(html, /<option value="5" selected>May<\/option>/);
+});
+
+// LGC-102: a moved event says where it was, in English and Spanish.
+test('a moved event shows "Moved from" on the calendar and the event page; others and cancelled ones do not', async () => {
+  const draft = await apos.event.insert(req, {
+    ...apos.event.newInstance(),
+    title: 'Moved potluck',
+    startDate: '2031-07-15',
+    startTime: '18:00:00',
+    endTime: '19:00:00',
+    dateType: 'single'
+  });
+  await apos.event.publish(req, draft);
+  await addEvent({
+    title: 'Steady supper',
+    startDate: '2031-07-16'
+  });
+  const edit = await apos.event.findOneForEditing(req, { _id: draft._id });
+  edit.startDate = '2031-07-22';
+  apos.event.denormalizeDatesAndTimes(edit);
+  await apos.event.update(req, edit);
+  await apos.event.publish(req, await apos.event.findOneForEditing(req, { _id: draft._id }));
+
+  const html = visible(await page('?month=2031-07'));
+  assert.match(html, /Moved potluck[\s\S]{0,200}Moved from Tue, Jul 15/);
+  // Once in the phone list and once in the grid; the other event never says it.
+  assert.equal((html.match(/Moved from/g) || []).length, 2);
+  assert.doesNotMatch(html, /Steady supper[\s\S]{0,150}Moved from Tue, Jul 16/);
+  // Spanish: the date from Intl and the string from the es dictionary. (The
+  // test database has no Spanish copy of the event to render a /es page from.)
+  const found = await apos.event.find(apos.task.getReq({ mode: 'published' }), { aposDocId: draft.aposDocId }).toObject();
+  const esWhen = apos.event.movedFromText(found, 'es');
+  assert.match(esWhen, /mar/);
+  assert.equal(apos.i18n.i18next.t('church:eventMovedFrom', {
+    lng: 'es',
+    when: esWhen
+  }), `Cambiado desde ${esWhen}`);
+
+  const shown = await apos.http.get(found._url);
+  assert.match(visible(shown), /Moved from Tue, Jul 15/);
+
+  // Cancelled afterwards: the newest state wins, so it only says Cancelled.
+  const cancel = await apos.event.findOneForEditing(req, { _id: draft._id });
+  cancel.status = 'cancelled';
+  await apos.event.update(req, cancel);
+  await apos.event.publish(req, await apos.event.findOneForEditing(req, { _id: draft._id }));
+  assert.doesNotMatch(visible(await page('?month=2031-07')), /Moved from/);
 });

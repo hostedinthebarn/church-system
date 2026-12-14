@@ -201,6 +201,28 @@ module.exports = {
           hidden: true,
           readOnly: true
         },
+        // The starts this event had before it was moved, oldest first (LGC-102).
+        // Set only when a move is published (see recordMove); an editor never
+        // types it. Each entry is a UTC instant, and `allDay` says whether
+        // that start was a whole day.
+        previousStartDates: {
+          type: 'array',
+          label: 'Earlier starts',
+          hidden: true,
+          readOnly: true,
+          fields: {
+            add: {
+              at: {
+                type: 'string',
+                label: 'Start'
+              },
+              allDay: {
+                type: 'boolean',
+                label: 'All day'
+              }
+            }
+          }
+        },
         ruleDate: {
           type: 'string',
           label: 'Rule date',
@@ -329,6 +351,20 @@ module.exports = {
           // spread: a cancelled occurrence doesn't cancel the series.
           delete changes.status;
           await self.editSeries(req, piece._id, 'following', changes);
+        }
+      },
+      beforePublish: {
+        // A move counts when it is published, not when it is typed: an editor
+        // can change a draft three times and the public sees one move. The
+        // published copy is read from the database, because it has already
+        // been overwritten with the draft by now (and its start isn't worked
+        // out until it is saved, so the draft's is the new one).
+        async recordMove(req, data) {
+          if (data.firstTime) {
+            return;
+          }
+          const stored = await self.apos.doc.db.findOne({ _id: data.published._id });
+          data.published.previousStartDates = self.recordMove(stored, data.draft);
         }
       },
       afterPublish: {
@@ -512,6 +548,57 @@ module.exports = {
           await self.publish(req, saved);
         }
         return saved;
+      },
+      // The earlier starts to keep after `stored` (the published copy as it
+      // was) becomes `next`: the old list, plus the old start when the date or
+      // time moved. A regular service is never recorded: a new time for the
+      // Sunday class is the church's hours changing, not an event moving.
+      recordMove(stored, next) {
+        const before = (stored && stored.previousStartDates) || [];
+        if (!stored || !stored.start || !next.start || next.regularService || stored.regularService) {
+          return before;
+        }
+        const moved = stored.allDay && next.allDay
+          ? stored.startDate !== next.startDate
+          : Boolean(stored.allDay) !== Boolean(next.allDay) ||
+            new Date(stored.start).getTime() !== new Date(next.start).getTime();
+        if (!moved) {
+          return before;
+        }
+        return [
+          ...before,
+          {
+            _id: self.apos.util.generateId(),
+            metaType: 'arrayItem',
+            scopedArrayName: 'previousStartDates',
+            at: new Date(stored.start).toISOString(),
+            allDay: Boolean(stored.allDay)
+          }
+        ];
+      },
+      // "Tue, Dec 15" (and the time, when the event is still on that day), for
+      // the newest earlier start; '' when the event hasn't moved or is a
+      // cancelled one. Chicago time, like whenText.
+      movedFromText(piece, locale = 'en') {
+        const list = piece.previousStartDates || [];
+        const last = list[list.length - 1];
+        if (!last || !last.at || piece.status === 'cancelled') {
+          return '';
+        }
+        const zone = { timeZone: 'America/Chicago' };
+        const day = new Intl.DateTimeFormat(locale, {
+          ...zone,
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric'
+        });
+        const time = new Intl.DateTimeFormat(locale, {
+          ...zone,
+          timeStyle: 'short'
+        });
+        const old = new Date(last.at);
+        const sameDay = day.format(old) === day.format(new Date(piece.start));
+        return last.allDay || !sameDay ? day.format(old) : `${day.format(old)}, ${time.format(old)}`;
       },
       async hasPublished(draft) {
         return Boolean(await self.apos.doc.db.findOne({
@@ -698,6 +785,9 @@ module.exports = {
       },
       whenText(piece, locale) {
         return self.whenText(piece, locale);
+      },
+      movedFromText(piece, locale) {
+        return self.movedFromText(piece, locale);
       }
     };
   }

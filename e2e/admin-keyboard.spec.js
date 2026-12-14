@@ -179,6 +179,13 @@ test('axe finds nothing on the open admin bar and the Events manager', async ({ 
   await page.getByRole('button', { name: 'Events' }).first().focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Manage Events' })).toBeVisible();
+  // LGC-112: the manager fades in. Visible is not finished, and axe measured
+  // colours mid-fade (32 or 9 contrast failures, 9 runs in 10). Wait until no
+  // animation or transition is still running anywhere in the modal tree.
+  await page.waitForFunction(() => {
+    const root = document.querySelector('#apos-modals');
+    return root && root.getAnimations({ subtree: true }).every(a => a.playState !== 'running');
+  });
   const results = await new AxeBuilder({ page })
     .withTags([ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ])
     .include('#apos-modals')

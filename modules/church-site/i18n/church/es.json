@@ -43,6 +43,7 @@
   "eventStatus": "Estado",
   "eventStatusScheduled": "Programado",
   "eventStatusChanged": "Cambiado",
+  "eventMovedFrom": "Cambiado desde {{when}}",
   "eventStatusCancelled": "Cancelado",
   "eventAnnounceFrom": "Anunciar desde",
   "eventAnnounceFromHelp": "El primer día que se anuncia en Facebook y en el boletín. Déjelo en blanco para 14 días antes del evento.",
