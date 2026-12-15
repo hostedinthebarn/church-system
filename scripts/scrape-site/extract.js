@@ -190,6 +190,12 @@ function extractPage() {
     if (type === 'video' || type === 'embed' || type === 'audio') {
       const f = el.querySelector('iframe');
       out.src = f ? f.getAttribute('src') : null;
+      const vw = el.querySelector('.sqs-video-wrapper[data-html]');
+      if (vw) {
+        out.provider = vw.getAttribute('data-provider-name');
+        const m = /src=["']([^"']+)["']/.exec(vw.getAttribute('data-html'));
+        out.src = out.src || (m ? m[1] : null);
+      }
       const j = el.matches('[data-block-json]') ? el : el.querySelector('[data-block-json]');
       out.json = j ? j.getAttribute('data-block-json') : null;
       if (type === 'embed' || !out.src) {
@@ -198,6 +204,26 @@ function extractPage() {
       }
     }
     if (type === 'form') {
+      const ctxEl = el.querySelector('script.sqs-form-block-context');
+      if (ctxEl) {
+        try {
+          const c = JSON.parse(ctxEl.textContent);
+          delete c.formFieldFormats;
+          delete c.countries;
+          out.formContext = c;
+        } catch (e) {
+          out.formContext = { unparsed: true };
+        }
+      }
+      out.labels = [ ...el.querySelectorAll('label, legend') ].map(l => l.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+      out.controls = [ ...el.querySelectorAll('input, textarea, select, button') ]
+        .filter(i => i.type !== 'hidden')
+        .map(i => ({
+          tag: i.tagName.toLowerCase(),
+          type: i.type || null,
+          name: i.getAttribute('name') || i.getAttribute('aria-label') || '',
+          text: i.tagName === 'BUTTON' ? i.textContent.trim() : undefined
+        }));
       const f = el.querySelector('form');
       out.form = f
         ? {
@@ -250,7 +276,7 @@ function extractPage() {
       id: s.getAttribute('data-section-id'),
       theme: s.getAttribute('data-section-theme'),
       engine: s.hasAttribute('data-sqsp-section') ? s.getAttribute('data-sqsp-section') : null,
-      kind: /user-items-list/.test(cls) ? 'items-list' : /blog/.test(cls) ? 'blog-list' : blocks.length ? 'blocks' : 'other',
+      kind: /gallery-section/.test(cls) ? 'gallery-section' : /user-items-list/.test(cls) ? 'items-list' : /blog/.test(cls) ? 'blog-list' : blocks.length ? 'blocks' : 'other',
       blocks
     };
     if (!blocks.length) {

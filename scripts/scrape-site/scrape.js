@@ -46,6 +46,8 @@ function blocked(url) {
   return NEVER_VISIT.some(n => p === n || p.startsWith(n.endsWith('/') ? n : n + '/') || p === n.replace(/\/$/, ''));
 }
 
+// The CDN answers webp or the original at random for a generic Accept; ask for the originals.
+const IMAGE_ACCEPT = 'image/png,image/jpeg,image/gif,image/svg+xml,*/*;q=0.5';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function fetchText(context, url, tries = 4) {
@@ -119,9 +121,9 @@ async function downloadImage(context, img, referer, imagesDir, cache) {
   if (cache.has(img.full)) {
     return cache.get(img.full);
   }
-  let res = await context.request.get(img.full, { headers: { referer } });
+  let res = await context.request.get(img.full, { headers: { referer, accept: IMAGE_ACCEPT } });
   if (!res.ok() && img.full !== img.src) {
-    res = await context.request.get(img.src, { headers: { referer } });
+    res = await context.request.get(img.src, { headers: { referer, accept: IMAGE_ACCEPT } });
   }
   if (!res.ok()) {
     const miss = {
@@ -164,6 +166,10 @@ function countTypes(pages) {
   const counts = {};
   for (const p of pages) {
     for (const s of p.sections) {
+      if (!s.blocks.length) {
+        const k = `section:${s.kind}`;
+        counts[k] = (counts[k] || 0) + 1;
+      }
       for (const b of s.blocks) {
         counts[b.type] = (counts[b.type] || 0) + 1;
       }
