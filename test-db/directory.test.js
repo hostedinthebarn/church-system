@@ -77,7 +77,8 @@ async function save(viewer, user, householdId, bodyFor) {
     household: context.household,
     people: context.people,
     office: context.office,
-    today: context.today
+    today: context.today,
+    groups: context.groups
   });
   assert.deepEqual(patch.errors, []);
   const count = await mod.applyEdit({ user }, context, patch);
@@ -190,6 +191,106 @@ test('the office can rename the household, set status and mark someone inactive'
   assert.equal(rules.isInactive(fresh), true);
   const history = await mod.history({ id: householdId }, 'en');
   assert.ok(history.some(row => row.by === 'Demo, Casey' && row.changes.some(change => change.field === 'title')));
+});
+
+// LGC-122: the Groups checklist on the office's edit form.
+const office = {
+  _id: 'office',
+  title: 'Demo, Casey'
+};
+// The office form also carries the household name and its generator box.
+const officePost = (ctx, extra = {}) => post(ctx, {
+  title: ctx.household.title,
+  autoName: ctx.household.autoName === false ? undefined : 'on',
+  ...extra
+});
+
+test('the office ticks and unticks groups; the group stays the one record, and the history shows it', async () => {
+  const lyle = find('Pam', 'Placeholder');
+  const householdId = directory.householdIdOf(lyle);
+  const context = await mod.editContext(officeViewer, householdId);
+  const fellowship = context.groups.find(group => group.groupType !== 'serving' && !(group.membersIds || []).includes(lyle._id));
+  const serving = context.groups.find(group => group.groupType === 'serving' && !(group.membersIds || []).includes(lyle._id));
+  assert.ok(fellowship && serving, 'the demo has both kinds, with room for her');
+  const key = group => `p.${lyle._id}.group.${group._id}`;
+  const marker = `p.${lyle._id}.groupsShown`;
+  const has = async group => ((await mod.snapshot()).groups.find(item => item._id === group._id).membersIds || []).includes(lyle._id);
+
+  // The checklist lists them apart, ticked where the person is a member.
+  const model = mod.formModel(context, null, [], key => key);
+  const boxes = model.people.find(person => person.id === lyle._id).groups;
+  assert.ok(boxes.serving.some(box => box.groupId === serving._id && !box.member));
+  assert.ok(boxes.fellowship.some(box => box.groupId === fellowship._id && !box.member));
+
+  await save(officeViewer, office, householdId, ctx => officePost(ctx, {
+    [marker]: '1',
+    [key(fellowship)]: 'on',
+    [key(serving)]: 'on'
+  }));
+  assert.equal(await has(fellowship), true);
+  assert.equal(await has(serving), true);
+  const view = directory.householdView({
+    viewer: officeViewer,
+    household: (await mod.snapshot()).households.find(item => item._id === householdId),
+    snapshot: await mod.snapshot()
+  });
+  const onPage = view.people.find(person => person.id === lyle._id).groups;
+  assert.ok(onPage.includes(fellowship.title) && onPage.includes(serving.title));
+
+  const history = await mod.history({ id: householdId }, 'en');
+  const row = history.find(item => item.changes.some(change => change.field === 'groups'));
+  assert.ok(row, 'the change is in the household history');
+  assert.equal(row.by, 'Demo, Casey');
+  assert.match(row.changes.find(change => change.field === 'groups').new, new RegExp(serving.title));
+
+  // Saving the same ticks again changes nothing and adds no entry.
+  const entries = (await auditFor(apos, lyle._id)).length;
+  await save(officeViewer, office, householdId, ctx => officePost(ctx, {
+    [marker]: '1',
+    [key(fellowship)]: 'on',
+    [key(serving)]: 'on'
+  }));
+  assert.equal((await auditFor(apos, lyle._id)).length, entries);
+
+  // Unticking removes them, and other members of the group stay.
+  const others = ((await mod.snapshot()).groups.find(item => item._id === serving._id).membersIds || []).filter(id => id !== lyle._id);
+  await save(officeViewer, office, householdId, ctx => officePost(ctx, {
+    [marker]: '1',
+    [key(fellowship)]: 'on'
+  }));
+  assert.equal(await has(serving), false);
+  assert.equal(await has(fellowship), true);
+  const after = (await mod.snapshot()).groups.find(item => item._id === serving._id).membersIds || [];
+  assert.deepEqual(after.sort(), others.sort());
+});
+
+test('a form without the checklist leaves groups alone, and a member can neither see nor post it', async () => {
+  const sam = find('Sam', 'Sample');
+  const householdId = directory.householdIdOf(sam);
+  const context = await mod.editContext(officeViewer, householdId);
+  const group = context.groups[0];
+  const members = () => mod.snapshot().then(snap => snap.groups.find(item => item._id === group._id).membersIds || []);
+  const before = await members();
+
+  // The office posting no marker: nothing changes.
+  await save(officeViewer, office, householdId, ctx => officePost(ctx));
+  assert.deepEqual(await members(), before);
+
+  // A member's context has no groups and their form model has no checklist.
+  const memberContext = await mod.editContext(memberViewer(sam), householdId);
+  assert.deepEqual(memberContext.groups, []);
+  const model = mod.formModel(memberContext, null, [], key => key);
+  assert.ok(model.people.every(person => !person.groups));
+
+  // A forged post from a member is ignored.
+  await save(memberViewer(sam), {
+    _id: 'u1',
+    title: 'Sample, Sam'
+  }, householdId, ctx => post(ctx, {
+    [`p.${sam._id}.groupsShown`]: '1',
+    [`p.${sam._id}.group.${group._id}`]: before.includes(sam._id) ? undefined : 'on'
+  }));
+  assert.deepEqual(await members(), before);
 });
 
 test('the demo seed is idempotent and resets only on request', async () => {

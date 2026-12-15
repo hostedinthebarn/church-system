@@ -117,6 +117,28 @@
                 </select>
               </div>
             </div>
+            <input type="hidden" name="{{ person.groupsName }}" value="1">
+            {% if person.groups.fellowship.length or person.groups.serving.length %}
+              <fieldset class="groups">
+                <legend>{{ __t('church:groupsOfficeOnly') }}</legend>
+                {% if person.groups.fellowship.length %}
+                  <p class="hint" id="{{ person.id }}-gf">{{ __t('church:groupsFellowship') }}</p>
+                  <div role="group" aria-labelledby="{{ person.id }}-gf">
+                    {% for g in person.groups.fellowship %}
+                      <label class="check"><input type="checkbox" id="{{ g.id }}" name="{{ g.name }}"{% if g.member %} checked{% endif %}> {{ g.title }}</label>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+                {% if person.groups.serving.length %}
+                  <p class="hint" id="{{ person.id }}-gs">{{ __t('church:groupsServing') }}</p>
+                  <div role="group" aria-labelledby="{{ person.id }}-gs">
+                    {% for g in person.groups.serving %}
+                      <label class="check"><input type="checkbox" id="{{ g.id }}" name="{{ g.name }}"{% if g.member %} checked{% endif %}> {{ g.title }}</label>
+                    {% endfor %}
+                  </div>
+                {% endif %}
+              </fieldset>
+            {% endif %}
           {% endif %}
         </fieldset>
       {% endfor %}
