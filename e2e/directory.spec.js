@@ -190,6 +190,7 @@ test.describe('a member editing their own household', () => {
     await page.getByRole('link', { name: 'Edit my household' }).click();
     await expect(page.getByLabel('Household name')).toHaveCount(0);
     await expect(page.getByLabel(/Status \(office only\)/)).toHaveCount(0);
+    await expect(page.getByText('Groups (office only)')).toHaveCount(0);
   });
 });
 
@@ -227,6 +228,34 @@ test.describe('the office', () => {
     await expect(history).toContainText('Demo, Casey');
     await expect(history).toContainText(phone);
     await noAxeViolations(page);
+  });
+
+  // LGC-122: the Groups checklist on the person editor.
+  test('ticks and unticks a group from the person editor, and the history says so', async ({ page }) => {
+    await page.goto('/members/directory?layout=a&q=pam');
+    await page.locator('a.hh-card', { hasText: 'Pam' }).click();
+    const household = page.url();
+    await page.getByRole('link', { name: 'Edit this household' }).click();
+    const pam = page.getByRole('group', { name: /Pam/ }).first();
+    await expect(pam.getByText('Groups (office only)')).toBeVisible();
+    await expect(pam.getByLabel('Ladies\' class')).toBeChecked();
+    await expect(pam.getByLabel('Communion servers')).not.toBeChecked();
+    await noAxeViolations(page);
+
+    await pam.getByLabel('Communion servers').check();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('Communion servers');
+    await expect(page.locator('table.audit')).toContainText('groups');
+    await noAxeViolations(page);
+
+    // Put it back, so the other specs see the demo as seeded.
+    await page.goto(`${household}/edit`);
+    await page.getByRole('group', { name: /Pam/ }).first().getByLabel('Communion servers').uncheck();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    await page.goto(`${household}/edit`);
+    await expect(page.getByRole('group', { name: /Pam/ }).first().getByLabel('Communion servers')).not.toBeChecked();
   });
 });
 

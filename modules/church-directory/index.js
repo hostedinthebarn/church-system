@@ -512,13 +512,15 @@ module.exports = {
           household,
           people,
           office,
-          today
+          today,
+          // The office's Groups checklist (LGC-122); members never get it.
+          groups: office ? snapshot.groups : []
         };
       },
       // The form's fields, with what was typed (or what is stored) and any
       // error for each.
       formModel({
-        household, people, office, today
+        household, people, office, today, groups
       }, body, errors, t) {
         const errorFor = name => {
           const found = errors.find(error => error.field === name);
@@ -561,9 +563,26 @@ module.exports = {
                 checked: checked(`${prefix}hide.${name}`, hidden.includes(name))
               };
             }
+            const checklist = office ? directory.groupChecklist(groups, person._id) : null;
+            if (checklist && body && body[`${prefix}groupsShown`] !== undefined) {
+              for (const group of [ ...checklist.fellowship, ...checklist.serving ]) {
+                group.member = checked(`${prefix}group.${group.id}`, false);
+              }
+            }
+            const groupBoxes = list => list.map(group => ({
+              ...group,
+              groupId: group.id,
+              name: `${prefix}group.${group.id}`,
+              id: `f-${person._id}-group-${group.id}`
+            }));
             return {
               id: person._id,
               name: directory.fullName(person),
+              groupsName: `${prefix}groupsShown`,
+              groups: checklist && {
+                fellowship: groupBoxes(checklist.fellowship),
+                serving: groupBoxes(checklist.serving)
+              },
               minor,
               self: false,
               fields,
@@ -611,7 +630,8 @@ module.exports = {
           household: context.household,
           people: context.people,
           office: context.office,
-          today: context.today
+          today: context.today,
+          groups: context.groups
         });
         if (patch.errors.length) {
           return self.editPage(req, viewer, id, {
@@ -676,6 +696,9 @@ module.exports = {
           await self.apos.person.update(system, doc);
           count += Object.keys(set).length;
         }
+        if (context.office) {
+          count += await self.applyGroups(system, context, patch);
+        }
         const household = await self.apos.doc.db.findOne({
           _id: context.household._id,
           type: 'household'
@@ -706,6 +729,79 @@ module.exports = {
           await self.apos.household.refreshName(system, household._id);
         }
         return count;
+      },
+
+      // The Groups checklist (LGC-122). The group stays the one place that
+      // holds membership: each changed group is read fresh, the person is
+      // added or removed, and it is saved through the group's own update (so
+      // its guards and the audit trail run). Only groups that changed are
+      // written. The person also gets an audit entry, which is what shows in
+      // the household's change history. Returns how many memberships changed.
+      async applyGroups(system, context, patch) {
+        const known = new Map(context.groups.map(group => [ group._id, group ]));
+        let changed = 0;
+        for (const change of patch.people) {
+          if (!change.groups) {
+            continue;
+          }
+          const person = await self.apos.doc.db.findOne({
+            _id: change.id,
+            type: 'person'
+          });
+          const wanted = new Set(change.groups.filter(id => known.has(id)));
+          // Group id to title, before and as each group is saved. Compared by
+          // id, since two groups may share a title; titles are for display.
+          const before = new Map();
+          const after = new Map();
+          try {
+            for (const id of known.keys()) {
+              // A group update replaces the whole membership list, so two
+              // saves adding different people to one group must not both read
+              // the old list. Apostrophe's named lock serialises them.
+              await self.apos.lock.withLock(`church-group-members:${id}`, async () => {
+                const group = await self.apos.doc.db.findOne({
+                  _id: id,
+                  type: 'group'
+                });
+                if (!group) {
+                  return;
+                }
+                const members = group.membersIds || [];
+                const isMember = members.includes(change.id);
+                if (isMember) {
+                  before.set(id, group.title);
+                  after.set(id, group.title);
+                }
+                if (isMember === wanted.has(id)) {
+                  return;
+                }
+                group.membersIds = wanted.has(id)
+                  ? [ ...members, change.id ]
+                  : members.filter(member => member !== change.id);
+                await self.apos.group.update(system, group);
+                if (wanted.has(id)) {
+                  after.set(id, group.title);
+                } else {
+                  after.delete(id);
+                }
+                changed++;
+              });
+            }
+          } finally {
+            // Runs even when a later group fails, so the groups already saved
+            // still show in the person's history.
+            const ids = map => [ ...map.keys() ].sort().join('\n');
+            if (ids(before) !== ids(after)) {
+              const titles = map => [ ...map.values() ].sort().join(', ');
+              await self.apos.churchAudit.record(system, 'update', person, [ {
+                field: 'groups',
+                old: titles(before),
+                new: titles(after)
+              } ]);
+            }
+          }
+        }
+        return changed;
       },
 
       // ---------- the PDF ----------
