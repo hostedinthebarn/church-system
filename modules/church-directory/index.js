@@ -749,39 +749,56 @@ module.exports = {
             type: 'person'
           });
           const wanted = new Set(change.groups.filter(id => known.has(id)));
-          const before = [];
-          const after = [];
-          for (const id of known.keys()) {
-            const group = await self.apos.doc.db.findOne({
-              _id: id,
-              type: 'group'
-            });
-            if (!group) {
-              continue;
+          // Group id to title, before and as each group is saved. Compared by
+          // id, since two groups may share a title; titles are for display.
+          const before = new Map();
+          const after = new Map();
+          try {
+            for (const id of known.keys()) {
+              // A group update replaces the whole membership list, so two
+              // saves adding different people to one group must not both read
+              // the old list. Apostrophe's named lock serialises them.
+              await self.apos.lock.withLock(`church-group-members:${id}`, async () => {
+                const group = await self.apos.doc.db.findOne({
+                  _id: id,
+                  type: 'group'
+                });
+                if (!group) {
+                  return;
+                }
+                const members = group.membersIds || [];
+                const isMember = members.includes(change.id);
+                if (isMember) {
+                  before.set(id, group.title);
+                  after.set(id, group.title);
+                }
+                if (isMember === wanted.has(id)) {
+                  return;
+                }
+                group.membersIds = wanted.has(id)
+                  ? [ ...members, change.id ]
+                  : members.filter(member => member !== change.id);
+                await self.apos.group.update(system, group);
+                if (wanted.has(id)) {
+                  after.set(id, group.title);
+                } else {
+                  after.delete(id);
+                }
+                changed++;
+              });
             }
-            const members = group.membersIds || [];
-            const isMember = members.includes(change.id);
-            if (isMember) {
-              before.push(group.title);
+          } finally {
+            // Runs even when a later group fails, so the groups already saved
+            // still show in the person's history.
+            const ids = map => [ ...map.keys() ].sort().join('\n');
+            if (ids(before) !== ids(after)) {
+              const titles = map => [ ...map.values() ].sort().join(', ');
+              await self.apos.churchAudit.record(system, 'update', person, [ {
+                field: 'groups',
+                old: titles(before),
+                new: titles(after)
+              } ]);
             }
-            if (wanted.has(id)) {
-              after.push(group.title);
-            }
-            if (isMember === wanted.has(id)) {
-              continue;
-            }
-            group.membersIds = wanted.has(id)
-              ? [ ...members, change.id ]
-              : members.filter(member => member !== change.id);
-            await self.apos.group.update(system, group);
-            changed++;
-          }
-          if (before.join('\n') !== after.join('\n')) {
-            await self.apos.churchAudit.record(system, 'update', person, [ {
-              field: 'groups',
-              old: before.sort().join(', '),
-              new: after.sort().join(', ')
-            } ]);
           }
         }
         return changed;

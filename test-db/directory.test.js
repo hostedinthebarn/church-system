@@ -293,6 +293,87 @@ test('a form without the checklist leaves groups alone, and a member can neither
   assert.deepEqual(await members(), before);
 });
 
+// Saves the Groups checklist for some people straight through applyGroups,
+// with the given groups on the form.
+function saveGroups(groups, people) {
+  const system = apos.task.getReq();
+  return mod.applyGroups(system, { groups }, { people });
+}
+async function newGroup(title) {
+  return apos.group.insert(apos.task.getReq(), {
+    ...apos.group.newInstance(),
+    title,
+    groupType: 'fellowship'
+  });
+}
+const groupEntries = async personId => (await auditFor(apos, personId))
+  .filter(entry => entry.changes.some(change => change.field === 'groups'));
+
+test('two office saves adding different people to one group at once both land', async () => {
+  const group = await newGroup('Race Test Group');
+  const sam = find('Sam', 'Sample');
+  const pam = find('Pam', 'Placeholder');
+  await Promise.all([
+    saveGroups([ group ], [ {
+      id: sam._id,
+      groups: [ group._id ]
+    } ]),
+    saveGroups([ group ], [ {
+      id: pam._id,
+      groups: [ group._id ]
+    } ])
+  ]);
+  const saved = await apos.doc.db.findOne({ _id: group._id });
+  assert.deepEqual([ ...saved.membersIds ].sort(), [ sam._id, pam._id ].sort());
+});
+
+test('when a later group fails to save, the ones already saved are in the person\'s history', async () => {
+  const first = await newGroup('Partial First');
+  const second = await newGroup('Partial Second');
+  const sam = find('Sam', 'Sample');
+  const update = apos.group.update;
+  apos.group.update = async (req, doc, ...rest) => {
+    if (doc._id === second._id) {
+      throw new Error('forced failure');
+    }
+    return update.call(apos.group, req, doc, ...rest);
+  };
+  try {
+    await assert.rejects(saveGroups([ first, second ], [ {
+      id: sam._id,
+      groups: [ first._id, second._id ]
+    } ]), /forced failure/);
+  } finally {
+    apos.group.update = update;
+  }
+  assert.ok((await apos.doc.db.findOne({ _id: first._id })).membersIds.includes(sam._id));
+  const entry = (await groupEntries(sam._id)).at(-1);
+  assert.ok(entry, 'the person has a groups entry');
+  const groups = entry.changes.find(change => change.field === 'groups');
+  assert.match(groups.new, /Partial First/);
+  assert.doesNotMatch(groups.new, /Partial Second/);
+});
+
+test('moving someone between two groups with the same title is in their history', async () => {
+  const from = await newGroup('Same Title Team');
+  const to = await newGroup('Same Title Team');
+  const pam = find('Pam', 'Placeholder');
+  await saveGroups([ from, to ], [ {
+    id: pam._id,
+    groups: [ from._id ]
+  } ]);
+  const entries = (await groupEntries(pam._id)).length;
+  await saveGroups([ from, to ], [ {
+    id: pam._id,
+    groups: [ to._id ]
+  } ]);
+  const isIn = async group => (await apos.doc.db.findOne({ _id: group._id }))
+    .membersIds.includes(pam._id);
+  assert.equal(await isIn(from), false);
+  assert.equal(await isIn(to), true);
+  assert.equal((await groupEntries(pam._id)).length, entries + 1);
+});
+
 test('the demo seed is idempotent and resets only on request', async () => {
   const count = (await mod.snapshot()).people.length;
   assert.equal((await mod.seedDemo()).seeded, false);
