@@ -68,7 +68,14 @@ function extractPage() {
       return '';
     }
     const u = abs(url);
-    return /squarespace-cdn\.com/.test(u) ? u.split('?')[0] + '?format=original' : u;
+    let host = '';
+    try {
+      host = new URL(u).hostname;
+    } catch {
+      return u;
+    }
+    const onCdn = host === 'squarespace-cdn.com' || host.endsWith('.squarespace-cdn.com');
+    return onCdn ? u.split('?')[0] + '?format=original' : u;
   }
 
   function imagesIn(el) {
