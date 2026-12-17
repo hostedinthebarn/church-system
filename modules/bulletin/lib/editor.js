@@ -26,7 +26,6 @@ const S = {
   backToDraft: 'Back to draft',
   pdf: 'Download PDF (14 x 8.5 in)',
   printPage: 'Print page',
-  website: 'Website page',
   typed: 'Typed for this week',
   events: 'Events in the window',
   eventsHelp: 'Public events are ticked. A members-only event goes in the bulletin only if you tick it here.',
@@ -36,7 +35,6 @@ const S = {
   switches: 'Where each section appears',
   switchesHelp: 'Set in the church\'s configuration, not per week.',
   print: 'Print',
-  site: 'Website',
   on: 'on',
   off: 'off',
   preview: 'Preview of the printed sheet',
@@ -102,7 +100,7 @@ function eventsForm(candidates, choices) {
 
 function switchesTable(sections) {
   return `<ul class="switches">${sections.map(section =>
-    `<li>${esc(section.title)}: ${esc(S.print)} ${section.print ? S.on : S.off}, ${esc(S.site)} ${section.website ? S.on : S.off}</li>`
+    `<li>${esc(section.title)}: ${esc(S.print)} ${section.print ? S.on : S.off}</li>`
   ).join('')}</ul>`;
 }
 
@@ -212,7 +210,7 @@ function renderEditor({
 <h1>${esc(S.title)}: ${esc(model.heading)}</h1>
 <p class="status-line">${esc(S.statusLabel)}: <strong class="status-tag status-${esc(status)}" data-bulletin-status>${esc(S.status[status])}</strong></p>
 </div>
-<p class="more-phone"><a href="/bulletin/${esc(date)}/pdf">${esc(S.pdf)}</a> <a href="/bulletin/${esc(date)}/print">${esc(S.printPage)}</a> <a href="/bulletin/${esc(date)}">${esc(S.website)}</a></p>
+<p class="more-phone"><a href="/bulletin/${esc(date)}/pdf">${esc(S.pdf)}</a> <a href="/bulletin/${esc(date)}/print">${esc(S.printPage)}</a></p>
 <div role="status" data-message aria-live="polite"></div>
 <section class="checks${model.warnings.length ? ' has-warnings' : ''}" aria-labelledby="warn"><h2 id="warn">${esc(S.warnings)}</h2>${warnings || `<p>${esc(S.nothingToCheck)}</p>`}</section>
 <div class="editor-grid">
@@ -234,7 +232,7 @@ logo
 </div>
 <div class="action-bar" role="region" aria-label="${esc(S.actions)}">
 <strong class="status-tag status-${esc(status)}" aria-hidden="true">${esc(S.status[status])}</strong>
-<nav class="more" aria-label="${esc(S.more)}"><a href="/bulletin/${esc(date)}/pdf">${esc(S.pdf)}</a> <a href="/bulletin/${esc(date)}/print">${esc(S.printPage)}</a> <a href="/bulletin/${esc(date)}">${esc(S.website)}</a></nav>
+<nav class="more" aria-label="${esc(S.more)}"><a href="/bulletin/${esc(date)}/pdf">${esc(S.pdf)}</a> <a href="/bulletin/${esc(date)}/print">${esc(S.printPage)}</a></nav>
 <span class="spacer"></span>
 <button type="button" class="secondary" data-action="save">${esc(S.save)}</button>
 ${next.join('\n')}

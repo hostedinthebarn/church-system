@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  esc, blockHtml, buildBulletin, viewFor, renderSheet, sheetCss, renderDocument, renderWebsite,
+  esc, blockHtml, buildBulletin, viewFor, renderSheet, sheetCss, renderDocument,
   OVERFLOW_SCRIPT, READING_ORDER, logoHtml, FONT_HEADING, FONT_BODY
 } from '../src/index.js';
 
@@ -109,26 +109,4 @@ test('overflow script and documents', () => {
   assert.match(doc, /noindex/);
   assert.match(doc, /<script>var a=1;<\/script>/);
   assert.ok(!renderDocument({ title: 'T', body: '' }).includes('<script>'));
-});
-
-test('website: only sections switched on, reading order, no prayer list, banner and noindex', () => {
-  const html = renderWebsite(viewFor(model, 'website'), { site, demoBanner: 'Demo data' });
-  assert.ok(!html.includes('Prayer List'));
-  assert.ok(!html.includes('Zed Prayer'));
-  assert.match(html, /data-demo-banner/);
-  assert.match(html, /<h1>Test &lt;Church&gt; bulletin, Sunday, November 15, 2026<\/h1>/);
-  assert.match(html, /<html lang="en">/);
-  assert.ok(html.indexOf('data-section="cover"') < html.indexOf('data-section="announcements"'));
-  assert.ok(html.indexOf('data-section="announcements"') < html.indexOf('data-section="leadership"'));
-  const bare = renderWebsite(viewFor(model, 'website'));
-  assert.ok(!bare.includes('data-demo-banner'));
-  assert.ok(!bare.includes('<img'));
-  const withLogo = renderWebsite(viewFor(model, 'website'), {
-    site,
-    logo: { src: '/uploads/l.png', alt: 'Logo' },
-    head: '<style>/* fonts */</style>'
-  });
-  assert.match(withLogo, /<img class="logo" src="\/uploads\/l.png" alt="Logo">\s*<\/p>\s*<h1>/);
-  assert.match(withLogo, /\/\* fonts \*\//);
-  assert.match(bare, /<title>Church bulletin/);
 });

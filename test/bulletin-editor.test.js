@@ -41,3 +41,8 @@ test('every box still has its own label', async () => {
     assert.ok(html.includes(`<label for="hand-${field.key}">`), `${field.key} lost its label`);
   }
 });
+
+test('the editor has no Website switch or link (LGC-143)', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../modules/bulletin/lib/editor.js'), 'utf8');
+  assert.ok(!/website/i.test(src));
+});
