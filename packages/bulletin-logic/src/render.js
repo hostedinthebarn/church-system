@@ -166,12 +166,20 @@ export const OVERFLOW_SCRIPT = `
     window.__bulletinOverflow = results;
     var list = document.querySelector('[data-overflow-status]');
     if (list) {
-      list.textContent = '';
-      results.forEach(function (r) {
-        var li = document.createElement('li');
-        li.textContent = r.panel + ': ' + (r.lines ? 'full by ' + r.lines + ' line' + (r.lines === 1 ? '' : 's') : 'fits');
-        list.appendChild(li);
+      var texts = results.map(function (r) {
+        return r.panel + ': ' + (r.lines ? 'full by ' + r.lines + ' line' + (r.lines === 1 ? '' : 's') : 'fits');
       });
+      // Rewritten only when the text changes: the list is a polite live region,
+      // and the live preview measures after every pause in typing (LGC-129).
+      if (list.getAttribute('data-fit-text') !== texts.join('\\n')) {
+        list.setAttribute('data-fit-text', texts.join('\\n'));
+        list.textContent = '';
+        texts.forEach(function (text) {
+          var li = document.createElement('li');
+          li.textContent = text;
+          list.appendChild(li);
+        });
+      }
     }
     document.dispatchEvent(new CustomEvent('bulletin:overflow', { detail: results }));
   }

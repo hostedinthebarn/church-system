@@ -52,7 +52,9 @@ const S = {
   nothingToCheck: 'Nothing to check.',
   fixRoster: 'Open the roster for',
   fixFigures: 'Go to the figures',
-  previewHelp: 'Updates when you save.',
+  previewHelp: 'Updates as you type. Nothing is saved until you press Save.',
+  previewFailed: 'The preview could not update. It shows the last good version.',
+  saveFirst: 'Save first: Sign off and Mark as printed wait for your changes to be saved.',
   actions: 'Bulletin actions',
   more: 'Print and share'
 };
@@ -106,6 +108,45 @@ function switchesTable(sections) {
   ).join('')}</ul>`;
 }
 
+// The "check before signing off" list. Used by the edit page and by the live
+// preview, so the two read the same (LGC-129).
+function warningsHtml(model, date) {
+  // Each warning links to where it is fixed.
+  const rosterLinks = w => [ ...new Set((w.dates || [ date ]).map(day => String(day).slice(0, 7))) ]
+    .map(month => `<a href="/roster/${esc(month)}">${esc(S.fixRoster)} ${esc(monthName(month))}</a>`).join(' ');
+  const fixFor = {
+    unfilled: null,
+    'figures-date': `<a href="#hand-figuresDate">${esc(S.fixFigures)}</a>`
+  };
+  return model.warnings.length
+    ? `<ul data-bulletin-warnings>${model.warnings.map(w =>
+      `<li data-warning="${esc(w.code || '')}">${esc(w.message)}${w.code === 'unfilled' ? ` ${rosterLinks(w)}` : fixFor[w.code] ? ` ${fixFor[w.code]}` : ''}</li>`).join('')}</ul>`
+    : `<p>${esc(S.nothingToCheck)}</p>`;
+}
+
+// The preview's sheet, as the edit page and the live preview both draw it.
+function sheetHtml(model, { site, logo = null }) {
+  return renderSheet(viewFor(model, 'print'), {
+    site,
+    mode: 'preview',
+    logo
+  });
+}
+
+// What POST /bulletin/<date>/preview returns for unsaved boxes.
+function renderPreview({
+  model, site, logo = null, date
+}) {
+  return {
+    html: sheetHtml(model, {
+      site,
+      logo
+    }),
+    warnings: warningsHtml(model, date),
+    hasWarnings: model.warnings.length > 0
+  };
+}
+
 const CLIENT = csrfName => `
 (function () {
   var date = document.body.getAttribute('data-date');
@@ -132,7 +173,7 @@ const CLIENT = csrfName => `
     return { hand: hand, eventChoices: choices };
   }
   function run(promise, reload) {
-    promise.then(function () { say(${JSON.stringify(S.saved)}); if (reload) { location.reload(); } })
+    promise.then(function () { say(${JSON.stringify(S.saved)}); if (reload) { dirty = false; location.reload(); } })
       .catch(function (e) { say(${JSON.stringify(S.failed)} + e.message); });
   }
   // Fit the full-size sheet into its column. A transform, not zoom: the
@@ -151,7 +192,61 @@ const CLIENT = csrfName => `
   }
   fit();
   window.addEventListener('resize', fit);
-  document.querySelector('[data-action="save"]').addEventListener('click', function () { run(post('save', collect()), true); });
+
+  // Live preview (LGC-129). Nothing is stored: the boxes go to /preview and
+  // the same renderer as print and PDF sends the sheet back. Unsaved changes
+  // are tracked so leaving warns and Sign off waits for a Save.
+  var baseline = JSON.stringify(collect());
+  var dirty = false;
+  var timer = null;
+  var seq = 0;
+  var inflight = null;
+  function setDirty(now) {
+    dirty = now;
+    document.querySelectorAll('[data-needs-saved]').forEach(function (btn) { btn.disabled = now; });
+    var hint = document.querySelector('[data-save-first]');
+    if (hint) { hint.hidden = !now || !document.querySelector('[data-needs-saved]'); }
+  }
+  window.addEventListener('beforeunload', function (e) {
+    if (dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+  function refresh() {
+    var mine = ++seq;
+    if (inflight) { inflight.abort(); }
+    inflight = new AbortController();
+    fetch('/bulletin/' + date + '/preview', {
+      method: 'POST', credentials: 'same-origin', signal: inflight.signal,
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token() },
+      body: JSON.stringify(collect())
+    }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.message || r.status); } return j; }); })
+      .then(function (j) {
+        if (mine !== seq) { return; }
+        scaler.innerHTML = j.html;
+        document.querySelector('[data-warnings-body]').innerHTML = j.warnings;
+        document.querySelector('.checks').classList.toggle('has-warnings', Boolean(j.hasWarnings));
+        fit();
+        window.__measureBulletin();
+        var msg = document.querySelector('[data-message]');
+        if (msg.textContent === ${JSON.stringify(S.previewFailed)}) { say(''); }
+      })
+      .catch(function (e) {
+        if (e && e.name === 'AbortError') { return; }
+        if (mine === seq) { say(${JSON.stringify(S.previewFailed)}); }
+      });
+  }
+  function changed() {
+    setDirty(JSON.stringify(collect()) !== baseline);
+    clearTimeout(timer);
+    timer = setTimeout(refresh, 400);
+  }
+  var form = document.querySelector('.editor-form');
+  form.addEventListener('input', changed);
+  form.addEventListener('change', changed);
+
+  document.querySelector('[data-action="save"]').addEventListener('click', function () {
+    clearTimeout(timer);
+    run(post('save', collect()), true);
+  });
   document.querySelectorAll('[data-status]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var override = document.querySelector('[data-override]');
@@ -170,7 +265,6 @@ function renderEditor({
   model, doc, site, date, csrfName, demoBanner, figuresDefault, logo = null, fontCss = ''
 }) {
   const status = (doc && doc.status) || 'draft';
-  const view = viewFor(model, 'print');
   // save() stores each typed box as a field on the doc itself (doc.devotional,
   // ...), so read them from there. Reading doc.hand showed every box empty,
   // and pressing Save then wiped the week's text.
@@ -178,27 +272,16 @@ function renderEditor({
     .filter(field => doc && typeof doc[field.key] === 'string')
     .map(field => [ field.key, doc[field.key] ]));
   const choices = (doc && doc.eventChoices) || [];
-  // Each warning links to where it is fixed.
-  const rosterLinks = w => [ ...new Set((w.dates || [ date ]).map(day => String(day).slice(0, 7))) ]
-    .map(month => `<a href="/roster/${esc(month)}">${esc(S.fixRoster)} ${esc(monthName(month))}</a>`).join(' ');
-  const fixFor = {
-    unfilled: null,
-    'figures-date': `<a href="#hand-figuresDate">${esc(S.fixFigures)}</a>`
-  };
-  const warnings = model.warnings.length
-    ? `<ul data-bulletin-warnings>${model.warnings.map(w =>
-      `<li data-warning="${esc(w.code || '')}">${esc(w.message)}${w.code === 'unfilled' ? ` ${rosterLinks(w)}` : fixFor[w.code] ? ` ${fixFor[w.code]}` : ''}</li>`).join('')}</ul>`
-    : '';
   const next = [];
   if (status !== 'draft') {
     next.push(`<button type="button" class="secondary" data-status="draft">${esc(S.backToDraft)}</button>`);
   }
   if (status !== 'signedOff') {
     next.push(`<label class="override"><input type="checkbox" data-override> ${esc(S.override)}</label>
-<button type="button" class="primary" data-status="signedOff">${esc(S.signOff)}</button>`);
+<button type="button" class="primary" data-status="signedOff" data-needs-saved>${esc(S.signOff)}</button>`);
   }
   if (status === 'signedOff') {
-    next.push(`<button type="button" class="primary" data-status="printed">${esc(S.markPrinted)}</button>`);
+    next.push(`<button type="button" class="primary" data-status="printed" data-needs-saved>${esc(S.markPrinted)}</button>`);
   }
   const body = `${demoBanner ? `<p class="demo-banner" data-demo-banner>${esc(demoBanner)}</p>` : ''}
 <nav class="editor-bar" aria-label="${esc(S.barLabel)}">
@@ -214,7 +297,7 @@ function renderEditor({
 </div>
 <p class="more-phone"><a href="/bulletin/${esc(date)}/pdf">${esc(S.pdf)}</a> <a href="/bulletin/${esc(date)}/print">${esc(S.printPage)}</a> <a href="/bulletin/${esc(date)}">${esc(S.website)}</a></p>
 <div role="status" data-message aria-live="polite"></div>
-<section class="checks${model.warnings.length ? ' has-warnings' : ''}" aria-labelledby="warn"><h2 id="warn">${esc(S.warnings)}</h2>${warnings || `<p>${esc(S.nothingToCheck)}</p>`}</section>
+<section class="checks${model.warnings.length ? ' has-warnings' : ''}" aria-labelledby="warn"><h2 id="warn">${esc(S.warnings)}</h2><div data-warnings-body>${warningsHtml(model, date)}</div></section>
 <div class="editor-grid">
 <div class="editor-form">
 <section aria-labelledby="typed"><h2 id="typed">${esc(S.typed)}</h2>${handForm(hand, figuresDefault)}</section>
@@ -225,9 +308,8 @@ function renderEditor({
 <section aria-labelledby="pv"><h2 id="pv">${esc(S.preview)}</h2>
 <p class="help">${esc(S.previewHelp)}</p>
 <h3 id="fit">${esc(S.panels)}</h3><ul class="fit" data-overflow-status aria-labelledby="fit" aria-live="polite"></ul>
-<div class="preview" tabindex="0" role="region" aria-labelledby="pv"><div class="preview-scale" data-preview-scale>${renderSheet(view, {
+<div class="preview" tabindex="0" role="region" aria-labelledby="pv"><div class="preview-scale" data-preview-scale>${sheetHtml(model, {
  site,
-mode: 'preview',
 logo
 })}</div></div></section>
 </div>
@@ -236,6 +318,7 @@ logo
 <strong class="status-tag status-${esc(status)}" aria-hidden="true">${esc(S.status[status])}</strong>
 <nav class="more" aria-label="${esc(S.more)}"><a href="/bulletin/${esc(date)}/pdf">${esc(S.pdf)}</a> <a href="/bulletin/${esc(date)}/print">${esc(S.printPage)}</a> <a href="/bulletin/${esc(date)}">${esc(S.website)}</a></nav>
 <span class="spacer"></span>
+<span class="save-first" data-save-first hidden>${esc(S.saveFirst)}</span>
 <button type="button" class="secondary" data-action="save">${esc(S.save)}</button>
 ${next.join('\n')}
 </div>
@@ -295,6 +378,8 @@ input[type="date"] { width: auto; min-height: 44px; }
 .editor button { min-height: 44px; padding: 0 1.25rem; border: 2px solid #59256d; border-radius: 6px; color: #59256d; background: #fff; font: 600 1rem/1 ${FONT_BODY}; cursor: pointer; }
 .editor button.primary { color: #fff; background: #59256d; }
 .editor button:hover { filter: brightness(1.1); }
+.editor button:disabled { opacity: .55; cursor: not-allowed; filter: none; }
+.action-bar .save-first { color: #8a1c12; font-weight: 600; }
 .editor :focus-visible { outline: 3px solid #59256d; outline-offset: 2px; box-shadow: 0 0 0 6px #f2b134; }
 fieldset, .editor-grid > * { min-width: 0; }
 .more-phone { display: none; }
@@ -321,6 +406,8 @@ ${sheetCss()}
 
 module.exports = {
   renderEditor,
+  renderPreview,
+  warningsHtml,
   handForm,
   S
 };
