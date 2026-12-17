@@ -159,43 +159,32 @@ test('edit screen: actions stay in view, warnings link to their fix, preview fit
   await expect(page.locator('details.settings')).not.toHaveAttribute('open', '');
 });
 
-test('website page: a signed-off week is public, without the prayer list or members-only events', async ({ page, request, browser }) => {
+test('there is no web version: /bulletin/<date> is 404 to everyone, and the office still has its pages', async ({ page, request, browser }) => {
   await signIn(page);
   await page.goto(`/bulletin/${DATE}/edit`);
   await page.locator('#hand-prayerRequests').fill('Zed Prayer in hospital');
   await act(page, 'Save', 'save');
   await expect(page.locator('#hand-prayerRequests')).toHaveValue('Zed Prayer in hospital');
-  await page.getByLabel('Members-only: put it in the bulletin').check();
-  await act(page, 'Save', 'save');
-  await expect(page.locator('.preview [data-section="prayer"]')).toContainText('Zed Prayer');
-  await expect(page.locator('.preview [data-section="calendar"]')).toContainText('Elders\' meeting');
   await act(page, 'Sign off', 'status');
   await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
+  // The editor has no Website switch or link.
+  await expect(page.getByText(/website/i)).toHaveCount(0);
 
-  const response = await request.get(`/bulletin/${DATE}`);
-  expect(response.status()).toBe(200);
-  expect(response.headers()['x-robots-tag']).toContain('noindex');
-  const html = await response.text();
-  expect(html).not.toContain('Prayer List');
-  expect(html).not.toContain('Zed Prayer');
-  expect(html).not.toContain('Elders\' meeting');
-  expect(html).toContain('Fellowship meal');
-  expect(html).toContain('data-demo-banner');
-
+  // Signed out (a request with no cookies), signed off or draft: 404.
+  for (const date of [ DATE, OTHER ]) {
+    const response = await request.get(`/bulletin/${date}`);
+    expect(response.status()).toBe(404);
+    expect(await response.text()).not.toContain('Zed Prayer');
+  }
   const anon = await (await browser.newContext({ baseURL: test.info().project.use.baseURL })).newPage();
-  await anon.goto(`/bulletin/${DATE}`);
-  await expect(anon.getByRole('heading', { level: 1 })).toContainText(new Date(`${DATE}T00:00:00Z`).toLocaleDateString('en-US', {
-    weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'
-  }));
-  const results = await new AxeBuilder({ page: anon }).withTags(AXE_TAGS).analyze();
-  expect(results.violations).toEqual([]);
+  expect((await anon.goto(`/bulletin/${DATE}`)).status()).toBe(404);
   await anon.context().close();
-});
-
-test('a draft week is not public', async ({ page, request }) => {
-  await signIn(page);
-  await save(page, OTHER, 'Next week');
-  expect((await request.get(`/bulletin/${OTHER}`)).status()).toBe(404);
+  // The office, signed in, gets 404 too, but the print page and PDF work.
+  expect((await page.goto(`/bulletin/${DATE}`)).status()).toBe(404);
+  expect((await page.goto(`/bulletin/${DATE}/print`)).status()).toBe(200);
+  const pdf = await page.request.get(`/bulletin/${DATE}/pdf`);
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()['content-type']).toContain('pdf');
 });
 
 test('Add last week\'s text: fills an empty box, appends to typed text, never saves by itself', async ({ page }) => {

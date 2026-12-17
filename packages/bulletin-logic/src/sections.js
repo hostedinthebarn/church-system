@@ -1,14 +1,14 @@
 // The bulletin's sections, in one place (LGC-61). Each has a panel, an order
-// within it, where its content comes from, and two switches: `print` (on the
-// folded sheet) and `website` (on the public web page). The church changes
-// the switches here; nothing else in the code needs to know.
+// within it, where its content comes from, and one switch: `print` (on the
+// folded sheet). There is no web version of the bulletin (Gary, 2026-12-09,
+// LGC-62, LGC-143). The church changes the switch here; nothing else in the
+// code needs to know.
 //
 // source: 'hand' typed per bulletin | 'standing' set once, edited by the
 // office | 'events' from the calendar | 'roster' from the servers roster |
 // 'directory' birthdays and anniversaries from the directory.
 //
-// The prayer list is off the website by default: it carries health detail
-// (LGC-62 decides later). Birthdays and anniversaries are off everywhere: the
+// Birthdays and anniversaries are off everywhere: the
 // real bulletin doesn't carry them (Gary, 2026-11-16).
 
 export const SECTIONS = [
@@ -19,7 +19,6 @@ export const SECTIONS = [
     order: 1,
     source: 'hand',
     print: true,
-    website: false,
     fields: [
       { key: 'prayerRequests', label: 'Prayer requests' },
       { key: 'continuePraying', label: 'Continue to pray for', heading: 'Continue to pray for' },
@@ -27,10 +26,10 @@ export const SECTIONS = [
       { key: 'military', label: 'Military', heading: 'Military' }
     ]
   },
-  { id: 'leadership', title: 'Leadership', panel: 'back', order: 1, source: 'standing', print: true, website: true },
-  { id: 'servantLeaders', title: 'Servant Leaders', panel: 'back', order: 2, source: 'standing', print: true, website: true },
-  { id: 'contact', title: 'Contact Us', panel: 'back', order: 3, source: 'standing', print: true, website: true },
-  { id: 'serviceTimes', title: 'Service Times', panel: 'back', order: 4, source: 'standing', print: true, website: true },
+  { id: 'leadership', title: 'Leadership', panel: 'back', order: 1, source: 'standing', print: true },
+  { id: 'servantLeaders', title: 'Servant Leaders', panel: 'back', order: 2, source: 'standing', print: true },
+  { id: 'contact', title: 'Contact Us', panel: 'back', order: 3, source: 'standing', print: true },
+  { id: 'serviceTimes', title: 'Service Times', panel: 'back', order: 4, source: 'standing', print: true },
   {
     id: 'cover',
     title: 'Welcome!',
@@ -38,7 +37,6 @@ export const SECTIONS = [
     order: 1,
     source: 'hand',
     print: true,
-    website: true,
     fields: [ { key: 'devotional', label: 'Devotional' } ]
   },
   {
@@ -48,10 +46,9 @@ export const SECTIONS = [
     order: 1,
     source: 'hand',
     print: true,
-    website: true,
     fields: [ { key: 'announcements', label: 'Announcements' } ]
   },
-  { id: 'coffee', title: 'Coffee with the Minister', panel: 'left', order: 2, source: 'standing', print: true, website: true },
+  { id: 'coffee', title: 'Coffee with the Minister', panel: 'left', order: 2, source: 'standing', print: true },
   {
     id: 'figures',
     title: 'Last Sunday',
@@ -59,7 +56,6 @@ export const SECTIONS = [
     order: 3,
     source: 'hand',
     print: true,
-    website: true,
     fields: [
       {
         key: 'figuresDate',
@@ -69,12 +65,12 @@ export const SECTIONS = [
       { key: 'figures', label: 'Attendance and giving figures' }
     ]
   },
-  { id: 'birthdays', title: 'Birthdays and Anniversaries', panel: 'left', order: 4, source: 'directory', print: false, website: false },
-  { id: 'calendar', title: 'Mark Your Calendar', panel: 'middle', order: 1, source: 'events', print: true, website: true },
-  { id: 'missions', title: 'Missions', panel: 'middle', order: 2, source: 'standing', print: true, website: true },
-  { id: 'benevolence', title: 'Benevolence', panel: 'middle', order: 3, source: 'standing', print: true, website: true },
-  { id: 'serving', title: 'Those Serving', panel: 'right', order: 1, source: 'roster', print: true, website: true },
-  { id: 'serveCall', title: 'If You Can\'t Serve', panel: 'right', order: 2, source: 'standing', print: true, website: true }
+  { id: 'birthdays', title: 'Birthdays and Anniversaries', panel: 'left', order: 4, source: 'directory', print: false },
+  { id: 'calendar', title: 'Mark Your Calendar', panel: 'middle', order: 1, source: 'events', print: true },
+  { id: 'missions', title: 'Missions', panel: 'middle', order: 2, source: 'standing', print: true },
+  { id: 'benevolence', title: 'Benevolence', panel: 'middle', order: 3, source: 'standing', print: true },
+  { id: 'serving', title: 'Those Serving', panel: 'right', order: 1, source: 'roster', print: true },
+  { id: 'serveCall', title: 'If You Can\'t Serve', panel: 'right', order: 2, source: 'standing', print: true }
 ];
 
 // The serving roles, in print order. `slots` is how many names a Sunday has.
@@ -105,7 +101,7 @@ export function standingIds(sections = SECTIONS) {
 }
 
 // Applies the church's own switches over the defaults:
-// `overrides = { prayer: { website: true } }`. Unknown ids are an error so a
+// `overrides = { birthdays: { print: true } }`. Unknown ids are an error so a
 // typo can't quietly leave a section on.
 export function withSwitches(overrides = {}, sections = SECTIONS) {
   const known = new Set(sections.map(section => section.id));
@@ -118,8 +114,7 @@ export function withSwitches(overrides = {}, sections = SECTIONS) {
     const change = overrides[section.id] || {};
     return {
       ...section,
-      print: typeof change.print === 'boolean' ? change.print : section.print,
-      website: typeof change.website === 'boolean' ? change.website : section.website
+      print: typeof change.print === 'boolean' ? change.print : section.print
     };
   });
 }

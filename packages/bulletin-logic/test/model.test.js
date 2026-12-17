@@ -90,31 +90,21 @@ test('birthdays only when the switch is on, and then only adults', () => {
   assert.deepEqual(get(on, 'birthdays').blocks[0].items.map(i => i.text), [ 'Ann' ]);
 });
 
-test('viewFor: print and website keep only the sections switched on', () => {
+test('viewFor: print keeps only the sections switched on', () => {
   const model = buildBulletin({ ...base, hand: { prayerRequests: 'secret' }, eventChoices: { mem: { membersOk: true } } });
   const print = viewFor(model, 'print');
-  const web = viewFor(model, 'website');
   assert.ok(print.sections.some(s => s.id === 'prayer'));
-  assert.ok(!web.sections.some(s => s.id === 'prayer'));
   assert.ok(!print.sections.some(s => s.id === 'birthdays'));
-  // members-only ticked: printed, never on the website
+  // members-only ticked: printed
   assert.equal(get(print, 'calendar').blocks[0].items.length, 2);
-  assert.equal(get(web, 'calendar').blocks[0].items.length, 1);
-  assert.equal(web.target, 'website');
+  assert.equal(print.target, 'print');
+  assert.throws(() => viewFor(model, 'website'), /Unknown target/);
   assert.throws(() => viewFor(model, 'tv'), /Unknown target/);
 });
 
-test('viewFor: a website calendar with only members-only events has none', () => {
-  const only = buildBulletin({
-    ...base, events: [ events[1] ], eventChoices: { mem: { membersOk: true } }
-  });
-  const web = viewFor(only, 'website');
-  assert.equal(get(web, 'calendar').empty, true);
-});
-
 test('the church can switch a section on or off', () => {
-  const sections = withSwitches({ prayer: { website: true }, birthdays: { print: true } });
+  const sections = withSwitches({ prayer: { print: false }, birthdays: { print: true } });
   const model = buildBulletin({ ...base, sections, roles: SERVING_ROLES, hand: { prayerRequests: 'x' } });
-  assert.ok(viewFor(model, 'website').sections.some(s => s.id === 'prayer'));
+  assert.ok(!viewFor(model, 'print').sections.some(s => s.id === 'prayer'));
   assert.ok(viewFor(model, 'print').sections.some(s => s.id === 'birthdays'));
 });

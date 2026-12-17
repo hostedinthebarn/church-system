@@ -4,8 +4,7 @@
 // printed copy is always the data as it is now, not a stored snapshot.
 //
 // Pages (office admin unless noted):
-//   GET  /bulletin/<date>        the website version: only sections with the
-//                                website switch on; public once signed off
+//   (there is no public /bulletin/<date> page: no web version, LGC-143)
 //   GET  /bulletin/<date>/edit   the editing screen with a preview
 //   GET  /bulletin/<date>/print  the two 14 x 8.5 in pages, for the browser
 //   GET  /bulletin/<date>/pdf    the same as a tagged PDF
@@ -197,12 +196,11 @@ module.exports = {
         };
       },
       // The model for one week, from the saved bulletin (or a blank one) and
-      // the church's records. `req` must be able to read people; the website
-      // page uses an internal request and then filters by the switches.
+      // the church's records. `req` must be able to read people.
       async model(req, date, doc) {
         const sections = self.sections();
         const birthdays = sections.find(section => section.id === 'birthdays');
-        const wantDirectory = birthdays.print || birthdays.website;
+        const wantDirectory = birthdays.print;
         const standing = await self.apos.bulletinStanding.current(req);
         const sources = config().sources || {};
         // The published roster when there is one for these Sundays; until
@@ -374,10 +372,6 @@ module.exports = {
         res.status(status).json({ message: status === 500 ? 'Something went wrong.' : (error.data && error.data.message) || error.message });
       }
     };
-    // Reads happen with an internal request so the public page can show a
-    // signed-off bulletin; what it shows is cut down by viewFor.
-    const internal = () => self.apos.task.getReq();
-
     return {
       get: {
         // The office's list of weeks. Before /bulletin/:date so it matches first.
@@ -410,27 +404,6 @@ module.exports = {
           }
           return res.redirect(`/bulletin/${rules.bulletinSunday()}/edit`);
         },
-        '/bulletin/:date': safe(async (req, res) => {
-          const date = self.validDate(req, res);
-          if (!date) {
-            return;
-          }
-          const admin = self.apos.permission.isAdmin(req);
-          const reader = internal();
-          const doc = await self.findWeek(reader, date);
-          if (!doc || (doc.status === 'draft' && !admin)) {
-            return res.status(404).send('Not found');
-          }
-          const view = logic.viewFor(await self.model(reader, date, doc), 'website');
-          const { logo, fontCss } = await self.assets(reader);
-          res.set('Cache-Control', 'no-store');
-          return res.send(logic.renderWebsite(view, {
-            site: self.siteConfig(),
-            demoBanner: req.t('church:demoBanner'),
-            logo,
-            head: `<style>${fontCss}</style>`
-          }));
-        }),
         '/bulletin/:date/edit': safe(async (req, res) => {
           const date = self.validDate(req, res);
           if (!date || !self.adminOnly(req, res)) {
