@@ -14,6 +14,7 @@
 const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
 const { renderEditor } = require('./lib/editor.js');
+const { lastWeekText } = require('./lib/last-week.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = [ 'draft', 'signedOff', 'printed' ];
@@ -438,8 +439,12 @@ module.exports = {
           const doc = await self.findWeek(req, date);
           const model = await self.model(req, date, doc);
           const { logo, fontCss } = await self.assets(req);
+          // Earlier weeks, newest first; 12 reaches back over a few missed weeks.
+          const earlier = await self.find(req, { weekOf: { $lt: date } }).sort({ weekOf: -1 }).limit(12).toArray();
+          const textKeys = handSchema.filter(([ , field ]) => field.type !== 'date').map(([ key ]) => key);
           res.set('Cache-Control', 'no-store');
           return res.send(renderEditor({
+            lastWeek: lastWeekText(earlier, date, textKeys),
             logo,
             fontCss,
             model,

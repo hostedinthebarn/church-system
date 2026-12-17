@@ -198,6 +198,36 @@ test('a draft week is not public', async ({ page, request }) => {
   expect((await request.get(`/bulletin/${OTHER}`)).status()).toBe(404);
 });
 
+test('Add last week\'s text: fills an empty box, appends to typed text, never saves by itself', async ({ page }) => {
+  await signIn(page);
+  // An earlier week with a two-line prayer list (this saves DATE back to draft).
+  await page.goto(`/bulletin/${DATE}/edit`);
+  await page.locator('#hand-prayerRequests').fill('Ann Example\nBob Example');
+  await act(page, 'Save', 'save');
+
+  await page.goto(`/bulletin/${OTHER}/edit`);
+  const box = page.locator('#hand-prayerRequests');
+  await box.fill('');
+  const add = page.getByRole('button', { name: /Add last week's text to Prayer/ });
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(box).toHaveValue('Ann Example\nBob Example');
+
+  // Typed text stays; only the lines it lacks are added below; a second click adds nothing.
+  await box.fill('Cy Example\nBob Example');
+  await add.click();
+  await expect(box).toHaveValue('Cy Example\nBob Example\nAnn Example');
+  await add.click();
+  await expect(box).toHaveValue('Cy Example\nBob Example\nAnn Example');
+
+  // Nothing is stored until Save: reloading drops the added text.
+  await page.reload();
+  await expect(page.locator('#hand-prayerRequests')).not.toHaveValue(/Ann Example/);
+
+  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  expect(results.violations).toEqual([]);
+});
+
 test('print page and PDF are two 14 x 8.5 in pages', async ({ page }) => {
   await signIn(page);
   await page.goto(`/bulletin/${DATE}/print`);

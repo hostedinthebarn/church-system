@@ -2,6 +2,7 @@
 // switches (read-only here: they are the church's settings) and a preview of
 // the sheet with a "this panel is full" signal. English only for the POC: the
 // strings are gathered in S so they can move to the i18n files together.
+const { addLastWeek } = require('./last-week.js');
 const {
   esc, handFields, SECTIONS, renderSheet, sheetCss, OVERFLOW_SCRIPT,
   renderDocument, viewFor, FONT_BODY, FONT_HEADING
@@ -54,14 +55,16 @@ const S = {
   fixFigures: 'Go to the figures',
   previewHelp: 'Updates when you save.',
   actions: 'Bulletin actions',
-  more: 'Print and share'
+  more: 'Print and share',
+  addLast: 'Add last week\'s text',
+  noLast: 'No earlier week has text for this box.'
 };
 
 function label(id, text, extra = '') {
   return `<label for="${id}">${esc(text)}</label>${extra}`;
 }
 
-function handForm(hand, figuresDefault) {
+function handForm(hand, figuresDefault, lastWeek = {}) {
   const bySection = new Map();
   for (const field of handFields()) {
     bySection.set(field.section, [ ...(bySection.get(field.section) || []), field ]);
@@ -73,7 +76,13 @@ function handForm(hand, figuresDefault) {
       if (field.type === 'date') {
         return `<p>${label(id, field.label)}<br><input type="date" id="${id}" data-hand="${field.key}" value="${esc(hand[field.key] || figuresDefault)}"></p>`;
       }
-      return `<p>${label(id, field.label)}<br><textarea id="${id}" data-hand="${field.key}" rows="4">${esc(hand[field.key] || '')}</textarea></p>`;
+      // A button, not a link: it changes the box and goes nowhere. Nothing is
+      // saved until Save. Disabled (and said so) when no earlier week has text.
+      const last = lastWeek[field.key];
+      const add = last
+        ? `<button type="button" class="linkish" data-add-last="${field.key}" data-last-text="${esc(last)}" aria-describedby="${id}">${esc(S.addLast)}<span class="sr-only"> to ${esc(field.label)}</span></button>`
+        : `<button type="button" class="linkish" disabled title="${esc(S.noLast)}" aria-describedby="${id}">${esc(S.addLast)}<span class="sr-only"> to ${esc(field.label)}. ${esc(S.noLast)}</span></button>`;
+      return `<p>${label(id, field.label)}<br><textarea id="${id}" data-hand="${field.key}" rows="4">${esc(hand[field.key] || '')}</textarea><br>${add}</p>`;
     }).join('');
     // A section with one box keeps the same framed group as the others but no
     // group title: the box's own label says it, in bold like a group title, so
@@ -121,6 +130,14 @@ const CLIENT = csrfName => `
       body: JSON.stringify(body)
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.message || r.status); } return j; }); });
   }
+  var addLastWeek = ${addLastWeek.toString()};
+  document.querySelectorAll('[data-add-last]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var box = document.querySelector('[data-hand="' + btn.getAttribute('data-add-last') + '"]');
+      box.value = addLastWeek(box.value, btn.getAttribute('data-last-text'));
+      box.focus();
+    });
+  });
   function collect() {
     var hand = {}; var choices = {};
     document.querySelectorAll('[data-hand]').forEach(function (el) { hand[el.getAttribute('data-hand')] = el.value; });
@@ -167,7 +184,7 @@ const CLIENT = csrfName => `
 
 // model: buildBulletin(...) result; doc: the saved bulletin or null.
 function renderEditor({
-  model, doc, site, date, csrfName, demoBanner, figuresDefault, logo = null, fontCss = ''
+  model, doc, site, date, csrfName, demoBanner, figuresDefault, logo = null, fontCss = '', lastWeek = {}
 }) {
   const status = (doc && doc.status) || 'draft';
   const view = viewFor(model, 'print');
@@ -217,7 +234,7 @@ function renderEditor({
 <section class="checks${model.warnings.length ? ' has-warnings' : ''}" aria-labelledby="warn"><h2 id="warn">${esc(S.warnings)}</h2>${warnings || `<p>${esc(S.nothingToCheck)}</p>`}</section>
 <div class="editor-grid">
 <div class="editor-form">
-<section aria-labelledby="typed"><h2 id="typed">${esc(S.typed)}</h2>${handForm(hand, figuresDefault)}</section>
+<section aria-labelledby="typed"><h2 id="typed">${esc(S.typed)}</h2>${handForm(hand, figuresDefault, lastWeek)}</section>
 <section aria-labelledby="ev"><h2 id="ev">${esc(S.events)}</h2><p>${esc(S.eventsHelp)}</p>${eventsForm(model.eventCandidates, choices)}</section>
 <details class="settings"><summary>${esc(S.switches)}</summary><p>${esc(S.switchesHelp)}</p>${switchesTable(model.sections)}</details>
 </div>
@@ -276,6 +293,9 @@ fieldset.single p:first-child { margin-top: 0; }
 textarea, input[type="date"] { box-sizing: border-box; width: 100%; padding: .5rem .75rem; border: 1px solid #8a7d94; border-radius: 6px; font: 1rem/1.5 ${FONT_BODY}; }
 textarea { min-height: 6rem; field-sizing: content; resize: vertical; }
 input[type="date"] { width: auto; min-height: 44px; }
+.editor button.linkish { min-height: 44px; margin-top: .25rem; padding: 0 .25rem; border: 0; background: none; color: #59256d; font-weight: 600; text-decoration: underline; }
+.editor button.linkish:disabled { color: #595959; text-decoration: none; cursor: default; filter: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .event-ticks { padding-left: 1.25rem; }
 .event-ticks label { display: inline-flex; align-items: center; gap: .35rem; min-height: 44px; font-weight: 600; }
 .event-ticks input { width: 22px; height: 22px; accent-color: #59256d; }
