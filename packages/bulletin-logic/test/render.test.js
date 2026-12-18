@@ -101,6 +101,43 @@ test('the css sets legal landscape and keeps colour', () => {
   assert.match(sheetCss({ sheet: { widthIn: 11, heightIn: 8.5 } }), /size: 11in 8.5in/);
 });
 
+// Runs the browser script against a tiny stand-in page with one panel.
+test('the fit list is rewritten only when a measurement changes', () => {
+  const attrs = {};
+  const list = {
+    items: [],
+    getAttribute: name => (name in attrs ? attrs[name] : null),
+    setAttribute: (name, value) => { attrs[name] = value; },
+    appendChild(li) { this.items.push(li); },
+    set textContent(_) { this.items = []; }
+  };
+  const body = { clientHeight: 100, scrollHeight: 100 };
+  const panel = {
+    querySelector: () => body,
+    getAttribute: () => 'left',
+    setAttribute() {}
+  };
+  const window = { addEventListener() {} };
+  const document = {
+    querySelectorAll: () => [ panel ],
+    querySelector: () => list,
+    createElement: () => ({}),
+    dispatchEvent() {}
+  };
+  new Function('window', 'document', 'getComputedStyle', 'CustomEvent', OVERFLOW_SCRIPT)(
+    window, document, () => ({ lineHeight: '20px' }), class {}
+  );
+  window.__measureBulletin();
+  const [ first ] = list.items;
+  assert.equal(first.textContent, 'left: fits');
+  window.__measureBulletin();
+  assert.equal(list.items[0], first);
+  body.scrollHeight = 140;
+  window.__measureBulletin();
+  assert.notEqual(list.items[0], first);
+  assert.equal(list.items[0].textContent, 'left: full by 2 lines');
+});
+
 test('overflow script and documents', () => {
   assert.match(OVERFLOW_SCRIPT, /__bulletinOverflow/);
   assert.match(OVERFLOW_SCRIPT, /full by/);

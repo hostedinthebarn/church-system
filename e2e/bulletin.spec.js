@@ -126,6 +126,143 @@ test('edit screen has no axe violations', async ({ page }) => {
   expect(results.violations).toEqual([]);
 });
 
+test('edit screen: the preview follows typing and ticks before Save, and nothing is stored until Save (LGC-129)', async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/bulletin/${DATE}/edit`);
+  const preview = page.locator('.preview');
+  const typed = page.locator('#hand-announcements');
+  await expect(page.locator('[data-overflow-status] li').first()).toBeVisible();
+  await expect(page.locator('.editor-preview .help')).toContainText('Nothing is saved until you press Save');
+  // Clean page: nothing to lose, and Sign off is available.
+  const armed = () => page.evaluate(() => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(await armed()).toBe(false);
+  const signOff = page.getByRole('button', { name: 'Sign off', exact: true });
+  await expect(signOff).toBeEnabled();
+
+  // Typing shows in the sheet without a Save, and no POST to /save is made.
+  const saves = [];
+  page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/save')) { saves.push(r.url()); } });
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/preview') && r.ok()),
+    typed.fill('Live words typed here')
+  ]);
+  await expect(preview.locator('[data-section="announcements"]')).toContainText('Live words typed here');
+  expect(saves).toEqual([]);
+  // The unsaved state is flagged, and Sign off and Mark as printed wait for Save.
+  expect(await armed()).toBe(true);
+  await expect(signOff).toBeDisabled();
+  await expect(page.locator('[data-save-first]')).toBeVisible();
+  // The sheet itself is not a live region: only the message line and the fit list are.
+  await expect(page.locator('[data-preview-scale]')).not.toHaveAttribute('aria-live', /.*/);
+  await expect(preview).not.toHaveAttribute('aria-live', /.*/);
+
+  // Ticking an event changes the preview too (the elders' meeting is members-only).
+  const members = page.getByLabel('Members-only: put it in the bulletin');
+  const before = await members.isChecked();
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/preview') && r.ok()),
+    (before ? members.uncheck() : members.check())
+  ]);
+  const calendar = preview.locator('[data-section="calendar"]');
+  if (before) {
+    await expect(calendar).not.toContainText('Elders\' meeting');
+  } else {
+    await expect(calendar).toContainText('Elders\' meeting');
+  }
+
+  // Too much text: the fit check follows while typing, still unsaved.
+  const long = Array.from({ length: 80 }, (_, i) => `Announcement line number ${i} with some words`).join('\n\n');
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/preview') && r.ok()),
+    typed.fill(long)
+  ]);
+  await expect(page.locator('[data-overflow-status]')).toContainText(/left: full by \d+ lines?/);
+  await expect(page.locator('[data-panel="left"]')).toHaveAttribute('data-overflow', 'true');
+  // Shortening it again clears the signal.
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/preview') && r.ok()),
+    typed.fill('Short again')
+  ]);
+  await expect(page.locator('[data-overflow-status]')).toContainText('left: fits');
+
+  // Axe is clean with unsaved changes on screen.
+  const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  expect(results.violations).toEqual([]);
+
+  // Reload without saving: the typed text is gone, and the saved week is unchanged.
+  page.on('dialog', dialog => dialog.accept());
+  await page.reload();
+  await expect(page.locator('#hand-announcements')).not.toHaveValue(/Short again|Live words/);
+  await expect(preview).not.toContainText('Live words typed here');
+  await expect(preview).not.toContainText('Short again');
+  expect(await armed()).toBe(false);
+  await expect(page.getByRole('button', { name: 'Sign off', exact: true })).toBeEnabled();
+  expect(saves).toEqual([]);
+
+  // After a real Save the same text is there, and Sign off is available again.
+  await typed.fill('Kept after save');
+  await expect(signOff).toBeDisabled();
+  await act(page, 'Save', 'save');
+  await expect(page.locator('#hand-announcements')).toHaveValue('Kept after save');
+  await expect(preview.locator('[data-section="announcements"]')).toContainText('Kept after save');
+  await expect(page.getByRole('button', { name: 'Sign off', exact: true })).toBeEnabled();
+});
+
+test('edit screen: unsaved text is never dropped, and Sign off waits for the saved form\'s own fit check', async ({ page }) => {
+  await signIn(page);
+  const typed = page.locator('#hand-announcements');
+  const signOff = page.getByRole('button', { name: 'Sign off', exact: true });
+  const long = Array.from({ length: 80 }, (_, i) => `Announcement line number ${i} with some words`).join('\n\n');
+  await save(page, DATE, long);
+  await expect(page.locator('[data-panel="left"]')).toHaveAttribute('data-overflow', 'true');
+
+  // Shorten it (fits), then put the saved long text back with the preview held:
+  // the fit on screen is the short draft's, so Sign off must wait.
+  await typed.fill('Short');
+  await expect(page.locator('[data-overflow-status]')).toContainText('left: fits');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/preview', async route => { await held; await route.continue(); });
+  await typed.fill(long);
+  await expect(page.locator('[data-save-first]')).toBeHidden();
+  await expect(signOff).toBeDisabled();
+  release();
+  await expect(page.locator('[data-overflow-status]')).toContainText(/left: full by \d+ lines?/);
+  await expect(signOff).toBeEnabled();
+  await page.unroute('**/preview');
+
+  // Typed while a Save is on its way: kept, still flagged, and said.
+  let letSave;
+  const slow = new Promise(resolve => { letSave = resolve; });
+  await page.route('**/save', async route => { await slow; await route.continue(); });
+  await typed.fill('First version');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await typed.fill('First version and more');
+  letSave();
+  await expect(page.locator('[data-message]')).toContainText('Press Save again');
+  await expect(typed).toHaveValue('First version and more');
+  await expect(signOff).toBeDisabled();
+  await page.unroute('**/save');
+  await act(page, 'Save', 'save');
+  await expect(typed).toHaveValue('First version and more');
+
+  // Signed off, then edited: Back to draft waits too, so it can't drop the text.
+  await expect(signOff).toBeEnabled();
+  await act(page, 'Sign off', 'status');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
+  const back = page.getByRole('button', { name: 'Back to draft', exact: true });
+  await expect(back).toBeEnabled();
+  await typed.fill('Edited after sign-off');
+  await expect(back).toBeDisabled();
+  await act(page, 'Save', 'save');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Draft');
+  await expect(typed).toHaveValue('Edited after sign-off');
+});
+
 test('edit screen: actions stay in view, warnings link to their fix, preview fits', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -201,6 +338,9 @@ test('Add last week\'s text: fills an empty box, appends to typed text, never sa
   await expect(add).toBeEnabled();
   await add.click();
   await expect(box).toHaveValue('Ann Example\nBob Example');
+  // The preview follows the button as it follows typing, and the text counts as unsaved.
+  await expect(page.locator('.preview')).toContainText('Bob Example');
+  await expect(page.locator('[data-save-first]')).toBeVisible();
 
   // Typed text stays; only the lines it lacks are added below; a second click adds nothing.
   await box.fill('Cy Example\nBob Example');
