@@ -11,6 +11,7 @@
 // the tab that asked, for when the link opens in another browser or device.
 const crypto = require('node:crypto');
 const { mailerFromEnv } = require('../../lib/mail.js');
+const permissions = require('../../lib/event-permissions.js');
 const {
   createSignin, canSignIn, roleFor
 } = require('../../lib/signin.js');
@@ -226,11 +227,21 @@ module.exports = {
           text: t('church:signinEmailBody')
         };
       },
+      async eventAccess(user) {
+        const roles = self.apos.churchRoles;
+        return Boolean(roles) && user.role !== 'admin' && permissions.canUseEditor(await roles.actorFor(user));
+      },
       // The Apostrophe user for a person: made on first sign-in, and kept in
       // step with the person's email and office-admin flag every time.
       async userFor(person) {
         const username = `person-${person.aposDocId || person._id}`;
         const role = roleFor(person);
+        // Whether they may change events (LGC-173); the MCP's sign-in screen
+        // looks at it, and church-roles decides again on every call.
+        const eventAccess = await self.eventAccess({
+          role,
+          personId: person._id
+        });
         const req = self.apos.task.getReq();
         const existing = await self.apos.doc.db.findOne({
           type: '@apostrophecms/user',
@@ -243,14 +254,16 @@ module.exports = {
             username,
             email: person.email,
             role,
+            eventAccess,
             personId: person._id,
             // Never used: sign-in is by emailed link only.
             password: crypto.randomBytes(48).toString('base64url')
           });
         }
-        const current = [ existing.role, existing.email, existing.title ];
-        if (current.join('\n') !== [ role, person.email, person.title ].join('\n')) {
+        const current = [ existing.role, existing.email, existing.title, existing.eventAccess === true ];
+        if (current.join('\n') !== [ role, person.email, person.title, eventAccess ].join('\n')) {
           existing.role = role;
+          existing.eventAccess = eventAccess;
           existing.email = person.email;
           existing.title = person.title;
           return self.apos.user.update(req, existing);

@@ -82,6 +82,7 @@ require('apostrophe')({
     '@apostrophecms/event-page': {},
     'church-calendar': {},
     'event-office': {},
+    'church-roles': {},
     'serving-role': {},
     roster: {},
     'bulletin-standing': {},

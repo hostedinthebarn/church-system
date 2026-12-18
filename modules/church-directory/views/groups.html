@@ -1,0 +1,35 @@
+{% extends data.outerLayout %}
+
+{% block title %}{{ __t('church:myGroupsTitle') }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="church-main">
+    <h1>{{ __t('church:myGroupsTitle') }}</h1>
+    <p class="muted">{{ __t('church:myGroupsIntro') }}</p>
+    {% if not data.groups.length %}
+      <p>{{ __t('church:myGroupsNone') }}</p>
+    {% endif %}
+    {% for group in data.groups %}
+      <section aria-labelledby="group-{{ group.id }}">
+        <h2 id="group-{{ group.id }}">{{ group.name }}</h2>
+        {% if group.members.length %}
+          <ul class="plain">
+            {% for member in group.members %}
+              <li>
+                <strong>{{ member.name }}</strong>
+                {% if member.email %}<br><a href="mailto:{{ member.email }}">{{ member.email }}</a>{% endif %}
+                {% if member.cellphone %}<br><a href="tel:{{ member.cellphone }}">{{ member.cellphone }}</a>{% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p>{{ __t('church:myGroupsEmpty') }}</p>
+        {% endif %}
+      </section>
+    {% endfor %}
+    <p class="actions">
+      <a class="btn" href="{{ data.prefix }}/members/directory">{{ __t('church:backToDirectory') }}</a>
+      <a class="btn ghost" href="{{ data.prefix }}/calendar/edit">{{ __t('church:myGroupsEvents') }}</a>
+    </p>
+  </main>
+{% endblock %}

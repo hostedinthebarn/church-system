@@ -132,6 +132,12 @@ module.exports = {
         help: 'Signs in as an office admin, not a member. Needs an email and an adult.',
         def: false
       },
+      eventEditor: {
+        type: 'boolean',
+        label: 'Can edit events',
+        help: 'May create, edit and cancel any event except a regular service. Only the office sets this. (A group leader is chosen on the group.)',
+        def: false
+      },
       remindersOff: {
         type: 'boolean',
         label: 'Stop the weekly-task reminder emails',
@@ -183,7 +189,7 @@ module.exports = {
       },
       office: {
         label: 'Office',
-        fields: [ 'status', 'inactiveReason', 'officeAdmin', 'remindersOff', 'baptismDate', 'showBaptism', 'otherSigninEmails', 'keepOnDemoReset', 'privacySeenAt' ]
+        fields: [ 'status', 'inactiveReason', 'officeAdmin', 'eventEditor', 'remindersOff', 'baptismDate', 'showBaptism', 'otherSigninEmails', 'keepOnDemoReset', 'privacySeenAt' ]
       }
     }
   },

@@ -8,6 +8,7 @@
 
     <p class="actions">
       <a class="btn" href="{{ data.prefix }}/members/directory.pdf" download>{{ __t('church:downloadPdf') }}</a>
+      {% if data.nav.leads %}<a class="btn ghost" href="{{ data.prefix }}/members/groups">{{ __t('church:myGroups') }}</a>{% endif %}
     </p>
 
     <form class="search" role="search" method="get" action="{{ data.prefix }}/members/directory">

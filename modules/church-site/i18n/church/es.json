@@ -615,5 +615,18 @@
   "rsvpAlready": "[es] You've already answered: {{answer}}. You can change it below.",
   "rsvpCancelled": "[es] This event is cancelled.",
   "rsvpEnded": "[es] This event has passed.",
-  "rsvpClosed": "[es] This event isn't taking RSVPs any more."
+  "rsvpClosed": "[es] This event isn't taking RSVPs any more.",
+  "roleChangeWhatCreate": "[es] added an event",
+  "roleChangeWhatUpdate": "[es] changed an event",
+  "roleChangeWhatCancel": "[es] cancelled an event",
+  "roleChangeMore": "[es]  (and {{count}} more in the series)",
+  "roleChangeSubject": "[es] {{who}} {{what}}: {{title}}",
+  "roleChangeBody": "[es] {{who}} {{what}}.\n\n{{title}}, {{when}}{{more}}\n\n{{details}}\n\nIt is already live on the site, and the change is in the audit trail.\nOpen the calendar editor: {{url}}",
+  "eventEditorOfficeOnly": "[es] Can edit events (office only)",
+  "myGroups": "[es] My groups",
+  "myGroupsTitle": "[es] My groups",
+  "myGroupsIntro": "[es] The people in the groups you lead, with the contact details any member sees in the directory. To change who is in a group, ask the office.",
+  "myGroupsNone": "[es] You don't lead any group.",
+  "myGroupsEmpty": "[es] Nobody is in this group yet.",
+  "myGroupsEvents": "[es] Your groups' events"
 }
