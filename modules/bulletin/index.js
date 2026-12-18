@@ -9,10 +9,12 @@
 //   GET  /bulletin/<date>/print  the two 14 x 8.5 in pages, for the browser
 //   GET  /bulletin/<date>/pdf    the same as a tagged PDF
 //   POST /bulletin/<date>/save   typed boxes and event ticks (back to draft)
+//   POST /bulletin/<date>/preview  the sheet and the warnings for the editor's
+//                                unsaved boxes and ticks; stores nothing (LGC-129)
 //   POST /bulletin/<date>/status draft | signedOff | printed
 const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
-const { renderEditor } = require('./lib/editor.js');
+const { renderEditor, renderPreview } = require('./lib/editor.js');
 const { lastWeekText } = require('./lib/last-week.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -248,27 +250,52 @@ module.exports = {
           sections
         });
       },
-      async save(req, date, { hand = {}, eventChoices = {} }) {
+      // What the office typed and ticked, onto a bulletin doc. The one place
+      // that decides which values count, so the live preview can never show
+      // something Save would store differently (LGC-129).
+      applyDraft(doc, { hand, eventChoices }) {
+        const typed = hand && typeof hand === 'object' ? hand : {};
+        const ticks = eventChoices && typeof eventChoices === 'object' && !Array.isArray(eventChoices) ? eventChoices : {};
+        for (const [ key, field ] of handSchema) {
+          if (typeof typed[key] === 'string') {
+            doc[key] = field.type === 'date' && !DATE_RE.test(typed[key]) ? '' : typed[key];
+          }
+        }
+        doc.eventChoices = Object.entries(ticks)
+          .filter(([ , choice ]) => choice && typeof choice === 'object')
+          .map(([ eventId, choice ]) => ({
+            _id: self.apos.util.generateId(),
+            eventId: String(eventId),
+            // `include` is absent on a members-only event: only membersOk is sent.
+            include: choice.include !== false,
+            membersOk: choice.membersOk === true
+          }));
+        return doc;
+      },
+      async save(req, date, body = {}) {
         const doc = await self.findWeek(req, date) || {
           ...self.newInstance(),
           title: `Bulletin ${date}`,
           weekOf: date
         };
-        for (const [ key, field ] of handSchema) {
-          if (typeof hand[key] === 'string') {
-            doc[key] = field.type === 'date' && !DATE_RE.test(hand[key]) ? '' : hand[key];
-          }
-        }
-        doc.eventChoices = Object.entries(eventChoices).map(([ eventId, choice ]) => ({
-          _id: self.apos.util.generateId(),
-          eventId: String(eventId),
-          // `include` is absent on a members-only event: only membersOk is sent.
-          include: choice.include !== false,
-          membersOk: choice.membersOk === true
-        }));
+        self.applyDraft(doc, body);
         doc.status = 'draft';
         doc.overflowOverride = false;
         return doc._id ? self.update(req, doc) : self.insert(req, doc);
+      },
+      // The sheet and the warnings for unsaved boxes. Reads only: the saved
+      // week is copied, never changed, and nothing is inserted or updated.
+      async preview(req, date, body = {}) {
+        const saved = await self.findWeek(req, date);
+        const draft = self.applyDraft({ ...(saved || {}) }, body);
+        const model = await self.model(req, date, draft);
+        const { logo } = await self.assets(req);
+        return renderPreview({
+          model,
+          site: self.sheetSite(),
+          logo,
+          date
+        });
       },
       // The rule for leaving draft: no panel may be full unless the office
       // says so. `overflow` is what the preview measured: [{ panel, lines }].
@@ -464,6 +491,17 @@ module.exports = {
             ok: true,
             status: doc.status
           });
+        }),
+        // Live preview (LGC-129): same renderer as the edit page, print and PDF.
+        // Stores nothing, so nothing is written until Save.
+        '/bulletin/:date/preview': safe(async (req, res) => {
+          const date = self.validDate(req, res);
+          if (!date || !self.adminOnly(req, res)) {
+            return;
+          }
+          const result = await self.preview(req, date, req.body || {});
+          res.set('Cache-Control', 'no-store');
+          return res.json(result);
         }),
         '/bulletin/:date/status': safe(async (req, res) => {
           const date = self.validDate(req, res);
