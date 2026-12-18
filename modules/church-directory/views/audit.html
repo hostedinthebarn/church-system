@@ -1,0 +1,86 @@
+{% extends data.outerLayout %}
+
+{% block title %}{{ __t('church:auditTitle') }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="church-main audit-page">
+    <h1>{{ __t('church:auditTitle') }}</h1>
+    <p class="muted">{{ __t('church:auditIntro') }}</p>
+
+    <form class="search" method="get" action="{{ data.prefix }}/members/audit">
+      <fieldset class="filters">
+        <legend>{{ __t('church:auditFilters') }}</legend>
+        <p>
+          <label for="who">{{ __t('church:auditWho') }}</label>
+          <input id="who" type="search" name="who" value="{{ data.filters.who }}" autocomplete="off">
+        </p>
+        <p>
+          <label for="by">{{ __t('church:auditBy') }}</label>
+          <select id="by" name="by">
+            <option value="">{{ __t('church:auditAnyone') }}</option>
+            {% for editor in data.editors %}
+              <option value="{{ editor.id }}"{% if editor.id == data.filters.by %} selected{% endif %}>{{ editor.title }}</option>
+            {% endfor %}
+          </select>
+        </p>
+        <p>
+          <label for="from">{{ __t('church:auditFrom') }}</label>
+          <input id="from" type="date" name="from" value="{{ data.filters.from }}">
+          <label for="to">{{ __t('church:auditTo') }}</label>
+          <input id="to" type="date" name="to" value="{{ data.filters.to }}">
+        </p>
+        <p>
+          <button type="submit" class="btn">{{ __t('church:auditApply') }}</button>
+          {% if data.filtered %}<a class="btn ghost" href="{{ data.prefix }}/members/audit">{{ __t('church:auditClear') }}</a>{% endif %}
+        </p>
+      </fieldset>
+    </form>
+
+    <p class="count" role="status">{{ __t('church:auditCount', { n: data.total }) }}</p>
+
+    {% if data.rows.length %}
+      <div class="tablewrap" tabindex="0" role="region" aria-labelledby="audit-caption">
+        <table class="audit">
+          <caption id="audit-caption" class="visually-hidden">{{ __t('church:auditTitle') }}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{{ __t('church:historyWhen') }}</th>
+              <th scope="col">{{ __t('church:historyBy') }}</th>
+              <th scope="col">{{ __t('church:historyWhat') }}</th>
+              <th scope="col">{{ __t('church:historyWas') }}</th>
+              <th scope="col">{{ __t('church:historyNow') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for entry in data.rows %}
+              {% if entry.changes.length %}
+                {% for change in entry.changes %}
+                  <tr>
+                    <td>{{ entry.when }}</td>
+                    <td>{{ entry.by }}</td>
+                    <td>{{ entry.record }}: {{ change.field }}</td>
+                    <td class="old">{% if change.old %}{{ change.old }}{% else %}—{% endif %}</td>
+                    <td class="new">{% if change.new %}{{ change.new }}{% else %}—{% endif %}</td>
+                  </tr>
+                {% endfor %}
+              {% else %}
+                <tr>
+                  <td>{{ entry.when }}</td>
+                  <td>{{ entry.by }}</td>
+                  <td colspan="3">{{ entry.record }}: {% if entry.action == 'create' %}{{ __t('church:historyCreated') }}{% elif entry.action == 'delete' %}{{ __t('church:historyDeleted') }}{% else %}{{ __t('church:historyUpdated') }}{% endif %}</td>
+                </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <nav class="pager" aria-label="{{ __t('church:auditPages') }}">
+        {% if data.prevUrl %}<a class="btn ghost" href="{{ data.prefix }}{{ data.prevUrl }}">{{ __t('church:auditNewer') }}</a>{% endif %}
+        <span>{{ __t('church:auditPageOf', { page: data.page, pages: data.pages }) }}</span>
+        {% if data.nextUrl %}<a class="btn ghost" href="{{ data.prefix }}{{ data.nextUrl }}">{{ __t('church:auditOlder') }}</a>{% endif %}
+      </nav>
+    {% else %}
+      <p class="muted">{{ __t('church:noChanges') }}</p>
+    {% endif %}
+  </main>
+{% endblock %}

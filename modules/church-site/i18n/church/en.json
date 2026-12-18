@@ -615,5 +615,21 @@
   "rsvpAlready": "You've already answered: {{answer}}. You can change it below.",
   "rsvpCancelled": "This event is cancelled.",
   "rsvpEnded": "This event has passed.",
-  "rsvpClosed": "This event isn't taking RSVPs any more."
+  "rsvpClosed": "This event isn't taking RSVPs any more.",
+  "auditTitle": "Change log for the whole church",
+  "auditIntro": "Every change made to a record, newest first. Office only.",
+  "auditFilters": "Filter the changes",
+  "auditWho": "Person or household",
+  "auditBy": "Changed by",
+  "auditAnyone": "Anyone",
+  "auditFrom": "From",
+  "auditTo": "To",
+  "auditApply": "Show changes",
+  "auditClear": "Clear filters",
+  "auditCount": "{{n}} changes found",
+  "auditPages": "Pages",
+  "auditPageOf": "Page {{page}} of {{pages}}",
+  "auditNewer": "Newer",
+  "auditOlder": "Older",
+  "officeNavAudit": "Change log"
 }
