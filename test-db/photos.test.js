@@ -283,6 +283,28 @@ test('the household photo: group, else the first adult, never a minor; a person\
   assert.equal(await mod.defaultLayoutFor(snapshot, pat), 'b');
 });
 
+test('a person who changes household takes their own photo along', async () => {
+  snapshot = await mod.snapshot();
+  const from = householdId(sam());
+  const to = householdId(find('Pat', 'Placeholder'));
+  const mover = snapshot.people.find(person => householdId(person) === from &&
+    person._id !== sam()._id && person.dateOfBirth && person.dateOfBirth <= '2008');
+  const task = apos.task.getReq();
+  const move = async target => {
+    const person = await apos.person.find(task, { _id: mover._id }).toObject();
+    person._household = [ await apos.household.find(task, { _id: target }).toObject() ];
+    await apos.person.update(task, person);
+    snapshot = await mod.snapshot();
+  };
+  await save(memberViewer(sam()), from, mover._id, await picture());
+  await move(to);
+  assert.equal(householdId(snapshot.people.find(person => person._id === mover._id)), to);
+  assert.equal((await fetchPhoto(memberViewer(find('Pat', 'Placeholder')), 'person', mover._id)).code, 200, 'the new household sees it');
+  assert.equal(await mod.photoCollection.countDocuments({ householdId: from }), 0);
+  await move(from);
+  await save(memberViewer(sam()), from, mover._id, null, 'remove');
+});
+
 test('the PDF gets the household photo as a thumbnail, and leaves out a minor\'s', async () => {
   const samId = householdId(sam());
   const viewer = memberViewer(sam());

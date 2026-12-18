@@ -65,6 +65,8 @@ test.describe.serial('a member and the photos of their household', () => {
     await editMyHousehold(page);
     await noAxeViolations(page);
     await expect(page.getByText('needs a parent')).toBeVisible();
+    // No empty preview boxes before a photo is chosen.
+    await expect(page.locator('.photo-preview:visible')).toHaveCount(0);
     const source = await picture({
       width: 2400,
       height: 1800,

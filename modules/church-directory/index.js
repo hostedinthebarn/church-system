@@ -76,6 +76,18 @@ module.exports = {
           await self.photoCollection.createIndex({ householdId: 1 });
         }
       },
+      // A person who changes household takes their own photo along: the photo
+      // is found, shown and deleted by the household stored with it.
+      '@apostrophecms/doc-type:afterSave': {
+        async movePhoto(req, doc) {
+          if (doc.type === 'person') {
+            await self.photoCollection.updateOne(
+              { _id: photos.personKey(doc._id) },
+              { $set: { householdId: directory.householdIdOf(doc) } }
+            );
+          }
+        }
+      },
       // A deleted person or household takes its photos with it.
       '@apostrophecms/doc-type:afterDelete': {
         async deletePhotos(req, doc) {
