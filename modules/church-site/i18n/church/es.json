@@ -615,5 +615,22 @@
   "rsvpAlready": "[es] You've already answered: {{answer}}. You can change it below.",
   "rsvpCancelled": "[es] This event is cancelled.",
   "rsvpEnded": "[es] This event has passed.",
-  "rsvpClosed": "[es] This event isn't taking RSVPs any more."
+  "rsvpClosed": "[es] This event isn't taking RSVPs any more.",
+  "photosHeading": "Fotos",
+  "photosIntro": "Una foto de cada persona y una de todo el hogar. Fotos de hasta {{mb}} MB; JPEG, PNG o fotos de iPhone.",
+  "photosChildrenReminder": "Una foto de grupo con niños necesita el permiso de un padre. Añádala solo si usted es padre o tutor de cada niño que aparece.",
+  "groupPhoto": "Foto del hogar",
+  "groupPhotoHint": "Sin foto del hogar, el directorio muestra la foto del primer adulto. La foto propia de un niño nunca se muestra en el directorio.",
+  "photoAdd": "Añadir foto",
+  "photoChange": "Cambiar foto",
+  "photoRemove": "Quitar foto",
+  "photoUpload": "Subir foto",
+  "photoDone_added": "Foto añadida.",
+  "photoDone_changed": "Foto cambiada.",
+  "photoDone_removed": "Foto quitada.",
+  "photoErrorSlot": "Esa foto no pertenece a este hogar.",
+  "photoErrorEmpty": "Elija primero una foto.",
+  "photoErrorTooBig": "Esa foto es demasiado grande. Lo máximo es {{mb}} MB.",
+  "photoErrorType": "Ese archivo no es una foto que podamos usar. Elija una foto JPEG, PNG o de iPhone.",
+  "photoErrorUnreadable": "No pudimos leer esa foto. Pruebe con otra."
 }

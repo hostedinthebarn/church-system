@@ -2,7 +2,32 @@
 
 {% block title %}{{ __t('church:editTitle', { name: data.householdName }) }}{% endblock %}
 
+
 {% block main %}
+{% macro photoSlot(data, slot, name, title) %}
+  <div class="photo-slot" data-photo-slot>
+    <h3 id="ph-{{ slot.slot }}">{{ title }}</h3>
+    {% if slot.url %}<img class="photo-current" src="{{ slot.url }}" alt="{{ name }}" width="96" height="96">{% endif %}
+    {% if data.photoError and data.photoError.slot == slot.slot %}<p class="error" role="alert">{{ data.photoError.text }}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" action="{{ data.prefix }}/members/household/{{ data.householdId }}/photo" class="photo-form">
+      <input type="hidden" name="token" value="{{ data.nav.token }}">
+      <input type="hidden" name="slot" value="{{ slot.slot }}">
+      <input type="hidden" name="action" value="save">
+      <label class="photo-pick" for="photo-{{ slot.slot }}">{% if slot.url %}{{ __t('church:photoChange') }}{% else %}{{ __t('church:photoAdd') }}{% endif %}: {{ name }}</label>
+      <input class="photo-input" type="file" id="photo-{{ slot.slot }}" name="photo" accept="image/*" aria-describedby="ph-{{ slot.slot }}">
+      <img class="photo-preview" alt="" hidden width="96" height="96">
+      <button type="submit" class="btn photo-save" aria-label="{{ __t('church:photoUpload') ~ ': ' ~ name }}">{{ __t('church:photoUpload') }}</button>
+    </form>
+    {% if slot.removable %}
+      <form method="post" action="{{ data.prefix }}/members/household/{{ data.householdId }}/photo" class="photo-form">
+        <input type="hidden" name="token" value="{{ data.nav.token }}">
+        <input type="hidden" name="slot" value="{{ slot.slot }}">
+        <input type="hidden" name="action" value="remove">
+        <button type="submit" class="btn ghost" aria-label="{{ __t('church:photoRemove') ~ ': ' ~ name }}">{{ __t('church:photoRemove') }}</button>
+      </form>
+    {% endif %}
+  </div>
+{% endmacro %}
   {% set f = data.form %}
   <main id="main" class="church-main edit">
     <p class="crumb">
@@ -12,6 +37,19 @@
     <h1>{{ __t('church:editTitle', { name: data.householdName }) }}</h1>
     <p class="muted">{% if f.office %}{{ __t('church:editIntroOffice') }}{% else %}{{ __t('church:editIntroMember') }}{% endif %}</p>
     {% if data.hasErrors %}<p class="error-summary" role="alert">{{ __t('church:editErrors') }}</p>{% endif %}
+
+
+    <section class="photos" aria-labelledby="photos-h">
+      <h2 id="photos-h">{{ __t('church:photosHeading') }}</h2>
+      <p class="muted">{{ __t('church:photosIntro', { mb: data.photoMax }) }}</p>
+      <p class="hint">{{ __t('church:photosChildrenReminder') }}</p>
+      {% if data.photoMessage %}<p class="flash" role="status">{% if data.photoMessage == 'added' %}{{ __t('church:photoDone_added') }}{% elif data.photoMessage == 'changed' %}{{ __t('church:photoDone_changed') }}{% else %}{{ __t('church:photoDone_removed') }}{% endif %}</p>{% endif %}
+      {{ photoSlot(data, f.groupPhoto, data.householdName, __t('church:groupPhoto')) }}
+      <p class="hint">{{ __t('church:groupPhotoHint') }}</p>
+      {% for person in f.people %}
+        {{ photoSlot(data, person.photo, person.name, person.name) }}
+      {% endfor %}
+    </section>
 
     <form method="post" action="{{ data.prefix }}/members/household/{{ data.householdId }}/edit" novalidate>
       <input type="hidden" name="token" value="{{ data.nav.token }}">
@@ -150,4 +188,5 @@
       </p>
     </form>
   </main>
+  <script src="{{ data.prefix }}/members/photo-client.js" defer></script>
 {% endblock %}
