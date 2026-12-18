@@ -53,7 +53,8 @@ const S = {
   fixFigures: 'Go to the figures',
   previewHelp: 'Updates as you type. Nothing is saved until you press Save.',
   previewFailed: 'The preview could not update. It shows the last good version.',
-  saveFirst: 'Save first: Sign off and Mark as printed wait for your changes to be saved.',
+  saveFirst: 'Save first: the status buttons wait for your changes to be saved.',
+  savedOlder: 'Saved, but not what you typed since. Press Save again.',
   actions: 'Bulletin actions',
   more: 'Print and share',
   addLast: 'Add last week\'s text',
@@ -174,6 +175,8 @@ const CLIENT = csrfName => `
     btn.addEventListener('click', function () {
       var box = document.querySelector('[data-hand="' + btn.getAttribute('data-add-last') + '"]');
       box.value = addLastWeek(box.value, btn.getAttribute('data-last-text'));
+      // Setting .value fires no event, so tell the preview and the unsaved check.
+      box.dispatchEvent(new Event('input', { bubbles: true }));
       box.focus();
     });
   });
@@ -187,10 +190,7 @@ const CLIENT = csrfName => `
     });
     return { hand: hand, eventChoices: choices };
   }
-  function run(promise, reload) {
-    promise.then(function () { say(${JSON.stringify(S.saved)}); if (reload) { dirty = false; location.reload(); } })
-      .catch(function (e) { say(${JSON.stringify(S.failed)} + e.message); });
-  }
+  function failed(e) { say(${JSON.stringify(S.failed)} + e.message); }
   // Fit the full-size sheet into its column. A transform, not zoom: the
   // panel-full check measures scrollHeight and must see the real size.
   var scaler = document.querySelector('[data-preview-scale]');
@@ -216,9 +216,16 @@ const CLIENT = csrfName => `
   var timer = null;
   var seq = 0;
   var inflight = null;
+  // The form the sheet on screen was drawn and measured from. Sign off sends
+  // that measurement, so it must be the saved form's, not another draft's.
+  var measured = baseline;
+  function buttons() {
+    var wait = dirty || measured !== baseline;
+    document.querySelectorAll('[data-needs-saved]').forEach(function (btn) { btn.disabled = wait; });
+  }
   function setDirty(now) {
     dirty = now;
-    document.querySelectorAll('[data-needs-saved]').forEach(function (btn) { btn.disabled = now; });
+    buttons();
     var hint = document.querySelector('[data-save-first]');
     if (hint) { hint.hidden = !now || !document.querySelector('[data-needs-saved]'); }
   }
@@ -227,12 +234,13 @@ const CLIENT = csrfName => `
   });
   function refresh() {
     var mine = ++seq;
+    var sent = JSON.stringify(collect());
     if (inflight) { inflight.abort(); }
     inflight = new AbortController();
     fetch('/bulletin/' + date + '/preview', {
       method: 'POST', credentials: 'same-origin', signal: inflight.signal,
       headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token() },
-      body: JSON.stringify(collect())
+      body: sent
     }).then(function (r) { return r.json().then(function (j) { if (!r.ok) { throw new Error(j.message || r.status); } return j; }); })
       .then(function (j) {
         if (mine !== seq) { return; }
@@ -241,6 +249,8 @@ const CLIENT = csrfName => `
         document.querySelector('.checks').classList.toggle('has-warnings', Boolean(j.hasWarnings));
         fit();
         window.__measureBulletin();
+        measured = sent;
+        buttons();
         var msg = document.querySelector('[data-message]');
         if (msg.textContent === ${JSON.stringify(S.previewFailed)}) { say(''); }
       })
@@ -250,6 +260,8 @@ const CLIENT = csrfName => `
       });
   }
   function changed() {
+    // Until the next preview lands, the measurement is of an older form.
+    measured = null;
     setDirty(JSON.stringify(collect()) !== baseline);
     clearTimeout(timer);
     timer = setTimeout(refresh, 400);
@@ -259,17 +271,26 @@ const CLIENT = csrfName => `
   form.addEventListener('change', changed);
 
   document.querySelector('[data-action="save"]').addEventListener('click', function () {
-    clearTimeout(timer);
-    run(post('save', collect()), true);
+    var form = collect();
+    var sent = JSON.stringify(form);
+    post('save', form).then(function () {
+      baseline = sent;
+      setDirty(JSON.stringify(collect()) !== baseline);
+      // Typed more while the save was on its way: keep it, and say so.
+      if (dirty) { say(${JSON.stringify(S.savedOlder)}); return; }
+      say(${JSON.stringify(S.saved)});
+      location.reload();
+    }).catch(failed);
   });
   document.querySelectorAll('[data-status]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var override = document.querySelector('[data-override]');
-      run(post('status', {
+      // Nothing typed is saved here, so the unsaved warning stays armed.
+      post('status', {
         status: btn.getAttribute('data-status'),
         override: Boolean(override && override.checked),
         overflow: window.__bulletinOverflow || []
-      }), true);
+      }).then(function () { say(${JSON.stringify(S.saved)}); location.reload(); }).catch(failed);
     });
   });
 })();
@@ -289,7 +310,7 @@ function renderEditor({
   const choices = (doc && doc.eventChoices) || [];
   const next = [];
   if (status !== 'draft') {
-    next.push(`<button type="button" class="secondary" data-status="draft">${esc(S.backToDraft)}</button>`);
+    next.push(`<button type="button" class="secondary" data-status="draft" data-needs-saved>${esc(S.backToDraft)}</button>`);
   }
   if (status !== 'signedOff') {
     next.push(`<label class="override"><input type="checkbox" data-override> ${esc(S.override)}</label>

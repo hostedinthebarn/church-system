@@ -212,6 +212,57 @@ test('edit screen: the preview follows typing and ticks before Save, and nothing
   await expect(page.getByRole('button', { name: 'Sign off', exact: true })).toBeEnabled();
 });
 
+test('edit screen: unsaved text is never dropped, and Sign off waits for the saved form\'s own fit check', async ({ page }) => {
+  await signIn(page);
+  const typed = page.locator('#hand-announcements');
+  const signOff = page.getByRole('button', { name: 'Sign off', exact: true });
+  const long = Array.from({ length: 80 }, (_, i) => `Announcement line number ${i} with some words`).join('\n\n');
+  await save(page, DATE, long);
+  await expect(page.locator('[data-panel="left"]')).toHaveAttribute('data-overflow', 'true');
+
+  // Shorten it (fits), then put the saved long text back with the preview held:
+  // the fit on screen is the short draft's, so Sign off must wait.
+  await typed.fill('Short');
+  await expect(page.locator('[data-overflow-status]')).toContainText('left: fits');
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route('**/preview', async route => { await held; await route.continue(); });
+  await typed.fill(long);
+  await expect(page.locator('[data-save-first]')).toBeHidden();
+  await expect(signOff).toBeDisabled();
+  release();
+  await expect(page.locator('[data-overflow-status]')).toContainText(/left: full by \d+ lines?/);
+  await expect(signOff).toBeEnabled();
+  await page.unroute('**/preview');
+
+  // Typed while a Save is on its way: kept, still flagged, and said.
+  let letSave;
+  const slow = new Promise(resolve => { letSave = resolve; });
+  await page.route('**/save', async route => { await slow; await route.continue(); });
+  await typed.fill('First version');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await typed.fill('First version and more');
+  letSave();
+  await expect(page.locator('[data-message]')).toContainText('Press Save again');
+  await expect(typed).toHaveValue('First version and more');
+  await expect(signOff).toBeDisabled();
+  await page.unroute('**/save');
+  await act(page, 'Save', 'save');
+  await expect(typed).toHaveValue('First version and more');
+
+  // Signed off, then edited: Back to draft waits too, so it can't drop the text.
+  await expect(signOff).toBeEnabled();
+  await act(page, 'Sign off', 'status');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
+  const back = page.getByRole('button', { name: 'Back to draft', exact: true });
+  await expect(back).toBeEnabled();
+  await typed.fill('Edited after sign-off');
+  await expect(back).toBeDisabled();
+  await act(page, 'Save', 'save');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Draft');
+  await expect(typed).toHaveValue('Edited after sign-off');
+});
+
 test('edit screen: actions stay in view, warnings link to their fix, preview fits', async ({ page }) => {
   await signIn(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -287,6 +338,9 @@ test('Add last week\'s text: fills an empty box, appends to typed text, never sa
   await expect(add).toBeEnabled();
   await add.click();
   await expect(box).toHaveValue('Ann Example\nBob Example');
+  // The preview follows the button as it follows typing, and the text counts as unsaved.
+  await expect(page.locator('.preview')).toContainText('Bob Example');
+  await expect(page.locator('[data-save-first]')).toBeVisible();
 
   // Typed text stays; only the lines it lacks are added below; a second click adds nothing.
   await box.fill('Cy Example\nBob Example');
