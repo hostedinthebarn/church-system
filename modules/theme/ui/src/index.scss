@@ -1696,3 +1696,13 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 .rsvp-field input, .rsvp-field textarea { min-height: 44px; padding: 0.4rem 0.6rem; border: 1px solid #8d8d8d; border-radius: 6px; font: inherit; }
 .rsvp-field input { max-width: 7rem; }
 .rsvp-field input[aria-invalid='true'] { border: 2px solid #b00020; }
+
+// The email list sign-up block (LGC-193), placed by an editor in a content area.
+.signup-block {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+  text-align: center;
+}
+
+.signup-block h2 { margin-top: 0; }

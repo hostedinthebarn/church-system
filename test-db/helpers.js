@@ -14,6 +14,7 @@ async function start(extra = {}) {
       // Holds the interface strings (the church: namespace), so messages built
       // from them, such as the sign-in email, read as they do in the real app.
       'church-site': { options: { site: require('../sites/la-grange/config.js') } },
+      'email-signup-widget': {},
       'church-audit': {},
       'church-demo': { options: { enabled: true } },
       person: {},

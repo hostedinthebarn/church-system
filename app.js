@@ -68,6 +68,7 @@ require('apostrophe')({
     },
     'church-site': { options: { site } },
     theme: {},
+    'email-signup-widget': {},
     'church-signin': {},
     'church-audit': {},
     'church-demo': {},
