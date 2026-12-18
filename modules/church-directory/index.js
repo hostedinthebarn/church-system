@@ -13,6 +13,7 @@ const rules = require('../../lib/rules.js');
 const directory = require('../../lib/directory.js');
 const { canSignIn } = require('../../lib/signin.js');
 const { renderPdf } = require('../../lib/directory-pdf.js');
+const auditFilter = require('../../lib/audit-filter.js');
 const demo = require('../../lib/demo-data.js');
 
 const BASE = '/members';
@@ -94,6 +95,17 @@ module.exports = {
             return null;
           }
           return self.editPage(req, viewer, req.params.id);
+        },
+        // The office-wide audit page (LGC-95). Members are refused.
+        [`${BASE}/audit`]: async (req, res) => {
+          const viewer = await self.requireViewer(req, res);
+          if (!viewer) {
+            return null;
+          }
+          if (viewer.role !== 'admin') {
+            return self.page(req, viewer, 'notAllowed', {}, 403);
+          }
+          return self.auditPage(req, viewer);
         },
         [`${BASE}/privacy`]: async (req, res) => {
           const viewer = await self.requireViewer(req, res, { privacyPage: true });
@@ -465,16 +477,9 @@ module.exports = {
           by: { $ne: null }
         }).sort({ at: -1 }).limit(1).next();
       },
-      // The change history for the office: every entry about the household or
-      // its people, newest first.
-      async history(view, locale) {
-        const people = await self.apos.doc.db.find({
-          type: 'person',
-          householdIds: view.id
-        }).project({ _id: 1 }).toArray();
-        const rows = await self.apos.churchAudit.collection.find({
-          recordId: { $in: [ view.id, ...people.map(person => person._id) ] }
-        }).sort({ at: -1 }).limit(100).toArray();
+      // Audit entries as the pages show them. A redacted entry's values are
+      // already "[deleted at request]" in the trail, and its title is gone.
+      auditRows(rows, locale) {
         return rows.map(entry => ({
           when: self.dateTime(entry.at, locale),
           by: entry.by ? entry.by.title : '',
@@ -487,6 +492,71 @@ module.exports = {
             new: directory.formatChangeValue(change.new)
           }))
         }));
+      },
+      // The office-wide audit page: filters in the query string, newest first.
+      async auditContext(req) {
+        const filters = auditFilter.parseAuditQuery(req.query);
+        const timeZone = self.timeZone();
+        let matchedIds = [];
+        if (filters.who) {
+          const matched = await self.apos.doc.db.find({
+            type: { $in: [ 'person', 'household' ] },
+            title: {
+              $regex: auditFilter.escapeRegExp(filters.who),
+              $options: 'i'
+            }
+          }).project({ _id: 1 }).limit(500).toArray();
+          matchedIds = matched.map(doc => doc._id);
+        }
+        const result = await self.apos.churchAudit.page(
+          req,
+          auditFilter.auditCriteria(filters, {
+            timeZone,
+            matchedIds
+          }),
+          {
+            page: filters.page,
+            pageSize: auditFilter.PAGE_SIZE
+          }
+        );
+        const editors = await self.apos.churchAudit.editors(req);
+        const params = new URLSearchParams();
+        for (const key of [ 'who', 'by', 'from', 'to' ]) {
+          if (filters[key]) {
+            params.set(key, filters[key]);
+          }
+        }
+        const link = page => {
+          const copy = new URLSearchParams(params);
+          copy.set('page', String(page));
+          return `${BASE}/audit?${copy.toString()}`;
+        };
+        return {
+          filters,
+          editors,
+          rows: self.auditRows(result.entries, req.locale),
+          total: result.total,
+          page: result.page,
+          pages: result.pages,
+          filtered: [ ...params ].length > 0,
+          prevUrl: result.page > 1 ? link(result.page - 1) : '',
+          nextUrl: result.page < result.pages ? link(result.page + 1) : ''
+        };
+      },
+      async auditPage(req, viewer) {
+        return self.page(req, viewer, 'audit', await self.auditContext(req));
+      },
+      // The change history for the office: every entry about the household or
+      // its people, newest first.
+      async history(view, locale) {
+        const people = await self.apos.doc.db.find({
+          type: 'person',
+          householdIds: view.id
+        }).project({ _id: 1 }).toArray();
+        const rows = await self.apos.churchAudit.collection.find({
+          recordId: { $in: [ view.id, ...people.map(person => person._id) ] }
+        }).sort({ at: -1 }).limit(100).toArray();
+        return self.auditRows(rows, locale);
       },
 
       // ---------- the edit form ----------

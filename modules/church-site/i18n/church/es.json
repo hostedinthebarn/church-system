@@ -615,5 +615,21 @@
   "rsvpAlready": "[es] You've already answered: {{answer}}. You can change it below.",
   "rsvpCancelled": "[es] This event is cancelled.",
   "rsvpEnded": "[es] This event has passed.",
-  "rsvpClosed": "[es] This event isn't taking RSVPs any more."
+  "rsvpClosed": "[es] This event isn't taking RSVPs any more.",
+  "auditTitle": "Registro de cambios de toda la iglesia",
+  "auditIntro": "Cada cambio hecho a un registro, del más reciente al más antiguo. Solo la oficina.",
+  "auditFilters": "Filtrar los cambios",
+  "auditWho": "Persona u hogar",
+  "auditBy": "Cambiado por",
+  "auditAnyone": "Cualquiera",
+  "auditFrom": "Desde",
+  "auditTo": "Hasta",
+  "auditApply": "Mostrar cambios",
+  "auditClear": "Quitar filtros",
+  "auditCount": "{{n}} cambios encontrados",
+  "auditPages": "Páginas",
+  "auditPageOf": "Página {{page}} de {{pages}}",
+  "auditNewer": "Más recientes",
+  "auditOlder": "Más antiguos",
+  "officeNavAudit": "Registro de cambios"
 }
