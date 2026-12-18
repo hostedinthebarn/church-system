@@ -80,3 +80,8 @@ test('the help text says nothing is saved until Save, and the sheet is not a liv
   assert.match(src, /data-status="printed" data-needs-saved/);
   assert.match(src, /beforeunload/);
 });
+
+test('the editor has no Website switch or link (LGC-143)', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../modules/bulletin/lib/editor.js'), 'utf8');
+  assert.ok(!/website/i.test(src));
+});

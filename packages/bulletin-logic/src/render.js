@@ -33,7 +33,7 @@ function eventHtml(item) {
   return `<li>${status}<span class="when">${esc(item.when)}</span> ${esc(item.title)}${where}</li>`;
 }
 
-export function blockHtml(block, mode = 'website') {
+export function blockHtml(block, mode = 'print') {
   switch (block.type) {
     case 'text':
       return `<p>${multiline(block.text)}</p>`;
@@ -200,35 +200,4 @@ ${head}</head>
 ${body}
 ${script ? `<script>${script}</script>` : ''}
 </body></html>`;
-}
-
-const WEBSITE_CSS = `
-body { max-width: 42rem; margin: 0 auto; padding: 1rem; font: 1.05rem/1.5 ${FONT_BODY}; color: #1a1a1a; }
-.demo-banner { background: #fde68a; padding: .5rem 1rem; margin: -1rem -1rem 1rem; }
-h1, h2, h3 { font-family: ${FONT_HEADING}; }
-h1 { font-size: 1.6rem; }
-.logo { display: block; max-width: 100%; max-height: 6rem; width: auto; height: auto; }
-.band { background: #c9a227; color: #1a1a1a; padding: .2rem .5rem; font: 700 1.05rem ${FONT_HEADING}; text-transform: uppercase; }
-dl.serving { display: grid; grid-template-columns: max-content 1fr; gap: 0 1rem; }
-dl.serving dd { margin: 0; } dl.serving dt { font-weight: bold; }
-.status { color: #8a1c1c; }
-.cover-head { text-align: center; }
-`;
-
-// The public page: only sections with website on, in reading order.
-export function renderWebsite(view, {
-  site = {}, demoBanner = '', logo = null, head = ''
-} = {}) {
-  const rank = id => READING_ORDER.indexOf(id);
-  const sections = [ ...view.sections ].sort((a, b) => rank(a.panel) - rank(b.panel) || a.order - b.order);
-  const body = `${demoBanner ? `<p class="demo-banner" data-demo-banner>${esc(demoBanner)}</p>` : ''}
-<main id="main">
-${logo && logo.src ? `<p>${logoHtml(logo, site.name)}</p>\n` : ''}<h1>${esc(site.name || '')} bulletin, ${esc(view.heading)}</h1>
-${sections.map(section => sectionHtml(section, 'website')).join('\n')}
-</main>`;
-  return renderDocument({
-    title: `${site.name || 'Church'} bulletin, ${view.heading}`,
-    head: `${head}<style>${WEBSITE_CSS}</style>`,
-    body
-  });
 }

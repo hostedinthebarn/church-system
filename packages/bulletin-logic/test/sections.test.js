@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SECTIONS, handFields, standingIds, withSwitches, PAGES, SHEET, checkLayout, panelIds } from '../src/index.js';
 
-test('defaults: prayer list off the website, birthdays off everywhere', () => {
+test('defaults: prayer list prints, birthdays are off, and no section has a website flag', () => {
   const get = id => SECTIONS.find(s => s.id === id);
-  assert.deepEqual([ get('prayer').print, get('prayer').website ], [ true, false ]);
-  assert.deepEqual([ get('birthdays').print, get('birthdays').website ], [ false, false ]);
-  assert.equal(SECTIONS.filter(s => s.website).length, SECTIONS.length - 2);
+  assert.equal(get('prayer').print, true);
+  assert.equal(get('birthdays').print, false);
+  assert.equal(SECTIONS.filter(s => s.print).length, SECTIONS.length - 1);
+  assert.ok(SECTIONS.every(s => !('website' in s)));
 });
 
 test('every section is on a real panel and ids are unique', () => {
@@ -25,11 +26,10 @@ test('hand fields and standing ids', () => {
 });
 
 test('withSwitches changes only what it is told, and rejects typos', () => {
-  const next = withSwitches({ prayer: { website: true }, birthdays: { print: true } });
-  assert.equal(next.find(s => s.id === 'prayer').website, true);
-  assert.equal(next.find(s => s.id === 'prayer').print, true);
+  const next = withSwitches({ prayer: { print: false }, birthdays: { print: true } });
+  assert.equal(next.find(s => s.id === 'prayer').print, false);
   assert.equal(next.find(s => s.id === 'birthdays').print, true);
-  assert.equal(next.find(s => s.id === 'birthdays').website, false);
+  assert.ok(next.every(s => !('website' in s)));
   assert.equal(withSwitches().length, SECTIONS.length);
   assert.throws(() => withSwitches({ prayr: { print: false } }), /Unknown bulletin section/);
 });
