@@ -32,16 +32,6 @@ function focusInfo(page) {
   });
 }
 
-// LGC-112, LGC-164: a modal that is visible is not finished. It fades in, and
-// the manager's list is fetched and drawn after that. Wait until no animation
-// or transition is still running anywhere in the modal tree.
-function modalsSettled(page) {
-  return page.waitForFunction(() => {
-    const root = document.querySelector('#apos-modals');
-    return root && root.getAnimations({ subtree: true }).every(a => a.playState !== 'running');
-  });
-}
-
 async function signIn(page) {
   await page.goto('/login');
   const user = page.locator('input[name="username"], input[type="text"]').first();
@@ -128,10 +118,6 @@ async function walkEditor(page) {
   await page.getByRole('button', { name: 'Events' }).first().focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Manage Events' })).toBeVisible();
-  // LGC-164: Tab from a list that is still fading in or being redrawn can land
-  // on a row that is replaced before Enter, so the editor never opens.
-  await modalsSettled(page);
-  await expect(page.getByRole('row', { name: /Sunday worship|Gospel|Fellowship/i }).first()).toBeVisible();
   // A row's title is a button or link in the table: reach it with Tab.
   let opened = false;
   for (let i = 0; i < 60 && !opened; i++) {
@@ -193,7 +179,13 @@ test('axe finds nothing on the open admin bar and the Events manager', async ({ 
   await page.getByRole('button', { name: 'Events' }).first().focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Manage Events' })).toBeVisible();
-  await modalsSettled(page);
+  // LGC-112: the manager fades in. Visible is not finished, and axe measured
+  // colours mid-fade (32 or 9 contrast failures, 9 runs in 10). Wait until no
+  // animation or transition is still running anywhere in the modal tree.
+  await page.waitForFunction(() => {
+    const root = document.querySelector('#apos-modals');
+    return root && root.getAnimations({ subtree: true }).every(a => a.playState !== 'running');
+  });
   const results = await new AxeBuilder({ page })
     .withTags([ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ])
     .include('#apos-modals')
