@@ -11,7 +11,7 @@
   {% set info = apos.modules['church-site'].info(data.global) %}
   {% set site = apos.modules['church-site'].site() %}
   {% set page = data.page %}
-  {% set home = data.home or { events: [] } %}
+  {% set home = data.home or { block: { events: [], showCalendarLink: false } } %}
   {% set defaultCards = [
     { title: __t('church:homeCard1Title'), text: __t('church:homeCard1Text') },
     { title: __t('church:homeCard2Title'), text: __t('church:homeCard2Text') },
@@ -50,25 +50,11 @@
       {% if info.email %}<li><a href="mailto:{{ info.email }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg><span>{{ __t('church:homeQuickMessage') }}</span></a></li>{% endif %}
     </ul>
 
-    <section class="home-panel" id="events" aria-labelledby="events-h" data-upcoming-events>
+    <section class="home-panel" id="events" aria-label="{{ __t('church:homeEventsTitle') }}" data-upcoming-events>
       <div class="home-wrap">
-        <h2 id="events-h">{{ __t('church:homeEventsTitle') }}</h2>
-        {% if home.events.length %}
-          <ol class="home-events plain">
-            {% for event in home.events %}
-              <li>
-                <div class="home-date" aria-hidden="true">{{ event.weekday }}<b>{{ event.day }}</b>{{ event.month }}</div>
-                <div>
-                  <h3>{% if event.url %}<a href="{{ event.url }}">{{ event.title }}</a>{% else %}{{ event.title }}{% endif %}</h3>
-                  <p>{{ event.when }}{% if event.place %} · {{ event.place }}{% endif %}</p>
-                  {% if event.changed %}<p><strong>{{ __t('church:homeEventsChanged') }}</strong></p>{% endif %}
-                </div>
-              </li>
-            {% endfor %}
-          </ol>
-        {% else %}
-          <p role="status">{{ __t('church:homeEventsNone') }}</p>
-        {% endif %}
+        {# The standard Events block (LGC-141): one implementation, shared with the widget. #}
+        {% set block = home.block %}
+        {% include "church-events-widget:_block.html" %}
         <ul class="home-event-links plain">
           <li><a class="btn" href="{{ data.prefix }}/calendar">{{ __t('church:homeEventsCalendar') }}</a></li>
           {% if home.webcal %}
