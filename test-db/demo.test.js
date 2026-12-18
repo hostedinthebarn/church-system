@@ -26,7 +26,10 @@ async function summary() {
   const name = new Map(people.map(person => [ person._id, person.title ]));
   const households = await db().find({ type: 'household' }).toArray();
   const rosters = await db().find({ type: 'roster' }).toArray();
-  const events = await db().find({ type: '@apostrophecms/event', aposMode: 'published' }).toArray();
+  const events = await db().find({
+    type: '@apostrophecms/event',
+    aposMode: 'published'
+  }).toArray();
   const weeks = await apos.tasks.weeks.find({}).sort({ _id: 1 }).toArray();
   const sorted = list => list.sort();
   return {
@@ -51,14 +54,26 @@ test('the full seed makes the households, groups, rosters, events and tasks', as
   assert.ok(result.people >= 135 && result.people <= 165);
   assert.equal(await db().countDocuments({ type: 'household' }), 45);
   assert.equal(await db().countDocuments({ type: 'person' }), result.people);
-  const emails = (await db().find({ type: 'person', email: { $exists: true, $ne: '' } }).toArray()).map(person => person.email);
+  const emails = (await db().find({
+    type: 'person',
+    email: {
+      $exists: true,
+      $ne: ''
+    }
+  }).toArray()).map(person => person.email);
   assert.ok(emails.length > 50 && emails.every(email => email.endsWith('@example.com')));
-  assert.ok(await db().findOne({ type: 'person', inactiveReason: 'deceased' }));
+  assert.ok(await db().findOne({
+    type: 'person',
+    inactiveReason: 'deceased'
+  }));
 
   // Serving roles, each with its group, and a small song-leader pool.
   const roles = await db().find({ type: 'serving-role' }).toArray();
   assert.equal(roles.length, 7);
-  const songs = await db().findOne({ type: 'group', title: 'Song Leader' });
+  const songs = await db().findOne({
+    type: 'group',
+    title: 'Song Leader'
+  });
   assert.equal(songs.membersIds.length, 3);
 
   // Three past months and this one, all published; the song leaders uneven.
@@ -75,7 +90,10 @@ test('the full seed makes the households, groups, rosters, events and tasks', as
   assert.ok(counts.length === 3);
 
   // Events: a year of history, services, one cancelled, one moved, one members-only.
-  const events = await db().find({ type: '@apostrophecms/event', aposMode: 'published' }).toArray();
+  const events = await db().find({
+    type: '@apostrophecms/event',
+    aposMode: 'published'
+  }).toArray();
   assert.ok(events.some(event => event.startDate < rules.todayIso().slice(0, 4) + '-01-01' || event.startDate < today));
   const oldest = events.map(event => event.startDate).sort()[0];
   assert.ok(oldest <= `${Number(today.slice(0, 4)) - 1}-12-31` || oldest < today);
@@ -113,7 +131,10 @@ test('the same seed twice gives the same content', async () => {
 });
 
 async function addTester() {
-  const sam = await db().findOne({ type: 'person', email: 'sam.sample@example.com' });
+  const sam = await db().findOne({
+    type: 'person',
+    email: 'sam.sample@example.com'
+  });
   assert.ok(sam, 'the hand-made sign-in people are in the full seed');
   const user = await apos.user.insert(adminReq, {
     ...apos.user.newInstance(),
@@ -156,7 +177,10 @@ test('reset restores the seed, keeps accounts and the trail, and adds one entry'
     dateOfBirth: '1990-01-01',
     householdIds: [ added._id ]
   });
-  await db().deleteMany({ type: 'group', title: 'Song Leader' });
+  await db().deleteMany({
+    type: 'group',
+    title: 'Song Leader'
+  });
   assert.notDeepEqual(await summary(), before);
 
   const trailBefore = await apos.churchAudit.collection.countDocuments();
@@ -165,8 +189,14 @@ test('reset restores the seed, keeps accounts and the trail, and adds one entry'
   assert.equal(result.households, 45);
 
   assert.deepEqual(await summary(), before, 'back to the seed');
-  assert.equal(await db().countDocuments({ type: 'household', title: 'Tester house' }), 0);
-  assert.equal(await db().countDocuments({ type: 'person', firstName: 'Testeronly' }), 0);
+  assert.equal(await db().countDocuments({
+    type: 'household',
+    title: 'Tester house'
+  }), 0);
+  assert.equal(await db().countDocuments({
+    type: 'person',
+    firstName: 'Testeronly'
+  }), 0);
   assert.equal((await db().findOne({ _id: sam._id })).firstName, 'Sam', 'same ids, so the account still finds its person');
 
   // The tester's account and its sign-in copy survive.
@@ -196,10 +226,16 @@ test('reset is for office admins, and only in demo mode', async () => {
 });
 
 test('the reset page: closed to visitors, the token and the typed word are checked', async () => {
-  const anon = await apos.http.get('/demo', { fullResponse: true, originalResponse: true }).catch(error => error);
+  const anon = await apos.http.get('/demo', {
+    fullResponse: true,
+    originalResponse: true
+  }).catch(error => error);
   assert.equal(anon.status, 404);
   const post = await apos.http.post('/demo/reset', {
-    body: { token: 'x', confirm: 'RESET' },
+    body: {
+      token: 'x',
+      confirm: 'RESET'
+    },
     fullResponse: true,
     originalResponse: true
   }).catch(error => error);
@@ -235,7 +271,10 @@ test('the button: an office admin needs the page token and the typed word, then 
   assert.match(page, /data-demo-link/, 'the banner links to the page for office admins');
   // The demo form's own token: the members' toolbar has a Sign out form too.
   const token = /data-demo-form>\s*<input type="hidden" name="token" value="([^"]+)"/.exec(page)[1];
-  await db().updateOne({ type: 'person', email: 'sam.sample@example.com' }, { $set: { firstName: 'Edited' } });
+  await db().updateOne({
+    type: 'person',
+    email: 'sam.sample@example.com'
+  }, { $set: { firstName: 'Edited' } });
   const send = body => apos.http.post('/demo/reset', {
     body,
     jar,
@@ -243,13 +282,28 @@ test('the button: an office admin needs the page token and the typed word, then 
     originalResponse: true
   }).catch(error => error);
 
-  assert.equal((await send({ token: 'wrong', confirm: 'RESET' })).status, 400);
-  assert.equal((await send({ token, confirm: 'reset please' })).status, 400);
-  assert.equal((await db().findOne({ type: 'person', email: 'sam.sample@example.com' })).firstName, 'Edited', 'nothing reset yet');
+  assert.equal((await send({
+    token: 'wrong',
+    confirm: 'RESET'
+  })).status, 400);
+  assert.equal((await send({
+    token,
+    confirm: 'reset please'
+  })).status, 400);
+  assert.equal((await db().findOne({
+    type: 'person',
+    email: 'sam.sample@example.com'
+  })).firstName, 'Edited', 'nothing reset yet');
 
-  const done = await send({ token, confirm: 'RESET' });
+  const done = await send({
+    token,
+    confirm: 'RESET'
+  });
   assert.equal(done.status, 200);
-  assert.equal((await db().findOne({ type: 'person', email: 'sam.sample@example.com' })).firstName, 'Sam');
+  assert.equal((await db().findOne({
+    type: 'person',
+    email: 'sam.sample@example.com'
+  })).firstName, 'Sam');
   assert.equal(await db().countDocuments({ type: 'household' }), 45);
 });
 
@@ -298,13 +352,51 @@ test('a person ticked "Keep through a demo reset" survives it, with their househ
   assert.equal(await db().countDocuments({ _id: unticked._id }), 0, 'an unticked extra person goes');
 
   // A tick on a seeded demo person is ignored, so the re-seed can't collide.
-  const sam = await db().findOne({ type: 'person', email: 'sam.sample@example.com' });
+  const sam = await db().findOne({
+    type: 'person',
+    email: 'sam.sample@example.com'
+  });
   await db().updateOne({ _id: sam._id }, { $set: { keepOnDemoReset: true } });
   assert.equal((await apos.churchDemo.reset(adminReq)).households, 45);
   assert.notEqual((await db().findOne({ _id: sam._id })).keepOnDemoReset, true, 'Sam is made fresh');
 
   // The harder start-over (seed with reset) keeps them too, account included.
-  await demo.seed(apos, { reset: true, today });
+  await demo.seed(apos, {
+    reset: true,
+    today
+  });
   assert.ok(await db().findOne({ _id: kept._id }));
   assert.ok(await db().findOne({ _id: user._id }));
+});
+
+test('the demo shows the Lord\'s Supper prayer rule: flags, a short Sunday and a pair that cannot be kept (LGC-175)', async () => {
+  await demo.seed(apos, {
+    full: true,
+    reset: true
+  });
+  const group = await db().findOne({
+    type: 'group',
+    title: 'Lord\'s Supper'
+  });
+  const flagged = group.membersIds.filter(id => group.membersFields[id] && group.membersFields[id].leadsPrayer);
+  assert.equal(group.membersIds.length - flagged.length, 2, 'two men do not lead prayer');
+  assert.ok(flagged.length >= 6, 'most do');
+  const role = await db().findOne({
+    type: 'serving-role',
+    roleKey: 'communion'
+  });
+  assert.equal(role.prayersPerSunday, 3);
+  assert.equal(role.maxNonPrayerLeaders, 1);
+
+  const next = (() => {
+    const [ year, month ] = today.slice(0, 7).split('-').map(Number);
+    return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`;
+  })();
+  const state = await apos.roster.view(adminReq, next);
+  const types = state.warnings.map(warning => warning.type);
+  assert.ok(types.includes('prayer-short'), 'a Sunday short of prayer-leaders');
+  assert.ok(types.includes('together'), 'a pair that cannot be kept');
+  assert.ok(!types.includes('non-leaders'), 'the suggestion keeps within the allowance');
+  assert.equal(state.sets.length, 2);
+  assert.ok(state.fillInForms.length >= 1, 'a fill-in can be picked for the short Sunday');
 });

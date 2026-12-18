@@ -17,6 +17,7 @@ const HIDDEN = [
 const SETUP = [
   'group',
   'serving-role',
+  'serve-together',
   'person-relationship',
   'office-note',
   'bulletin-standing'

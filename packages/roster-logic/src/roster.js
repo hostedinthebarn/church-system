@@ -4,6 +4,10 @@
 //   month    'YYYY-MM'
 //   roles    [{ id, name, slots, period: 'weekly' | 'monthly', eligible: [personId, ...] }]
 //            `eligible` is the role's serving group. Its order is the tie-break order.
+//            Optional, for the Lord's Supper table (table.js): `leaders` (who leads prayer)
+//            and `maxNonLeaders`. A role without `maxNonLeaders` ignores both.
+//   sets     [{ id, people: [personId, ...], roles?: [roleId] }]   "serve together"; a
+//            preference only (see rule 7)
 //   away     [{ person, date: 'YYYY-MM-DD' }]
 //   history  [{ role: roleId, person, date: 'YYYY-MM-DD' }]   past rosters
 //
@@ -26,6 +30,13 @@
 //      every Sunday of the month for this rule.
 //   5. If nobody is left, the slot stays empty (person null) with a 'short-pool' warning.
 //   6. Nobody fills the same role twice on one date.
+//   7. Prayer limit: a role with `maxNonLeaders` never gets more than that many people who
+//      don't lead prayer in one period; if that leaves a slot with nobody, it stays empty
+//      (rule 5). Serve-together sets: once one member of a set is placed, the others are
+//      placed next if they are free, available, fit the slots left and don't break the
+//      prayer limit. Otherwise the set is left alone (the roster check warns). A set
+//      is ignored by a role with fewer slots than the set has people, or a role outside
+//      the set's `roles`.
 //
 // Order of work: monthly roles first (they hold every Sunday), then weekly roles in the
 // order given; within a role Sunday by Sunday, slot by slot. The result is deterministic.
@@ -57,7 +68,7 @@ function checkRole(role) {
   }
 }
 
-export function suggestRoster({ month, roles, away = [], history = [] }) {
+export function suggestRoster({ month, roles, away = [], history = [], sets = [] }) {
   const sundays = sundaysOf(month);
   roles.forEach(checkRole);
 
@@ -102,16 +113,27 @@ export function suggestRoster({ month, roles, away = [], history = [] }) {
     const available = (person, date) =>
       monthly ? awayCount(person) < AWAY_MONTHLY_THRESHOLD : !isAway(person, date);
     const servedDate = monthly ? sundays[sundays.length - 1] : null;
+    const cap = Number.isInteger(role.maxNonLeaders) ? role.maxNonLeaders : null;
+    const leads = (person) => (role.leaders ?? []).includes(person);
+    const nonLeadersAmong = (ids) => (cap === null ? 0 : ids.filter((id) => !leads(id)).length);
+    const roleSets = sets.filter((set) => set.people.length >= 2 && set.people.length <= role.slots &&
+      (!set.roles?.length || set.roles.includes(role.id)));
 
     for (const date of dates) {
       const placed = new Set();
+      // Partners of a placed set member, who take the next slots.
+      let queue = [];
+      let nonLeaders = 0;
       for (let slot = 1; slot <= role.slots; slot++) {
-        const pool = role.eligible
+        const everyone = role.eligible
           .map((person, order) => ({ person, order }))
           .filter(({ person }) => !placed.has(person) && available(person, date));
+        const pool = cap !== null && nonLeaders >= cap ? everyone.filter(({ person }) => leads(person)) : everyone;
 
         const free = pool.filter(({ person }) => !isBusy(person, occupies(date)));
-        const candidates = free.length > 0 ? free : pool;
+        let candidates = free.length > 0 ? free : pool;
+        const queued = candidates.filter(({ person }) => queue.includes(person));
+        if (queued.length > 0) candidates = queued;
 
         if (candidates.length === 0) {
           assignments.push({ role: role.id, date, slot, person: null });
@@ -148,6 +170,19 @@ export function suggestRoster({ month, roles, away = [], history = [] }) {
         }
 
         placed.add(person);
+        queue = queue.filter((id) => id !== person);
+        if (cap !== null && !leads(person)) nonLeaders++;
+        for (const set of roleSets.filter((item) => item.people.includes(person))) {
+          const partners = set.people.filter((id) => id !== person && !placed.has(id) && !queue.includes(id));
+          const usable = partners.filter((id) => role.eligible.includes(id) && available(id, date) &&
+            !isBusy(id, occupies(date)));
+          const extra = nonLeadersAmong(usable);
+          const queuedOthers = nonLeadersAmong(queue);
+          const fits = usable.length === partners.length &&
+            queue.length + usable.length <= role.slots - slot &&
+            (cap === null || nonLeaders + queuedOthers + extra <= cap);
+          if (fits) queue.push(...usable);
+        }
         markBusy(person, occupies(date));
         noteServed(role.id, person, monthly ? servedDate : date);
         assignments.push({ role: role.id, date, slot, person });
