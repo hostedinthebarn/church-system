@@ -12,7 +12,12 @@ module.exports = {
   timeZone: 'America/Chicago',
   // The PDF's adults' birthdays: Brynna has not said yet (2026-11-12). Set
   // adultBirthdaysInPdf to false to leave them out.
-  directory: { adultBirthdaysInPdf: true },
+  directory: {
+    adultBirthdaysInPdf: true,
+    // Uploaded directory photos (LGC-127): the largest file accepted, and the
+    // longest edge it is shrunk to.
+    photo: { maxUploadBytes: 10 * 1024 * 1024, maxEdge: 1600 }
+  },
   // From the church's own site (lagrangecoc.com/location and the home page),
   // read 2026-11-13. Display only: nothing sends mail to this address.
   serviceTimes: [
