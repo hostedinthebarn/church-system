@@ -1,0 +1,6 @@
+{% set w = data.widget %}
+<section class="church-section church-section--{{ w.background or 'plain' }} church-section--pad-{{ w.padding or 'medium' }} church-section--{{ w.width or 'standard' }}{% if w.backgroundImage %} has-photo{% endif %}"{% if w.backgroundImage %} style="background-image: linear-gradient(rgba(30, 10, 40, 0.55), rgba(30, 10, 40, 0.55)), url('{{ apos.attachment.url(w.backgroundImage, { size: 'max' }) }}')"{% endif %}>
+  <div class="church-section-inner">
+    {% area w, 'content' %}
+  </div>
+</section>

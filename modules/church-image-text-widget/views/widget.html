@@ -1,0 +1,9 @@
+{% import "church-image-widget:_picture.html" as pic %}
+{% set w = data.widget %}
+<div class="church-image-text church-image-text--{{ w.imageSide or 'left' }}">
+  <figure class="church-image-text-art">
+    {{ pic.picture(w) }}
+    {% if w.caption %}<figcaption>{{ w.caption }}</figcaption>{% endif %}
+  </figure>
+  <div class="church-image-text-body">{% area w, 'content' %}</div>
+</div>

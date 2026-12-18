@@ -1,6 +1,7 @@
 // The one line that picks a church's look. Everything generic below uses only
 // the --church-* tokens the chosen theme defines.
 @use '../../../../sites/la-grange/theme/theme';
+@use 'widgets';
 
 body {
   margin: 0;

@@ -50,6 +50,9 @@ require('apostrophe')({
         }, {
           name: '@apostrophecms/event-page',
           label: 'Events'
+        }, {
+          name: 'content-page',
+          label: 'Content page'
         } ]
       }
     },
@@ -68,6 +71,13 @@ require('apostrophe')({
     },
     'church-site': { options: { site } },
     theme: {},
+    'content-page': {},
+    'church-section-widget': {},
+    'church-columns-widget': {},
+    'church-image-widget': {},
+    'church-image-text-widget': {},
+    'church-button-widget': {},
+    'church-divider-widget': {},
     'church-signin': {},
     'church-audit': {},
     'church-demo': {},
