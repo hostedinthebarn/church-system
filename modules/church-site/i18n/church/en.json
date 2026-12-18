@@ -632,5 +632,12 @@
   "photoErrorEmpty": "Choose a photo first.",
   "photoErrorTooBig": "That photo is too big. The most we can take is {{mb}} MB.",
   "photoErrorType": "That file is not a photo we can use. Choose a JPEG, PNG or iPhone photo.",
-  "photoErrorUnreadable": "We could not read that photo. Try another one."
+  "photoErrorUnreadable": "We could not read that photo. Try another one.",
+  "signupWidgetLabel": "Email list sign-up",
+  "signupWidgetHeadingLabel": "Heading",
+  "signupWidgetHeadingHelp": "Leave empty for \"Join our email list and receive weekly updates\".",
+  "signupWidgetButtonLabel": "Button words",
+  "signupWidgetButtonHelp": "Leave empty for \"Sign up for the email list\". The link is the Email list sign-up link in the site settings; with none set, this block does not show.",
+  "homeMoreContentLabel": "More content",
+  "homeMoreContentHelp": "Blocks shown above the footer, such as the email list sign-up."
 }
