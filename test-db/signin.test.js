@@ -30,7 +30,7 @@ test.after(async () => {
 
 const verifyUrl = 'https://church.test/sign-in/verify';
 
-async function link(email) {
+async function signInEmail(email) {
   const before = sender.outbox().length;
   await apos.churchSignin.signin.requestLink({
     email,
@@ -42,7 +42,29 @@ async function link(email) {
   if (!sent.length) {
     return null;
   }
-  return new URL(/https?:\/\/\S+/.exec(sent[0].text)[0]).searchParams.get('token');
+  const { text } = sent[0];
+  return {
+    token: new URL(/https?:\/\/\S+/.exec(text)[0]).searchParams.get('token'),
+    code: /\b\d{3} \d{3}\b/.exec(text)[0]
+  };
+}
+
+async function link(email) {
+  const sent = await signInEmail(email);
+  return sent && sent.token;
+}
+
+// Wrong tries from different IPs, so only the per-code limit is in play.
+async function guessWrong(email, code, times) {
+  const wrong = code === '000 000' ? '111111' : '000000';
+  for (let i = 0; i < times; i++) {
+    const result = await apos.churchSignin.signin.redeemCode({
+      email,
+      code: wrong,
+      ip: `guess-${Math.random()}`
+    });
+    assert.equal(result.ok, false);
+  }
 }
 
 test('an adult member signs in once with an emailed link and gets a guest user', async () => {
@@ -106,6 +128,66 @@ test('an expired link fails', async () => {
   assert.equal((await apos.churchSignin.signin.redeem({
     token,
     ip: 'x'
+  })).ok, false);
+});
+
+test('five wrong codes end the code, but the emailed link still signs in, once', async () => {
+  const household = await makeHousehold(apos, req);
+  const person = await makePerson(apos, req, household, { email: 'guessed@example.com' });
+  const { token, code } = await signInEmail('guessed@example.com');
+  const { signin } = apos.churchSignin;
+  await guessWrong('guessed@example.com', code, 5);
+  assert.equal((await signin.redeemCode({
+    email: 'guessed@example.com',
+    code,
+    ip: 'code-ip'
+  })).ok, false, 'the right code is refused');
+  assert.deepEqual(await signin.redeem({
+    token,
+    ip: 'link-ip'
+  }), {
+    ok: true,
+    personId: person._id
+  });
+  assert.equal((await signin.redeem({
+    token,
+    ip: 'link-ip'
+  })).ok, false, 'the link is single use');
+});
+
+test('four wrong codes leave the right one working, and using it spends the link', async () => {
+  const household = await makeHousehold(apos, req);
+  const person = await makePerson(apos, req, household, { email: 'typo@example.com' });
+  const { token, code } = await signInEmail('typo@example.com');
+  const { signin } = apos.churchSignin;
+  await guessWrong('typo@example.com', code, 4);
+  assert.deepEqual(await signin.redeemCode({
+    email: 'typo@example.com',
+    code,
+    ip: 'code-ip-2'
+  }), {
+    ok: true,
+    personId: person._id
+  });
+  assert.equal((await signin.redeem({
+    token,
+    ip: 'link-ip-2'
+  })).ok, false);
+});
+
+test('using the link spends the code', async () => {
+  const household = await makeHousehold(apos, req);
+  await makePerson(apos, req, household, { email: 'linkfirst@example.com' });
+  const { token, code } = await signInEmail('linkfirst@example.com');
+  const { signin } = apos.churchSignin;
+  assert.equal((await signin.redeem({
+    token,
+    ip: 'link-ip-3'
+  })).ok, true);
+  assert.equal((await signin.redeemCode({
+    email: 'linkfirst@example.com',
+    code,
+    ip: 'code-ip-3'
   })).ok, false);
 });
 
