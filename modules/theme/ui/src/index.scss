@@ -1696,3 +1696,15 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 .rsvp-field input, .rsvp-field textarea { min-height: 44px; padding: 0.4rem 0.6rem; border: 1px solid #8d8d8d; border-radius: 6px; font: inherit; }
 .rsvp-field input { max-width: 7rem; }
 .rsvp-field input[aria-invalid='true'] { border: 2px solid #b00020; }
+
+// The footer on every page but the home page (LGC-194).
+.site-footer {
+  padding: 1.5rem 1rem;
+  color: #fff;
+  background: var(--church-brand);
+}
+.site-footer-inner { max-width: 70rem; margin: 0 auto; }
+.site-footer a { color: #fff; }
+.site-footer h2 { font-size: 1.15rem; }
+.site-footer li { margin: 0.4rem 0; }
+.site-footer .social-icons a { color: var(--church-brand); background: #fff; }

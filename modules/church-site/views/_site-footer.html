@@ -1,0 +1,15 @@
+{# The footer for every page but the home page, which has its own (LGC-194).
+   Contact details, Give and the follow-us links all come from the site
+   settings (falling back to the site config); anything missing is left out. #}
+{% set info = apos.modules['church-site'].info(data.global) %}
+<footer class="site-footer" aria-label="{{ __t('church:siteFooter') }}">
+  <div class="site-footer-inner">
+    <ul class="plain">
+      {% if info.phone %}<li>{{ __t('church:phone') }}: <a href="tel:{{ info.phoneHref }}">{{ info.phone }}</a></li>{% endif %}
+      {% if info.email %}<li>{{ __t('church:email') }}: <a href="mailto:{{ info.email }}">{{ info.email }}</a></li>{% endif %}
+      {% if info.address %}<li>{{ __t('church:homeAddress') }}: {{ info.address }}</li>{% endif %}
+      {% if info.giveUrl %}<li><a href="{{ info.giveUrl }}">{{ __t('church:give') }}</a></li>{% endif %}
+    </ul>
+    {% if info.social.length %}<h2>{{ __t('church:followUs') }}</h2>{% set socialClass = 'footer-social' %}{% include "church-site:_social.html" %}{% endif %}
+  </div>
+</footer>
