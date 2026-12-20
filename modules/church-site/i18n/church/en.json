@@ -632,5 +632,21 @@
   "photoErrorEmpty": "Choose a photo first.",
   "photoErrorTooBig": "That photo is too big. The most we can take is {{mb}} MB.",
   "photoErrorType": "That file is not a photo we can use. Choose a JPEG, PNG or iPhone photo.",
-  "photoErrorUnreadable": "We could not read that photo. Try another one."
+  "photoErrorUnreadable": "We could not read that photo. Try another one.",
+  "auditTitle": "Change log for the whole church",
+  "auditIntro": "Every change made to a record, newest first. Office only.",
+  "auditFilters": "Filter the changes",
+  "auditWho": "Person or household",
+  "auditBy": "Changed by",
+  "auditAnyone": "Anyone",
+  "auditFrom": "From",
+  "auditTo": "To",
+  "auditApply": "Show changes",
+  "auditClear": "Clear filters",
+  "auditCount": "{{n}} changes found",
+  "auditPages": "Pages",
+  "auditPageOf": "Page {{page}} of {{pages}}",
+  "auditNewer": "Newer",
+  "auditOlder": "Older",
+  "officeNavAudit": "Change log"
 }
