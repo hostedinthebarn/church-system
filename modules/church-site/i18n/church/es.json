@@ -634,5 +634,21 @@
   "photoErrorEmpty": "Elija primero una foto.",
   "photoErrorTooBig": "Esa foto es demasiado grande. Lo máximo es {{mb}} MB.",
   "photoErrorType": "Ese archivo no es una foto que podamos usar. Elija una foto JPEG, PNG o de iPhone.",
-  "photoErrorUnreadable": "No pudimos leer esa foto. Pruebe con otra."
+  "photoErrorUnreadable": "No pudimos leer esa foto. Pruebe con otra.",
+  "auditTitle": "Registro de cambios de toda la iglesia",
+  "auditIntro": "Cada cambio hecho a un registro, del más reciente al más antiguo. Solo la oficina.",
+  "auditFilters": "Filtrar los cambios",
+  "auditWho": "Persona u hogar",
+  "auditBy": "Cambiado por",
+  "auditAnyone": "Cualquiera",
+  "auditFrom": "Desde",
+  "auditTo": "Hasta",
+  "auditApply": "Mostrar cambios",
+  "auditClear": "Quitar filtros",
+  "auditCount": "{{n}} cambios encontrados",
+  "auditPages": "Páginas",
+  "auditPageOf": "Página {{page}} de {{pages}}",
+  "auditNewer": "Más recientes",
+  "auditOlder": "Más antiguos",
+  "officeNavAudit": "Registro de cambios"
 }

@@ -293,3 +293,34 @@ test('Sign out works from a page that is not the directory', async ({ browser, b
   await expect(page.locator('.member-toolbar')).toHaveCount(0);
   await context.close();
 });
+
+test.describe('the office-wide change log (LGC-95)', () => {
+  test.describe('office', () => {
+    test.use({ storageState: auth('office') });
+
+    test('shows the table, is in the office nav, and filters', async ({ page }) => {
+      await page.goto('/members/directory?layout=b');
+      await page.getByRole('link', { name: 'Change log' }).click();
+      await expect(page).toHaveURL(/\/members\/audit$/);
+      await expect(page.getByRole('heading', { name: 'Change log for the whole church' })).toBeVisible();
+      await expect(page.locator('table.audit')).toBeVisible();
+      await noAxeViolations(page);
+      await page.getByLabel('Person or household').fill('zzz-nobody-has-this-name');
+      await page.getByRole('button', { name: 'Show changes' }).click();
+      await expect(page.getByText('0 changes found')).toBeVisible();
+      await expect(page.locator('table.audit')).toHaveCount(0);
+      await noAxeViolations(page);
+    });
+  });
+
+  test.describe('member', () => {
+    test.use({ storageState: auth('member') });
+
+    test('is refused', async ({ page }) => {
+      const response = await page.goto('/members/audit');
+      expect(response.status()).toBe(403);
+      await expect(page.locator('table.audit')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Change log' })).toHaveCount(0);
+    });
+  });
+});
