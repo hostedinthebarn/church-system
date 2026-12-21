@@ -71,13 +71,13 @@ module.exports = {
           mailchimpUrl: set.mailchimpUrl || site.mailchimpUrl || '',
           // The church's existing website, for what the POC hasn't ported.
           currentSiteUrl: site.currentSiteUrl || '',
-          podcastUrl: site.podcastUrl || '',
+          podcastUrl: set.podcastUrl || site.podcastUrl || '',
           // Follow-us links: set in the site settings, else the site's config.
           social: [
             { key: 'facebook', url: set.facebookUrl || (site.social && site.social.facebook) || '' },
             { key: 'instagram', url: set.instagramUrl || (site.social && site.social.instagram) || '' },
             { key: 'youtube', url: set.youtubeUrl || (site.social && site.social.youtube) || '' },
-            { key: 'podcast', url: site.podcastUrl || '' }
+            { key: 'podcast', url: set.podcastUrl || site.podcastUrl || '' }
           ].filter(item => item.url)
         };
       },
