@@ -17,7 +17,7 @@
 // date the repeat rule gave an occurrence, kept when one is moved so the
 // top-up doesn't create it again.
 const {
-  firstOccurrences, ruleFor, instants, clock, endProblem
+  firstOccurrences, ruleFor, instants, clock, dateProblem, endProblem
 } = require('../../../lib/event-series.js');
 const { googleCalendarUrl } = require('../../../lib/ical.js');
 const {
@@ -282,7 +282,10 @@ module.exports = {
           const same = stored && [ 'startDate', 'endDate', 'dateType', 'allDay', 'startTime', 'endTime' ]
             .every(key => (stored[key] ?? '') === (piece[key] ?? ''));
           if (!same) {
-            throw self.apos.error('invalid', problem.message, { path: problem.field });
+            throw self.apos.error('invalid', problem.message, {
+              field: problem.field,
+              path: problem.field
+            });
           }
         },
         // A direct save of a series occurrence is a one-off unless the editor
@@ -334,6 +337,8 @@ module.exports = {
       beforeInsert: {
         // Replaces the stock handler: also records the rule on the parent.
         setGroupId(req, piece) {
+          // Runs before beforeSave, and ruleFor would throw a bare RangeError.
+          self.checkDates(piece);
           if (piece.dateType === 'repeat' && !piece.eventGroupId && piece.aposMode === 'draft') {
             piece.eventGroupId = self.apos.util.generateId();
             piece.seriesRule = JSON.stringify(ruleFor(piece));
@@ -437,7 +442,25 @@ module.exports = {
         return self.apos.launder.select(raw, [ 'this', 'following' ], null);
       },
       // Chicago wall-clock to UTC instants (replaces the stock method).
+      // Refuses, as `invalid` naming the field, a start (or, for several
+      // days, an end) that isn't a real YYYY-MM-DD date (LGC-191). Every way of
+      // saving ends here, so the admin, REST and both MCPs get the same answer
+      // and nothing is saved. A date is never guessed.
+      checkDates(piece) {
+        const fields = piece.dateType === 'consecutive' ? [ 'startDate', 'endDate' ] : [ 'startDate' ];
+        for (const field of fields) {
+          const problem = dateProblem(piece[field]);
+          if (problem) {
+            const label = field === 'startDate' ? 'The event\'s date' : 'The last day';
+            throw self.apos.error('invalid', `${label} ${problem}. Give it as YYYY-MM-DD, for example 2027-01-16.`, {
+              field,
+              path: field
+            });
+          }
+        }
+      },
       denormalizeDatesAndTimes(piece) {
+        self.checkDates(piece);
         if (piece.dateType !== 'consecutive') {
           piece.endDate = piece.startDate;
         }

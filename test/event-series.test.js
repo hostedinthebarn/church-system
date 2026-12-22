@@ -109,6 +109,17 @@ test('first occurrences: by count, until a date, or filled a year ahead', () => 
   assert.equal(open.at(-1).date, '2027-11-14');
 });
 
+test('dateProblem accepts only a real YYYY-MM-DD date', () => {
+  const { dateProblem } = require('../lib/event-series.js');
+  assert.equal(dateProblem('2027-02-28'), '');
+  for (const bad of [ undefined, null, '' ]) {
+    assert.match(dateProblem(bad), /missing/);
+  }
+  for (const bad of [ '2027-02-31', '2027-01-16T10:00:00Z', 'soon', 20270116 ]) {
+    assert.match(dateProblem(bad), /YYYY-MM-DD/);
+  }
+});
+
 test('endProblem: the one rule for when an event may end (LGC-192)', () => {
   const { endProblem } = require('../lib/event-series.js');
   const ok = {
