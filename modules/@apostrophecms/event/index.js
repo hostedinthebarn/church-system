@@ -17,7 +17,7 @@
 // date the repeat rule gave an occurrence, kept when one is moved so the
 // top-up doesn't create it again.
 const {
-  firstOccurrences, ruleFor, instants, clock, dateProblem
+  firstOccurrences, ruleFor, instants, clock, dateProblem, endProblem
 } = require('../../../lib/event-series.js');
 const { googleCalendarUrl } = require('../../../lib/ical.js');
 const {
@@ -268,6 +268,26 @@ module.exports = {
             piece.ruleDate = piece.startDate;
           }
         },
+        // An event can't end before it starts, however it is saved: the admin
+        // editor, REST, MCP or code (LGC-192). The office screen has its own
+        // form check, from the same rule. An event already stored with a bad
+        // end can still be saved while its dates and times stay as they are,
+        // so an unrelated edit doesn't get stuck.
+        async refuseEndBeforeStart(req, piece) {
+          const problem = endProblem(piece);
+          if (!problem) {
+            return;
+          }
+          const stored = piece._id && await self.apos.doc.db.findOne({ _id: piece._id });
+          const same = stored && [ 'startDate', 'endDate', 'dateType', 'allDay', 'startTime', 'endTime' ]
+            .every(key => (stored[key] ?? '') === (piece[key] ?? ''));
+          if (!same) {
+            throw self.apos.error('invalid', problem.message, {
+              field: problem.field,
+              path: problem.field
+            });
+          }
+        },
         // A direct save of a series occurrence is a one-off unless the editor
         // said "this and all after" (the admin prompt sends _seriesScope).
         // Saves from editSeries, the top-up, publishing and localizing don't
@@ -432,7 +452,10 @@ module.exports = {
           const problem = dateProblem(piece[field]);
           if (problem) {
             const label = field === 'startDate' ? 'The event\'s date' : 'The last day';
-            throw self.apos.error('invalid', `${label} ${problem}. Give it as YYYY-MM-DD, for example 2027-01-16.`, { field });
+            throw self.apos.error('invalid', `${label} ${problem}. Give it as YYYY-MM-DD, for example 2027-01-16.`, {
+              field,
+              path: field
+            });
           }
         }
       },

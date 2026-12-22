@@ -808,3 +808,83 @@ test('a good date still saves, and so does a series', async () => {
   }).toArray();
   assert.equal(rows.length, 3);
 });
+
+test('an event can\'t end before it starts, however it is saved (LGC-192)', async () => {
+  const bad = {
+    ...event.newInstance(),
+    ...base,
+    title: 'Backwards',
+    startTime: '15:00:00',
+    endTime: '09:00:00'
+  };
+  await assert.rejects(event.insert(req, bad), error => error.name === 'invalid' && /end time/.test(error.data.message || error.message));
+  // Same time for both follows the office screen: refused.
+  await assert.rejects(event.insert(req, {
+    ...bad,
+    endTime: '15:00:00'
+  }), /end time/);
+  // Update: a good event moved to end before it starts.
+  const good = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Fine'
+  });
+  good.endTime = '09:30:00';
+  assert.equal(good.startTime, '10:00:00');
+  await assert.rejects(event.update(req, good), /end time/);
+  // Multi-day with the last day before the first.
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Camp',
+    dateType: 'consecutive',
+    endDate: '2027-01-01'
+  }), /last day/);
+});
+
+test('multi-day, all-day and series events still save (LGC-192)', async () => {
+  // Multi-day: the end time may be earlier than the start time on a later day.
+  const camp = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Camp',
+    dateType: 'consecutive',
+    endDate: '2027-01-05',
+    endTime: '09:00:00',
+    startTime: '15:00:00'
+  });
+  assert.equal(camp.endDate, '2027-01-05');
+  const allDay = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Day',
+    allDay: true,
+    startTime: null,
+    endTime: null
+  });
+  assert.equal(allDay.allDay, true);
+  const series = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Series',
+    dateType: 'repeat',
+    repeatPattern: 'weekly',
+    repeatEnds: 'count',
+    repeatCount: 3
+  });
+  assert.ok(series.eventGroupId);
+});
+
+test('an event already stored with a bad end can still take an unrelated edit (LGC-192)', async () => {
+  const piece = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Old bad'
+  });
+  await apos.doc.db.updateOne({ _id: piece._id }, { $set: { endTime: '08:00:00' } });
+  const stored = await event.findOneForEditing(req, { _id: piece._id });
+  stored.title = 'Old bad, renamed';
+  await event.update(req, stored);
+  stored.endTime = '07:00:00';
+  await assert.rejects(event.update(req, stored), /end time/);
+});
