@@ -797,5 +797,9 @@
   "contactWidgetOff": "The contact form is hidden from visitors: no office address is set in the site configuration.",
   "contactMailSubject": "Website message from {{name}}",
   "contactMailIntro": "{{name}} <{{email}}> sent this from the website's contact form. Reply to this email to answer them.",
-  "contactTrapLabel": "Leave this empty"
+  "contactTrapLabel": "Leave this empty",
+  "slideTitleTop": "This week's",
+  "slideTitleMain": "Birthdays & Anniversaries",
+  "slideEmpty": "No birthdays or anniversaries this week",
+  "slideDownload": "Birthdays slide (image)"
 }

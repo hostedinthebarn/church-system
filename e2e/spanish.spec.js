@@ -19,7 +19,7 @@ const SEEDS = [
   '/demo', '/dev/outbox', '/sign-in/verify?token=not-a-real-token',
   '/definitely-missing'
 ];
-const SKIP = /logout|sign-out|\/reset|\.ics|\.pdf|\/print$|^\/es\/|\/login/;
+const SKIP = /logout|sign-out|\/reset|\.ics|\.pdf|\.png|\/print$|^\/es\/|\/login/;
 
 // English-only by design for the POC (modules/bulletin/lib/editor.js: "English
 // only for the POC", its strings gathered in S). Reported on LGC-57; remove this

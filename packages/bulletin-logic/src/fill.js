@@ -175,19 +175,20 @@ function ageOn(dateOfBirth, today) {
 // Adults only. With no date of birth we can't say, and for a printed list
 // that means leaving the person out (the opposite of the directory's rule,
 // which treats the unknown as a minor for the same reason: the safe side).
-function listable(person, today) {
+// `minors` (the announcements slide's church setting, LGC-136) lets an active
+// minor's birthday through; a couple is never listed with a minor in it.
+function listable(person, today, { minors = false } = {}) {
   const age = ageOn(person.dateOfBirth, today);
-  return age !== null && age >= 18 && !person.inactiveReason;
+  return age !== null && (age >= 18 || minors) && !person.inactiveReason;
 }
 
 function monthDay(date) {
   return date.slice(5);
 }
 
-// 'MM-DD' strings for the 7 days from `from`, with a 29 Feb date also
-// matching 28 Feb in a common year.
-function weekDays(from) {
-  return Array.from({ length: 7 }, (_, i) => addDaysIso(from, i));
+// The `count` days from `from` (7 for the bulletin's week).
+function weekDays(from, count) {
+  return Array.from({ length: count }, (_, i) => addDaysIso(from, i));
 }
 
 function matchesDay(stored, day) {
@@ -205,14 +206,18 @@ function matchesDay(stored, day) {
 // People: [{ id, name, dateOfBirth, inactiveReason, hiddenFields }].
 // Spouse links: [{ personA, personB, anniversary, deceased }] (ids). Only
 // adults who are active, with the date not hidden, and no one who has died or
-// whose spouse has. Never an age, a year or a baptism date.
-export function fillBirthdays({ people = [], relationships = [], from }) {
+// whose spouse has. Never an age, a year or a baptism date. A 29 Feb date
+// also matches 28 Feb in a common year. `days` is how many days from `from`;
+// `includeMinors` lets active minors' birthdays in (never into a couple).
+// An anniversary item carries `couple`, the short "M/M T. Long" form, when
+// the first-listed spouse's first and last names are known.
+export function fillBirthdays({ people = [], relationships = [], from, days: count = 7, includeMinors = false }) {
   const byId = new Map(people.map(person => [ person.id, person ]));
   const items = [];
-  const days = weekDays(from);
+  const days = weekDays(from, count);
   for (const day of days) {
     for (const person of people) {
-      if (listable(person, day) && !(person.hiddenFields || []).includes('birthday') &&
+      if (listable(person, day, { minors: includeMinors }) && !(person.hiddenFields || []).includes('birthday') &&
         matchesDay(person.dateOfBirth, day)) {
         items.push({ kind: 'birthday', date: day, text: person.name });
       }
@@ -227,9 +232,55 @@ export function fillBirthdays({ people = [], relationships = [], from }) {
         continue;
       }
       if (matchesDay(link.anniversary, day)) {
-        items.push({ kind: 'anniversary', date: day, text: `${a.name} & ${b.name}` });
+        const item = { kind: 'anniversary', date: day, text: `${a.name} & ${b.name}` };
+        if (a.firstName && a.lastName) {
+          item.couple = `M/M ${a.firstName.trim().charAt(0).toUpperCase()}. ${a.lastName.trim()}`;
+        }
+        items.push(item);
       }
     }
   }
   return items;
+}
+
+const MONTHS = [ 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' ];
+
+// "Dec. 7th", as on the church's announcement slide. "May" has no stop.
+export function pillDate(date) {
+  const { m, d } = parts(date);
+  const tens = d % 100;
+  const suffix = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[d % 10] || 'th');
+  const month = MONTHS[m - 1];
+  return `${month}${month.length === 3 && month !== 'May' ? '.' : ''} ${d}${suffix}`;
+}
+
+// The announcements slide's rows (LGC-136): the Monday to Saturday after
+// `sunday`, one row per day that has anyone, birthdays then anniversaries,
+// a couple in its short form. Days with nobody are left off.
+export function celebrationRows({ people = [], relationships = [], sunday, includeMinors = false }) {
+  const items = fillBirthdays({
+    people,
+    relationships,
+    from: addDaysIso(sunday, 1),
+    days: 6,
+    includeMinors
+  });
+  const rows = [];
+  for (const item of items) {
+    let row = rows.find(r => r.date === item.date);
+    if (!row) {
+      row = { date: item.date, label: pillDate(item.date), birthdays: [], anniversaries: [] };
+      rows.push(row);
+    }
+    if (item.kind === 'birthday') {
+      row.birthdays.push(item.text);
+    } else {
+      row.anniversaries.push(item.couple || item.text);
+    }
+  }
+  return rows.map(({ date, label, birthdays, anniversaries }) => ({
+    date,
+    label,
+    names: [ ...birthdays, ...anniversaries ]
+  }));
 }
