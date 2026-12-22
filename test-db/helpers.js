@@ -2,6 +2,11 @@
 // church system's database; the address comes from APOS_MONGODB_URI, as in CI.
 const path = require('node:path');
 const t = require('apostrophe/test-lib/util.js');
+const { setTimeZone } = require('../lib/time-zone.js');
+
+// The church's clock, as church-site sets it at start-up, but now: some
+// tests work out "today" before they start the app (LGC-103).
+setTimeZone(require('../sites/la-grange/config.js').timeZone);
 
 async function start(extra = {}) {
   return t.create({
@@ -14,6 +19,7 @@ async function start(extra = {}) {
       // Holds the interface strings (the church: namespace), so messages built
       // from them, such as the sign-in email, read as they do in the real app.
       'church-site': { options: { site: require('../sites/la-grange/config.js') } },
+      'email-signup-widget': {},
       'church-audit': {},
       'church-demo': { options: { enabled: true } },
       person: {},

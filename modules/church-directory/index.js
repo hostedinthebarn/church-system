@@ -8,6 +8,7 @@
 // directly (those are office-admin only). Their edits are saved on their
 // behalf through a system request, with `actingUser` set so the audit trail
 // names the member who made the change.
+const { timeZone } = require('../../lib/time-zone.js');
 const crypto = require('node:crypto');
 const rules = require('../../lib/rules.js');
 const directory = require('../../lib/directory.js');
@@ -670,8 +671,7 @@ module.exports = {
         });
       },
       timeZone() {
-        const site = self.apos.modules['church-site'];
-        return (site && site.options.site && site.options.site.timeZone) || 'America/Chicago';
+        return timeZone();
       },
       site() {
         const site = self.apos.modules['church-site'];

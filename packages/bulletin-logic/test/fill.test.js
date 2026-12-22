@@ -1,7 +1,8 @@
+import './clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays
+  addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays, pillDate, celebrationRows
 } from '../src/index.js';
 
 test('dates', () => {
@@ -184,4 +185,61 @@ test('fillBirthdays: 18th birthday this week counts; the day before does not; 29
   assert.deepEqual(fillBirthdays({ people, from: '2027-02-25' }).map(i => i.text), [ 'Leap', 'Leapa' ]);
   assert.deepEqual(fillBirthdays({ people, from: '2028-02-25' }).map(i => i.date), [ '2028-02-29', '2028-02-29' ]);
   assert.deepEqual(fillBirthdays({ from: '2026-11-15' }), []);
+});
+
+// LGC-136: the announcements slide's rows.
+test('pillDate: the slide\'s "Dec. 7th" form', () => {
+  assert.equal(pillDate('2026-12-07'), 'Dec. 7th');
+  assert.equal(pillDate('2026-12-01'), 'Dec. 1st');
+  assert.equal(pillDate('2026-12-02'), 'Dec. 2nd');
+  assert.equal(pillDate('2026-12-03'), 'Dec. 3rd');
+  assert.equal(pillDate('2026-12-11'), 'Dec. 11th');
+  assert.equal(pillDate('2026-12-12'), 'Dec. 12th');
+  assert.equal(pillDate('2026-12-13'), 'Dec. 13th');
+  assert.equal(pillDate('2026-12-21'), 'Dec. 21st');
+  assert.equal(pillDate('2026-12-22'), 'Dec. 22nd');
+  assert.equal(pillDate('2026-12-23'), 'Dec. 23rd');
+  assert.equal(pillDate('2026-05-30'), 'May 30th');
+});
+
+test('celebrationRows: Monday to Saturday after the Sunday, across the year end, empty days left off', () => {
+  const people = [
+    { ...person('sun', 'On Sunday', '1970-12-27') },
+    { ...person('mon', 'Mo Monday', '1970-12-28') },
+    { ...person('mon2', 'Mae Monday', '1971-12-28') },
+    { ...person('sat', 'Sal Saturday', '1970-01-02') },
+    { ...person('sun2', 'Next Sunday', '1970-01-03') },
+    { ...person('h1', 'Tom Long', '1960-05-05'), firstName: 'Tom', lastName: 'Long' },
+    { ...person('h2', 'Ann Long', '1961-05-05'), firstName: 'Ann', lastName: 'Long' },
+    { ...person('n1', 'No Names', '1960-05-05') },
+    { ...person('n2', 'Partner', '1961-05-05') }
+  ];
+  const relationships = [
+    { personA: 'h1', personB: 'h2', anniversary: '1990-12-28' },
+    { personA: 'n1', personB: 'n2', anniversary: '1990-12-30' }
+  ];
+  const rows = celebrationRows({ people, relationships, sunday: '2026-12-27' });
+  assert.deepEqual(rows, [
+    { date: '2026-12-28', label: 'Dec. 28th', names: [ 'Mo Monday', 'Mae Monday', 'M/M T. Long' ] },
+    { date: '2026-12-30', label: 'Dec. 30th', names: [ 'No Names & Partner' ] },
+    { date: '2027-01-02', label: 'Jan. 2nd', names: [ 'Sal Saturday' ] }
+  ]);
+  assert.deepEqual(celebrationRows({ sunday: '2026-12-27' }), []);
+});
+
+test('celebrationRows: minors only with the church setting, and never in a couple; hidden and inactive never', () => {
+  const people = [
+    person('adult', 'Ann Adult', '1980-12-28'),
+    person('kid', 'Kid Minor', '2015-12-29'),
+    person('hidkid', 'Hid Kid', '2015-12-29', { hiddenFields: [ 'birthday' ] }),
+    person('gone', 'Gone Kid', '2015-12-29', { inactiveReason: 'moved' }),
+    person('m1', 'Mia Minor', '2009-05-05'),
+    person('m2', 'Max Adult', '1970-05-05')
+  ];
+  const relationships = [ { personA: 'm1', personB: 'm2', anniversary: '2026-12-30' } ];
+  const names = options => celebrationRows({ people, relationships, sunday: '2026-12-27', ...options })
+    .flatMap(row => row.names);
+  assert.deepEqual(names(), [ 'Ann Adult' ]);
+  assert.deepEqual(names({ includeMinors: false }), [ 'Ann Adult' ]);
+  assert.deepEqual(names({ includeMinors: true }), [ 'Ann Adult', 'Kid Minor' ]);
 });

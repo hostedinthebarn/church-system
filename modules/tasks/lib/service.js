@@ -2,7 +2,7 @@
 // what the office types, and the shapes the screens and the reminder mail use.
 // Date and reminder rules are not here: they are in packages/tasks-logic.
 const crypto = require('node:crypto');
-const { WEEKDAYS, TIME_ZONE } = require('@church-system/tasks-logic');
+const { WEEKDAYS, timeZone } = require('@church-system/tasks-logic');
 
 const MAX_TITLE = 200;
 
@@ -124,29 +124,27 @@ function itemChanges(before, after) {
 }
 
 // The hour (0-23) in the church's time zone, for "is it past 07:00 yet".
-const hourFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: TIME_ZONE,
-  hour: '2-digit',
-  hourCycle: 'h23'
-});
-
-function chicagoHour(instant) {
-  return Number(hourFormat.format(instant));
+function localHour(instant) {
+  return Number(new Intl.DateTimeFormat('en-US', {
+    timeZone: timeZone(),
+    hour: '2-digit',
+    hourCycle: 'h23'
+  }).format(instant));
 }
 
-const stampFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: TIME_ZONE,
-  dateStyle: 'medium',
-  timeStyle: 'short'
-});
-
 function stamp(iso) {
-  return iso ? stampFormat.format(new Date(iso)) : '';
+  return iso
+    ? new Intl.DateTimeFormat('en-US', {
+      timeZone: timeZone(),
+      dateStyle: 'medium',
+      timeStyle: 'short'
+    }).format(new Date(iso))
+    : '';
 }
 
 module.exports = {
   DEFAULT_TEMPLATE,
-  chicagoHour,
+  localHour,
   cleanDay,
   cleanOwner,
   cleanTemplate,

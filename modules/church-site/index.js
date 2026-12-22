@@ -6,6 +6,7 @@ const { promisify } = require('node:util');
 const fonts = require('../../lib/fonts.js');
 const jsonld = require('../../lib/jsonld.js');
 const { buildRedirects, redirectFor } = require('../../lib/legacy-redirects.js');
+const { setTimeZone } = require('../../lib/time-zone.js');
 
 const MIME = {
   png: 'image/png',
@@ -23,10 +24,13 @@ module.exports = {
     hiddenLocales: [ 'es' ]
   },
   init(self) {
+    // The church's clock, from the site config, for every module, lib/ and
+    // the packages (LGC-103). An unset or unknown zone stops start-up here.
+    setTimeZone(self.options.site && self.options.site.timeZone);
     // {{ value | churchDate('short', data.locale) }}: see lib/dates.js.
     const { formatDate } = require('../../lib/dates.js');
     self.apos.template.addFilter({
-      churchDate: (value, style, locale) => formatDate(value, style, locale, self.options.site && self.options.site.timeZone)
+      churchDate: (value, style, locale) => formatDate(value, style, locale)
     });
   },
   helpers(self) {

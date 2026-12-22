@@ -17,7 +17,7 @@
     "dev:down": "docker compose -f dev/compose.yml down",
     "dev:reset": "docker compose -f dev/compose.yml down -v",
     "lint": "eslint .",
-    "test:unit": "node --test \"test/**/*.test.js\"",
+    "test:unit": "node --import ./test/clock.js --test \"test/**/*.test.js\"",
     "test:packages": "node scripts/test-packages.js",
     "test:e2e": "playwright test",
     "test": "npm run lint && npm run test:unit && npm run test:db && npm run test:packages && npm run test:e2e",
