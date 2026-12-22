@@ -2,7 +2,7 @@
 
 Pure logic for the weekly tasks list (LGC-38). No database, no I/O, no dependencies. Spec: the vault's `weekly-tasks-poc` note.
 
-- `weekOf(instant)`, `weekFromStart(monday)`: Monday 00:00 to Sunday 23:59:59.999, America/Chicago, DST-safe. Weeks are identified by their Monday date.
+- `weekOf(instant)`, `weekFromStart(monday)`: Monday 00:00 to Sunday 23:59:59.999 on the church's clock (`setTimeZone()`, from the site config), DST-safe. Weeks are identified by their Monday date.
 - `dueDate(weekStart, 'friday')`: a weekday name to a date in that week.
 - `buildWeek({ weekStart, templateVersions, previousItems, oneOffs })`: template as it stood at the week's start, unticked items carried over ("from last week"), one-offs.
 - `tickItem(items, id, { by, at })`: manual tick; closes system items too.

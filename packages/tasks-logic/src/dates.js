@@ -1,20 +1,27 @@
 // Calendar-date and time-zone helpers. Dates are 'YYYY-MM-DD' strings; the
-// church's clock is America/Chicago, so "Monday 00:00" means Chicago midnight.
-
-export const TIME_ZONE = 'America/Chicago';
+// church's clock is the configured zone (zone.js), so "Monday 00:00" means
+// midnight there.
+import { timeZone } from './zone.js';
 
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-const formatter = new Intl.DateTimeFormat('en-US', {
-  timeZone: TIME_ZONE,
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit'
-});
+const formatters = new Map();
+function formatter() {
+  const zone = timeZone();
+  if (!formatters.has(zone)) {
+    formatters.set(zone, new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    }));
+  }
+  return formatters.get(zone);
+}
 
 export function parseDate(text) {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
@@ -41,28 +48,28 @@ export function toInstant(value) {
   return date;
 }
 
-// The wall-clock time in Chicago at an instant, read as if it were UTC.
-function chicagoWallClockAsUtc(ms) {
+// The church's wall-clock time at an instant, read as if it were UTC.
+function wallClockAsUtc(ms) {
   const p = {};
-  for (const { type, value } of formatter.formatToParts(new Date(ms))) {
+  for (const { type, value } of formatter().formatToParts(new Date(ms))) {
     p[type] = Number(value);
   }
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 }
 
 function offsetMs(ms) {
-  return chicagoWallClockAsUtc(ms) - Math.floor(ms / 1000) * 1000;
+  return wallClockAsUtc(ms) - Math.floor(ms / 1000) * 1000;
 }
 
-// The Chicago calendar date at an instant.
-export function chicagoDate(instant) {
-  return formatDate(chicagoWallClockAsUtc(toInstant(instant).getTime()));
+// The church's calendar date at an instant.
+export function localDate(instant) {
+  return formatDate(wallClockAsUtc(toInstant(instant).getTime()));
 }
 
-// The instant at which a Chicago calendar date begins. Midnight is never inside
-// a DST gap here (the changes happen at 02:00), and the second pass settles the
-// offset when the guess lands on the other side of a change.
-export function startOfChicagoDay(dateText) {
+// The instant at which a church calendar date begins. The second pass settles
+// the offset when the guess lands on the other side of a change. (In a zone
+// whose clocks change at midnight, a missing midnight lands an hour later.)
+export function startOfLocalDay(dateText) {
   const guess = parseDate(dateText);
   const first = guess - offsetMs(guess);
   return new Date(guess - offsetMs(first));

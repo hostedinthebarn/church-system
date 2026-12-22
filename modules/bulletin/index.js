@@ -181,6 +181,8 @@ module.exports = {
           people: people.map(person => ({
             id: person._id,
             name: `${person.preferredName || person.firstName} ${person.lastName}`,
+            firstName: person.preferredName || person.firstName,
+            lastName: person.lastName,
             dateOfBirth: person.dateOfBirth,
             inactiveReason: person.inactiveReason,
             hiddenFields: person.hiddenFields
@@ -346,6 +348,41 @@ module.exports = {
           fontCss: church.fontFaceCss({ embed })
         };
       },
+      // The week's birthdays and anniversaries slide (LGC-136) for the
+      // Sunday `date`: the Monday to Saturday after it, from the directory,
+      // with minors only when the church has switched them on.
+      async slideHtml(req, date) {
+        const announcements = site().announcements || {};
+        const { people, relationships } = await self.directory(req);
+        return logic.renderSlide({
+          rows: logic.celebrationRows({
+            people,
+            relationships,
+            sunday: date,
+            includeMinors: announcements.includeMinors === true
+          }),
+          titleTop: req.t('church:slideTitleTop'),
+          titleMain: req.t('church:slideTitleMain'),
+          empty: req.t('church:slideEmpty'),
+          colors: announcements.slide,
+          fontCss: self.apos.modules['church-site'].fontFaceCss({ embed: true }),
+          lang: req.locale || 'en'
+        });
+      },
+      async png(html) {
+        const { chromium } = require('playwright-core');
+        const browser = await chromium.launch({ channel: process.env.BULLETIN_PDF_CHANNEL || 'chrome' });
+        try {
+          const page = await browser.newPage({ viewport: logic.SLIDE, deviceScaleFactor: 1 });
+          await page.setContent(html, { waitUntil: 'load' });
+          await page.evaluate(() => document.fonts.ready);
+          // The fit script runs once the fonts are in; wait for its answer.
+          await page.waitForFunction(() => window.__slideFit || !document.querySelector('.rows'));
+          return await page.screenshot({ type: 'png', fullPage: false });
+        } finally {
+          await browser.close();
+        }
+      },
       async pdf(html) {
         // Same engine as the preview. playwright-core drives an installed
         // Google Chrome; BULLETIN_PDF_CHANNEL can name another channel.
@@ -464,6 +501,25 @@ module.exports = {
           const model = await self.model(req, date, await self.findWeek(req, date));
           res.set('Cache-Control', 'no-store');
           return res.send(self.printHtml(logic.viewFor(model, 'print'), await self.assets(req)));
+        }),
+        // The birthdays slide for the announcement loop (LGC-136): ?view=html
+        // shows the page it is made from, for checking; otherwise a PNG.
+        '/bulletin/:date/birthdays.png': safe(async (req, res) => {
+          const date = self.validDate(req, res);
+          if (!date || !self.adminOnly(req, res)) {
+            return;
+          }
+          const html = await self.slideHtml(req, date);
+          res.set('Cache-Control', 'private, no-store');
+          if (req.query.view === 'html') {
+            return res.type('html').send(html);
+          }
+          const png = await self.png(html);
+          res.set({
+            'Content-Type': 'image/png',
+            'Content-Disposition': `attachment; filename="birthdays-${date}.png"`
+          });
+          return res.send(png);
         }),
         '/bulletin/:date/pdf': safe(async (req, res) => {
           const date = self.validDate(req, res);

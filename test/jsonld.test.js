@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  postalAddress, chicagoIso, openingHours, churchNode, eventNode, serialize, scriptTag
+  postalAddress, localIso, openingHours, churchNode, eventNode, serialize, scriptTag
 } = require('../lib/jsonld.js');
 
 const info = {
@@ -109,10 +109,10 @@ test('the Church leaves out what the settings do not hold', () => {
 
 test('the offset follows the daylight saving change', () => {
   // US clocks: forward 2026-03-08, back 2026-11-01.
-  assert.equal(chicagoIso('2026-03-07T18:00:00Z'), '2026-03-07T12:00:00-06:00');
-  assert.equal(chicagoIso('2026-03-08T17:00:00Z'), '2026-03-08T12:00:00-05:00');
-  assert.equal(chicagoIso('2026-10-31T17:00:00Z'), '2026-10-31T12:00:00-05:00');
-  assert.equal(chicagoIso('2026-11-01T18:00:00Z'), '2026-11-01T12:00:00-06:00');
+  assert.equal(localIso('2026-03-07T18:00:00Z'), '2026-03-07T12:00:00-06:00');
+  assert.equal(localIso('2026-03-08T17:00:00Z'), '2026-03-08T12:00:00-05:00');
+  assert.equal(localIso('2026-10-31T17:00:00Z'), '2026-10-31T12:00:00-05:00');
+  assert.equal(localIso('2026-11-01T18:00:00Z'), '2026-11-01T12:00:00-06:00');
   const march = eventNode(piece({
     start: new Date('2026-03-15T15:00:00Z'),
     end: new Date('2026-03-15T16:00:00Z')
