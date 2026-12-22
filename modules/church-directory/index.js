@@ -114,6 +114,7 @@ module.exports = {
               // greeting reads first name first.
               name: String(viewer.name || '').replace(/^([^,]+),\s*(.+)$/, '$2 $1'),
               office: viewer.role === 'admin',
+              leads: viewer.leads === true,
               householdId: viewer.householdId,
               token: self.token(req)
             };
@@ -147,6 +148,13 @@ module.exports = {
             return null;
           }
           return self.sendDirectoryPdf(req, res);
+        },
+        [`${BASE}/groups`]: async (req, res) => {
+          const viewer = await self.requireViewer(req, res);
+          if (!viewer) {
+            return null;
+          }
+          return self.page(req, viewer, 'groups', { groups: await self.groupRosters(viewer) });
         },
         [`${BASE}/household/:id`]: async (req, res) => {
           const viewer = await self.requireViewer(req, res);
@@ -326,6 +334,70 @@ module.exports = {
           token: self.token(req)
         }, status);
       },
+      // ---------- group leaders (LGC-173) ----------
+
+      // The fellowship groups this person leads, each with its members as a
+      // member sees them in the directory (name, email, cellphone), and
+      // nothing the office keeps to itself. Read only; the office changes who
+      // is in a group.
+      async groupRosters(viewer) {
+        if (!viewer || !viewer.personId) {
+          return [];
+        }
+        const [ groups, people, households ] = await Promise.all([
+          self.apos.doc.db.find({
+            type: 'group',
+            archived: { $ne: true },
+            groupType: 'fellowship',
+            leadersIds: viewer.personId
+          }).sort({ title: 1 }).toArray(),
+          self.apos.doc.db.find({
+            type: 'person',
+            archived: { $ne: true }
+          }).toArray(),
+          self.apos.doc.db.find({
+            type: 'household',
+            archived: { $ne: true }
+          }).toArray()
+        ]);
+        const byId = new Map(people.map(person => [ person._id, person ]));
+        const homes = new Map(households.map(household => [ household._id, household ]));
+        const today = rules.todayIso();
+        // A leader sees members exactly as any signed-in member does, whatever
+        // their own role is.
+        const as = {
+          role: 'guest',
+          personId: viewer.personId,
+          householdId: viewer.householdId || null,
+          isAdult: true
+        };
+        return groups.map(group => ({
+          id: group.aposDocId || group._id,
+          name: group.title,
+          members: (group.membersIds || [])
+            .map(id => byId.get(id))
+            .filter(Boolean)
+            .map(person => {
+              const view = rules.viewPerson({
+                viewer: as,
+                person,
+                household: homes.get(directory.householdIdOf(person)) || null,
+                today
+              });
+              return view && {
+                id: person._id,
+                name: `${view.preferredName || view.firstName} ${view.lastName}`.trim(),
+                email: view.email || '',
+                cellphone: view.cellphone || ''
+              };
+            })
+            .filter(Boolean)
+            .sort((a, b) => a.name.localeCompare(b.name))
+        }));
+      },
+      async groupRoster(viewer, groupId) {
+        return (await self.groupRosters(viewer)).find(group => group.id === groupId) || null;
+      },
       async viewerFor(user) {
         const person = user.personId
           ? await self.apos.doc.db.findOne({
@@ -348,8 +420,15 @@ module.exports = {
         if (!person || !canSignIn(person, rules.todayIso())) {
           return null;
         }
+        const leads = await self.apos.doc.db.countDocuments({
+          type: 'group',
+          archived: { $ne: true },
+          groupType: 'fellowship',
+          leadersIds: person._id
+        });
         return {
           role: 'guest',
+          leads: leads > 0,
           name: person.title,
           personId: person._id,
           householdId: directory.householdIdOf(person),
@@ -975,6 +1054,16 @@ module.exports = {
               id: person._id,
               name: directory.fullName(person),
               groupsName: `${prefix}groupsShown`,
+              eventEditor: office && !minor
+                ? {
+                  shown: `${prefix}eventEditorShown`,
+                  name: `${prefix}eventEditor`,
+                  id: `f-${person._id}-eventEditor`,
+                  checked: body && body[`${prefix}eventEditorShown`] !== undefined
+                    ? checked(`${prefix}eventEditor`, false)
+                    : Boolean(person.eventEditor)
+                }
+                : null,
               groups: checklist && {
                 fellowship: groupBoxes(checklist.fellowship),
                 serving: groupBoxes(checklist.serving)

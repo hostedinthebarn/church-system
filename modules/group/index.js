@@ -49,12 +49,19 @@ module.exports = {
             }
           }
         }
+      },
+      _leaders: {
+        type: 'relationship',
+        label: 'Leaders',
+        help: 'Leaders may create, edit and cancel this group\'s events, send its notice and see its member list. Fellowship groups only.',
+        withType: 'person',
+        if: { groupType: 'fellowship' }
       }
     },
     group: {
       basics: {
         label: 'Group',
-        fields: [ 'title', 'groupType', '_members' ]
+        fields: [ 'title', 'groupType', '_members', '_leaders' ]
       }
     }
   },

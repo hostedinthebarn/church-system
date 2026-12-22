@@ -155,6 +155,10 @@
                 </select>
               </div>
             </div>
+            {% if person.eventEditor %}
+              <input type="hidden" name="{{ person.eventEditor.shown }}" value="1">
+              <label class="check"><input type="checkbox" id="{{ person.eventEditor.id }}" name="{{ person.eventEditor.name }}"{% if person.eventEditor.checked %} checked{% endif %}> {{ __t('church:eventEditorOfficeOnly') }}</label>
+            {% endif %}
             <input type="hidden" name="{{ person.groupsName }}" value="1">
             {% if person.groups.fellowship.length or person.groups.serving.length %}
               <fieldset class="groups">

@@ -105,6 +105,7 @@ require('apostrophe')({
     'church-calendar': {},
     'church-events-widget': {},
     'event-office': {},
+    'church-roles': {},
     'serving-role': {},
     'serve-together': {},
     roster: {},

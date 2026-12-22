@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { instantToLocal } = require('@church-system/calendar-logic');
 const office = require('../../lib/event-office.js');
+const permissions = require('../../lib/event-permissions.js');
 const notice = require('../../lib/group-notice.js');
 const { formatDate } = require('../../lib/dates.js');
 
@@ -63,12 +64,42 @@ module.exports = {
       seriesEditing: true
     });
     return {
-      adminOnly(req, res) {
-        if (!self.apos.permission.isAdmin(req)) {
-          res.status(req.user ? 403 : 404).send('Not found');
-          return false;
+      // What the signed-in person may do with events (LGC-173): the office,
+      // a member-editor, a group leader, or nothing. Read fresh every time.
+      async actor(req) {
+        return self.apos.churchRoles ? self.apos.churchRoles.actorFor(req.user) : permissions.NONE;
+      },
+      // The page is for the office, member-editors and group leaders; anyone
+      // else doesn't learn it exists.
+      async allowed(req, res) {
+        if (permissions.canUseEditor(await self.actor(req))) {
+          return true;
         }
-        return true;
+        res.status(req.user ? 403 : 404).send('Not found');
+        return false;
+      },
+      // The request to save and read with. The office's own is used as it is.
+      // For anyone else it is a system request that carries the person as
+      // `actingUser`, so the guards in church-roles judge them, the audit says
+      // who it was, and Apostrophe's own permissions don't get in the way.
+      sys(req, actor) {
+        if (actor.office) {
+          return req;
+        }
+        const r = self.apos.task.getReq({
+          mode: 'draft',
+          locale: req.locale || 'en'
+        });
+        r.actingUser = req.user;
+        r.t = req.t;
+        return r;
+      },
+      // Everything one action changes goes to the office in one email.
+      together(fn) {
+        return self.apos.churchRoles ? self.apos.churchRoles.together(fn) : fn();
+      },
+      deny(message = 'You may not do that.') {
+        return self.apos.error('forbidden', message);
       },
       today() {
         return instantToLocal(new Date()).date;
@@ -99,7 +130,8 @@ module.exports = {
       // The occurrences that touch [from, to], drafts included, in the shape
       // the page draws, with each one's group name and last email to it.
       async range(req, from, to) {
-        const pieces = await self.apos.event.find(req.clone({ mode: 'draft' }), {
+        const actor = await self.actor(req);
+        const pieces = await self.apos.event.find(self.sys(req, actor).clone({ mode: 'draft' }), {
           startDate: { $lte: to },
           endDate: { $gte: from }
         }).sort({
@@ -120,10 +152,12 @@ module.exports = {
           }
         }
         return pieces.map(piece => ({
-          ...self.shape(piece),
+          ...self.shape(piece, actor),
           groupName: (piece.forGroup && names.get(piece.forGroup)) || '',
           lastNotice: last.get(piece.aposDocId) || null
-        }));
+        }))
+          // Someone who can't edit an event sees it only once it is published.
+          .filter(event => actor.office || event.published || event.can.edit);
       },
       // The form's group, checked: empty, or a group that exists.
       async checkGroup(fields) {
@@ -131,7 +165,7 @@ module.exports = {
           throw new office.FormError('forGroup', 'That group is gone. Pick another.');
         }
       },
-      shape(piece) {
+      shape(piece, actor = permissions.OFFICE) {
         const hhmm = value => (value ? String(value).slice(0, 5) : '');
         return {
           id: piece._id,
@@ -160,6 +194,7 @@ module.exports = {
             }
             : null,
           published: Boolean(piece.lastPublishedAt),
+          can: permissions.capabilities(actor, piece),
           url: piece._url || null
         };
       },
@@ -175,15 +210,30 @@ module.exports = {
       // A new event, published straight away (the office is the publisher).
       // Publishing the first occurrence publishes the rest of a series.
       async create(req, body) {
+        const actor = await self.actor(req);
+        if (!permissions.canUseEditor(actor)) {
+          throw self.deny();
+        }
         const fields = office.readForm(body);
         await self.checkGroup(fields);
-        const r = req.clone({ mode: 'draft' });
-        const piece = await self.apos.event.insert(r, {
-          ...self.apos.event.newInstance(),
-          ...fields
+        // Someone who leads exactly one group and can't edit any event just
+        // makes events for it; with several they pick (the guard insists).
+        if (!actor.office && !actor.eventEditor && !fields.forGroup && actor.led.length === 1) {
+          fields.forGroup = actor.led[0];
+        }
+        const reason = permissions.refusal(actor, null, fields);
+        if (reason) {
+          throw self.deny(reason);
+        }
+        return self.together(async () => {
+          const r = self.sys(req, actor).clone({ mode: 'draft' });
+          const piece = await self.apos.event.insert(r, {
+            ...self.apos.event.newInstance(),
+            ...fields
+          });
+          await self.apos.event.publish(r, piece);
+          return piece;
         });
-        await self.apos.event.publish(r, piece);
-        return piece;
       },
       // The occurrences a scope reaches from `piece`, earliest first.
       async reach(req, piece, scope) {
@@ -209,7 +259,12 @@ module.exports = {
       // An edit. Without a scope a repeating event answers with the choices,
       // so the page can ask.
       async edit(req, id, scope, body) {
-        const piece = await self.opened(req, id);
+        const actor = await self.actor(req);
+        const r = self.sys(req, actor);
+        const piece = await self.opened(r, id);
+        if (!permissions.canEditEvent(actor, piece)) {
+          throw self.deny('You may not change this event.');
+        }
         const form = office.readForm(body, { withRepeat: false });
         await self.checkGroup(form);
         const changes = office.changesFrom(piece, form);
@@ -234,11 +289,23 @@ module.exports = {
             return { needsScope: scopes };
           }
         }
-        const changed = await self.applyChanges(req, piece, scope, changes);
+        const reason = permissions.refusal(actor, piece, {
+          ...piece,
+          ...changes
+        });
+        if (reason) {
+          throw self.deny(reason);
+        }
+        const changed = await self.together(() => self.applyChanges(r, piece, scope, changes));
         return { changed: changed.length };
       },
       async setStatus(req, id, scope, status) {
-        const piece = await self.opened(req, id);
+        const actor = await self.actor(req);
+        const r = self.sys(req, actor);
+        const piece = await self.opened(r, id);
+        if (!permissions.canEditEvent(actor, piece)) {
+          throw self.deny('You may not change this event.');
+        }
         const scopes = piece.eventGroupId ? [ 'this', 'following', 'all' ] : [ 'this' ];
         if (!scopes.includes(scope)) {
           if (scopes.length > 1) {
@@ -246,13 +313,17 @@ module.exports = {
           }
           scope = 'this';
         }
-        const changed = await self.applyChanges(req, piece, scope, { status });
+        const changed = await self.together(() => self.applyChanges(r, piece, scope, { status }));
         return { changed: changed.length };
       },
       // Delete moves to Apostrophe's archive (which unpublishes), so it can be
       // undone from the admin. "This and following" also ends the series the
       // day before, or the nightly top-up would fill it in again.
       async remove(req, id, scope) {
+        const actor = await self.actor(req);
+        if (!permissions.canDeleteEvent(actor)) {
+          throw self.deny('Only the office deletes events.');
+        }
         const piece = await self.opened(req, id);
         const scopes = piece.eventGroupId ? [ 'this', 'following', 'all' ] : [ 'this' ];
         if (!scopes.includes(scope)) {
@@ -290,8 +361,13 @@ module.exports = {
       // A draft (one Claude saved through the connector, say) goes live; a
       // series goes live whole.
       async publishEvent(req, id) {
-        const piece = await self.opened(req, id);
-        const r = draftReq(req);
+        const actor = await self.actor(req);
+        const sys = self.sys(req, actor);
+        const piece = await self.opened(sys, id);
+        if (!permissions.canEditEvent(actor, piece)) {
+          throw self.deny('You may not change this event.');
+        }
+        const r = draftReq(sys);
         const all = piece.eventGroupId ? await self.apos.event.seriesOf(r, piece.eventGroupId) : [ piece ];
         for (const o of all) {
           await self.apos.event.publish(r, o);
@@ -301,7 +377,12 @@ module.exports = {
       // Email the event's group about it (LGC-123). Text and app notices are
       // "coming soon" on the page; only email is sent. Returns the counts.
       async notify(req, id) {
-        const piece = await self.opened(req, id);
+        const actor = await self.actor(req);
+        const piece = await self.opened(self.sys(req, actor), id);
+        // Only the group's own leader (or the office) writes to the group.
+        if (!permissions.canNotify(actor, piece)) {
+          throw self.deny('Only the group\'s leader sends its notice.');
+        }
         if (!piece.lastPublishedAt) {
           throw self.apos.error('invalid', 'Publish the event first, so the link in the email works.');
         }
@@ -387,7 +468,11 @@ module.exports = {
         return (signin && signin.absoluteUrl(req, `/rsvp/${row._id}`)) || '';
       },
       async rsvpList(req, id) {
-        const piece = await self.opened(req, id);
+        const actor = await self.actor(req);
+        const piece = await self.opened(self.sys(req, actor), id);
+        if (!permissions.canEditEvent(actor, piece) && !permissions.canNotify(actor, piece)) {
+          throw self.deny();
+        }
         const rows = await self.rsvps.find({ eventId: piece.aposDocId }).toArray();
         return notice.summarize(rows);
       },
@@ -448,7 +533,8 @@ module.exports = {
         return piece.endTime ? `${days}, ${clock(piece.startTime)} – ${clock(piece.endTime)}` : `${days}, ${clock(piece.startTime)}`;
       },
       async eventUrl(req, piece) {
-        const published = await self.apos.event.find(req.clone({ mode: 'published' }), { aposDocId: piece.aposDocId }).toObject();
+        const published = await self.apos.event.find(req.clone({ mode: 'published' }), { aposDocId: piece.aposDocId })
+          .permission(false).toObject();
         const url = published && published._url;
         if (!url) {
           return '';
@@ -470,7 +556,7 @@ module.exports = {
   },
   routes(self) {
     const safe = fn => async (req, res) => {
-      if (!self.adminOnly(req, res)) {
+      if (!(await self.allowed(req, res))) {
         return;
       }
       try {
@@ -513,11 +599,19 @@ module.exports = {
       get: {
         [PAGE]: safe(async (req, res) => {
           res.set('Cache-Control', 'no-store');
+          const actor = await self.actor(req);
+          const choices = permissions.groupChoices(actor, await self.groups());
           return self.sendPage(req, 'manage', {
+            can: JSON.stringify({
+              office: actor.office,
+              eventEditor: actor.eventEditor,
+              leader: actor.led.length > 0,
+              groupNone: choices.none
+            }),
             csrfName: self.apos.csrfCookieName,
             today: self.today(),
             strings: JSON.stringify(self.strings(req)),
-            groups: JSON.stringify((await self.groups()).map(group => ({
+            groups: JSON.stringify(choices.groups.map(group => ({
               id: group.id,
               title: group.title,
               groupType: group.groupType

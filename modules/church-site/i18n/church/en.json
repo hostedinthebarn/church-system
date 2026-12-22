@@ -808,5 +808,18 @@
   "signupWidgetButtonLabel": "Button words",
   "signupWidgetButtonHelp": "Leave empty for \"Sign up for the email list\". The link is the Email list sign-up link in the site settings; with none set, this block does not show.",
   "homeMoreContentLabel": "More content",
-  "homeMoreContentHelp": "Blocks shown above the footer, such as the email list sign-up."
+  "homeMoreContentHelp": "Blocks shown above the footer, such as the email list sign-up.",
+  "roleChangeWhatCreate": "added an event",
+  "roleChangeWhatUpdate": "changed an event",
+  "roleChangeWhatCancel": "cancelled an event",
+  "roleChangeMore": " (and {{count}} more in the series)",
+  "roleChangeSubject": "{{who}} {{what}}: {{title}}",
+  "roleChangeBody": "{{who}} {{what}}.\n\n{{title}}, {{when}}{{more}}\n\n{{details}}\n\nIt is already live on the site, and the change is in the audit trail.\nOpen the calendar editor: {{url}}",
+  "eventEditorOfficeOnly": "Can edit events (office only)",
+  "myGroups": "My groups",
+  "myGroupsTitle": "My groups",
+  "myGroupsIntro": "The people in the groups you lead, with the contact details any member sees in the directory. To change who is in a group, ask the office.",
+  "myGroupsNone": "You don't lead any group.",
+  "myGroupsEmpty": "Nobody is in this group yet.",
+  "myGroupsEvents": "Your groups' events"
 }

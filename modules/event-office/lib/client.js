@@ -12,6 +12,15 @@
   const S = JSON.parse(root.querySelector('[data-evo-strings]').textContent);
   const groupsNode = root.querySelector('[data-evo-groups]');
   const GROUPS = groupsNode ? JSON.parse(groupsNode.textContent) : [];
+  // What this person may do (LGC-173): the office everything; a member-editor
+  // or group leader less. The server decides again on every request.
+  const canNode = root.querySelector('[data-evo-can]');
+  const CAN = canNode
+    ? JSON.parse(canNode.textContent)
+    : {
+      office: true,
+      groupNone: true
+    };
   const base = root.getAttribute('data-base');
   const csrf = root.getAttribute('data-csrf');
   const locale = root.getAttribute('data-locale') || 'en';
@@ -368,14 +377,22 @@
     if (!e.published) {
       flags.push(t('evoDraft'));
     }
+    const may = e.can || {
+      edit: true,
+      cancel: true,
+      remove: true,
+      notify: true
+    };
     const actions = el('div', { class: 'evo-buttons' },
-      el('button', {
-        type: 'button',
-        class: 'btn',
-        text: t('evoEdit'),
-        onclick: () => showForm(e)
-      }),
-      !e.published
+      may.edit
+        ? el('button', {
+          type: 'button',
+          class: 'btn',
+          text: t('evoEdit'),
+          onclick: () => showForm(e)
+        })
+        : null,
+      !e.published && may.edit
         ? el('button', {
           type: 'button',
           class: 'btn',
@@ -383,7 +400,7 @@
           onclick: () => act('/publish', { id: e.id })
         })
         : null,
-      e.forGroup && e.groupName
+      e.forGroup && e.groupName && may.notify
         ? el('button', {
           type: 'button',
           class: 'btn',
@@ -392,21 +409,25 @@
           onclick: () => showNotify(e)
         })
         : null,
-      el('button', {
-        type: 'button',
-        class: 'btn ghost',
-        text: e.status === 'cancelled' ? t('evoRestore') : t('evoCancelEvent'),
-        onclick: () => withScope(e, 'evoScopeTitleCancel', '/status', {
-          id: e.id,
-          status: e.status === 'cancelled' ? 'scheduled' : 'cancelled'
+      may.cancel
+        ? el('button', {
+          type: 'button',
+          class: 'btn ghost',
+          text: e.status === 'cancelled' ? t('evoRestore') : t('evoCancelEvent'),
+          onclick: () => withScope(e, 'evoScopeTitleCancel', '/status', {
+            id: e.id,
+            status: e.status === 'cancelled' ? 'scheduled' : 'cancelled'
+          })
         })
-      }),
-      el('button', {
-        type: 'button',
-        class: 'btn ghost danger',
-        text: t('evoDelete'),
-        onclick: () => confirmDelete(e)
-      }),
+        : null,
+      may.remove
+        ? el('button', {
+          type: 'button',
+          class: 'btn ghost danger',
+          text: t('evoDelete'),
+          onclick: () => confirmDelete(e)
+        })
+        : null,
       el('button', {
         type: 'button',
         class: 'btn ghost',
@@ -577,11 +598,22 @@
       }));
     };
     const preview = el('div', { class: 'evo-preview' },
-      el('p', { class: 'evo-hint', text: t('evoNotifyPreview') }),
-      el('p', { class: 'evo-preview-title', text: e.title }),
+      el('p', {
+        class: 'evo-hint',
+        text: t('evoNotifyPreview')
+      }),
+      el('p', {
+        class: 'evo-preview-title',
+        text: e.title
+      }),
       el('p', { text: whenText(e) }),
       e.place ? el('p', { text: e.place }) : null,
-      e.description ? el('p', { class: 'evo-desc', text: e.description }) : null,
+      e.description
+        ? el('p', {
+          class: 'evo-desc',
+          text: e.description
+        })
+        : null,
       e.moreInfoUrl ? el('p', { text: `${t('evoMoreInfo')}: ${e.moreInfoUrl}` }) : null);
     const sendButton = el('button', {
       type: 'submit',
@@ -612,8 +644,18 @@
       }
     },
     el('p', { text: t('evoNotifyWho', { group: e.groupName }) }),
-    e.lastNotice ? el('p', { class: 'evo-flags', text: `${t('evoNotifyLast')}: ${sentText(e.lastNotice)}` }) : null,
-    !e.published ? el('p', { class: 'evo-flags', text: t('evoNotifyDraft') }) : null,
+    e.lastNotice
+      ? el('p', {
+        class: 'evo-flags',
+        text: `${t('evoNotifyLast')}: ${sentText(e.lastNotice)}`
+      })
+      : null,
+    !e.published
+      ? el('p', {
+        class: 'evo-flags',
+        text: t('evoNotifyDraft')
+      })
+      : null,
     el('fieldset', { class: 'evo-radios evo-channels' },
       el('legend', { text: t('evoNotifyHow') }),
       channel('email', t('evoNotifyEmail'), true, false),
@@ -797,13 +839,23 @@
     const end = input('endTime', 'time', v.endTime, { step: '300' });
     const times = el('div', { class: 'evo-row evo-times' }, field(t('evoStart'), start), field(t('evoEnd'), end));
     const place = input('place', 'text', v.place, { maxlength: '200' });
+    // Only the groups this person may use. An existing event's own group stays
+    // in the list even when it isn't one of theirs, so saving never moves it.
+    const choices = GROUPS.some(g => g.id === v.forGroup) || !v.forGroup
+      ? GROUPS
+      : [ ...GROUPS, {
+        id: v.forGroup,
+        title: v.groupName || v.forGroup
+      } ];
     const forGroup = el('select', { name: 'forGroup' },
-      el('option', {
-        value: '',
-        text: t('evoForGroupNone'),
-        selected: !v.forGroup
-      }),
-      ...GROUPS.map(g => el('option', {
+      CAN.groupNone || (e && !v.forGroup)
+        ? el('option', {
+          value: '',
+          text: t('evoForGroupNone'),
+          selected: !v.forGroup
+        })
+        : null,
+      ...choices.map(g => el('option', {
         value: g.id,
         text: g.title,
         selected: g.id === v.forGroup
@@ -897,19 +949,23 @@
     // LGC-135: a full web address; the server checks it.
     const moreInfoUrl = input('moreInfoUrl', 'url', v.moreInfoUrl || '', { maxlength: '2000' });
     const regular = input('regularService', 'checkbox', '', { checked: v.regularService });
+    // Regular services are the office's; others never see the box.
+    const regularBox = CAN.office
+      ? el('div', { class: 'evo-check' }, regular, el('label', {
+        for: 'evo-regular',
+        text: t('evoRegular')
+      }), el('span', {
+        class: 'evo-hint',
+        text: t('evoRegularHelp')
+      }))
+      : null;
     const announce = input('announceFrom', 'date', v.announceFrom);
     const moreBox = el('div', { class: 'evo-more-box' },
       e && e.series ? null : field(t('evoEndDate'), endDate),
       field(t('evoDescription'), description),
       field(t('evoMoreInfo'), moreInfoUrl, t('evoMoreInfoHelp')),
       field(t('evoAnnounceFrom'), announce, t('evoAnnounceHelp')),
-      el('div', { class: 'evo-check' }, regular, el('label', {
-        for: 'evo-regular',
-        text: t('evoRegular')
-      }), el('span', {
-        class: 'evo-hint',
-        text: t('evoRegularHelp')
-      })));
+      regularBox);
     regular.id = 'evo-regular';
     const hasMore = Boolean(v.description || v.moreInfoUrl || v.announceFrom || v.regularService || v.endDate > v.startDate);
     moreBox.hidden = !hasMore;
