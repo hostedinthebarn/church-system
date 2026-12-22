@@ -1,5 +1,5 @@
 // The weekly tasks list (LGC-43), for the office only. Spec: the vault's
-// weekly-tasks-poc note. The rules (the Monday-to-Sunday week in Chicago time,
+// weekly-tasks-poc note. The rules (the Monday-to-Sunday week in the church's time,
 // the template as at the week's start, carry-over, system items, who gets
 // which reminder) are all in packages/tasks-logic; this module stores the
 // results, shows them and sends the mail. It holds no date rules of its own.
@@ -388,18 +388,18 @@ module.exports = {
       },
 
       // ---- the morning job -------------------------------------------------
-      // Builds the week, syncs system items, and after 07:00 Chicago time sends
+      // Builds the week, syncs system items, and after 07:00 church time sends
       // the day's reminders. Safe to run as often as you like.
       async runDaily() {
         await self.ensureCurrentWeek();
         await self.syncSystem();
-        if (service.chicagoHour(self.now()) < REMINDER_HOUR) {
+        if (service.localHour(self.now()) < REMINDER_HOUR) {
           return [];
         }
         return self.sendReminders();
       },
       async sendReminders() {
-        const today = logic.chicagoDate(self.now());
+        const today = logic.localDate(self.now());
         const doc = await self.ensureCurrentWeek();
         const officeAddress = config().officeAddress || null;
         const people = {};
@@ -507,7 +507,7 @@ module.exports = {
         const kept = await self.weekList();
         const older = kept.find(date => date < weekStart) || null;
         const newer = kept.slice().reverse().find(date => date > weekStart && date <= current) || null;
-        const today = logic.chicagoDate(self.now());
+        const today = logic.localDate(self.now());
         const items = (doc ? doc.items : []).map(item => ({
           ...self.view(item, names),
           // Overdue is said in words on the card, never by colour alone.
@@ -630,7 +630,7 @@ module.exports = {
   tasks(self) {
     return {
       daily: {
-        usage: 'Build this week\'s list, sync the system items and, after 07:00 Chicago time, send the day\'s reminders. Safe to run often.\n\nnode app tasks:daily',
+        usage: 'Build this week\'s list, sync the system items and, after 07:00 church time, send the day\'s reminders. Safe to run often.\n\nnode app tasks:daily',
         async task() {
           const sent = await self.runDaily();
           // eslint-disable-next-line no-console

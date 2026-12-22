@@ -13,6 +13,7 @@ const { canSignIn } = require('../../lib/signin.js');
 const rules = require('../../lib/rules.js');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
 const { instantToLocal } = require('@church-system/calendar-logic');
+const { timeZone } = require('../../lib/time-zone.js');
 const {
   buildMonth, monthBounds, monthFromQuery, monthKey, shiftMonth
 } = require('@church-system/calendar-logic/src/month.js');
@@ -28,7 +29,6 @@ const LOOK_BACK_DAYS = 60;
 const FEED_LIMIT = 5000;
 // The home page's Upcoming Events: the next few, never more than this.
 const HOME_LIMIT = 5;
-const TIME_ZONE = 'America/Chicago';
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -153,7 +153,7 @@ module.exports = {
       },
       monthShape(req, pieces) {
         const time = new Intl.DateTimeFormat(req.locale || 'en', {
-          timeZone: 'America/Chicago',
+          timeZone: timeZone(),
           timeStyle: 'short'
         });
         // A routine regular service links to the service times, not to its
@@ -201,7 +201,7 @@ module.exports = {
         const locale = req.locale || 'en';
         const part = options => new Intl.DateTimeFormat(locale, {
           ...options,
-          timeZone: TIME_ZONE
+          timeZone: timeZone()
         });
         const weekday = part({ weekday: 'short' });
         const day = part({ day: 'numeric' });

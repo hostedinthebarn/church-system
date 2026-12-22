@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { weekOf, weekFromStart, nextWeekStart, dueDate } from '../src/week.js';
-import { addDays, chicagoDate } from '../src/index.js';
+import { addDays, localDate, setTimeZone } from '../src/index.js';
 import { parseDate, toInstant } from '../src/dates.js';
 
 test('a mid-week instant lands in Monday to Sunday', () => {
@@ -76,7 +76,7 @@ test('date helpers', () => {
   assert.equal(addDays('2026-02-27', 2), '2026-03-01');
   assert.equal(addDays('2026-03-01', -1), '2026-02-28');
   assert.equal(parseDate('2026-11-09'), Date.UTC(2026, 10, 9));
-  assert.equal(chicagoDate('2026-11-10T03:00:00Z'), '2026-11-09');
+  assert.equal(localDate('2026-11-10T03:00:00Z'), '2026-11-09');
 });
 
 test('day due: weekday names resolve to dates in that week', () => {
@@ -96,4 +96,18 @@ test('day due: no day means no due date; a bad day is an error', () => {
   assert.equal(dueDate('2026-11-09', undefined), null);
   assert.throws(() => dueDate('2026-11-09', 'someday'), /Not a weekday/);
   assert.throws(() => dueDate('2026-11-11', 'friday'), /Not a Monday/);
+});
+
+// LGC-103: another church's clock. Honolulu has no DST, so every week is
+// exactly seven days, and Monday starts at 10:00 UTC.
+test('the week follows the configured zone (Honolulu)', () => {
+  setTimeZone('Pacific/Honolulu');
+  try {
+    const week = weekOf('2026-11-09T09:59:59.999Z');
+    assert.equal(week.weekStart, '2026-11-02', 'still Sunday night in Honolulu');
+    assert.equal(weekOf('2026-11-09T10:00:00Z').startsAt.toISOString(), '2026-11-09T10:00:00.000Z');
+    assert.equal(localDate('2026-11-10T03:00:00Z'), '2026-11-09');
+  } finally {
+    setTimeZone('America/Chicago');
+  }
 });

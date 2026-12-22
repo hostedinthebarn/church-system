@@ -19,19 +19,6 @@ test('La Grange site config has what the generic templates read', () => {
 // that fixes it. A new file fails at once; a listed file that no longer
 // breaks it fails too, so it gets taken off the list. The list only shrinks.
 const KNOWN = {
-  // LGC-103: read site.timeZone instead.
-  timeZone: [
-    'lib/dates.js',
-    'lib/ical.js',
-    'lib/jsonld.js',
-    'lib/rules.js',
-    'modules/@apostrophecms/event/index.js',
-    'modules/church-calendar/index.js',
-    'modules/church-directory/index.js',
-    'packages/calendar-logic/src/dates.js',
-    'packages/tasks-logic/src/dates.js',
-    'packages/tasks-logic/src/week.js'
-  ],
   // LGC-103: the demo households' town belongs in the site folder.
   churchText: [
     'lib/demo-data.js',

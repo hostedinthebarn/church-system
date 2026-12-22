@@ -6,4 +6,5 @@ export { facebookAction } from './facebook.js';
 export {
   FIRST_YEAR, LAST_YEAR, buildMonth, monthBounds, monthFromQuery, monthKey, parseMonth, shiftMonth
 } from './month.js';
-export { TZ, localToInstant, instantToLocal } from './dates.js';
+export { localToInstant, instantToLocal, offsetMinutes, toMs } from './dates.js';
+export { setTimeZone, timeZone } from './zone.js';
