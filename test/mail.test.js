@@ -151,7 +151,7 @@ test('config: an unknown provider is an error', () => {
 test('Reply-To goes to Resend as reply_to, and only when given', async () => {
   const bodies = [];
   const sender = createResendSender({
-    apiKey: 'k',
+    apiKey: 're_secret',
     from: 'Church <office@example.org>',
     fetchImpl: async (url, init) => {
       bodies.push(JSON.parse(init.body));
