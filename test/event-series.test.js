@@ -119,3 +119,47 @@ test('dateProblem accepts only a real YYYY-MM-DD date', () => {
     assert.match(dateProblem(bad), /YYYY-MM-DD/);
   }
 });
+
+test('endProblem: the one rule for when an event may end (LGC-192)', () => {
+  const { endProblem } = require('../lib/event-series.js');
+  const ok = {
+    startDate: '2027-01-16',
+    startTime: '09:00:00',
+    endTime: '15:00:00',
+    dateType: 'single'
+  };
+  assert.equal(endProblem(ok), null);
+  assert.equal(endProblem({
+    ...ok,
+    startTime: '15:00',
+    endTime: '09:00'
+  }).field, 'endTime');
+  assert.equal(endProblem({
+    ...ok,
+    endTime: '09:00:00'
+  }).field, 'endTime');
+  assert.equal(endProblem({
+    ...ok,
+    startTime: '09:00 AM',
+    endTime: '08:00 AM'
+  }).field, 'endTime');
+  assert.equal(endProblem({
+    ...ok,
+    allDay: true,
+    startTime: null,
+    endTime: null
+  }), null);
+  assert.equal(endProblem({
+    ...ok,
+    dateType: 'consecutive',
+    endDate: '2027-01-17',
+    startTime: '15:00',
+    endTime: '09:00'
+  }), null);
+  assert.equal(endProblem({
+    ...ok,
+    dateType: 'consecutive',
+    endDate: '2027-01-15'
+  }).field, 'endDate');
+  assert.equal(endProblem({ startDate: undefined }), null);
+});

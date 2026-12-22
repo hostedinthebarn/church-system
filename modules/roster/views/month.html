@@ -20,13 +20,25 @@
       {% else %}<span class="chip">{{ __t('church:rosterStatusDraft') }}</span> {{ __t('church:rosterDraftHelp') }}{% endif %}
     </p>
 
+    {% if data.refusal %}
+      <section class="notice-box has-warnings" role="alert" aria-labelledby="refusal-heading" data-roster-refusal tabindex="-1" id="refusal">
+        <h2 id="refusal-heading">{{ __t('church:rosterRefusedHeading') }}</h2>
+        <ul>{% for text in data.refusal.texts %}<li>{{ text }}</li>{% endfor %}</ul>
+        <p>{{ __t('church:rosterRefusedHelp') }}</p>
+        {% if data.refusal.reasonMissing %}<p class="field-error" id="override-error"><span aria-hidden="true">⚠</span> {{ __t('church:rosterOverrideNeeded') }}</p>{% endif %}
+        <label for="override-reason">{{ __t('church:rosterOverrideReason') }}</label>
+        <textarea id="override-reason" name="overrideReason" form="roster-form" rows="2" required aria-required="true"{% if data.refusal.reasonMissing %} aria-invalid="true" aria-describedby="override-error"{% endif %}>{{ data.refusal.reason }}</textarea>
+        <p><button type="submit" class="btn" form="roster-form" name="override" formaction="{{ data.prefix }}/roster/{{ data.month }}/{{ data.refusal.action }}">{{ __t('church:rosterOverrideButtonPublish' if data.refusal.action == 'publish' else 'church:rosterOverrideButtonSwap') }}</button></p>
+      </section>
+    {% endif %}
+
     <section aria-labelledby="warnings-heading" class="notice-box{% if data.warnings | length %} has-warnings{% endif %}">
       <h2 id="warnings-heading">{{ __t('church:rosterWarnings') }}</h2>
       {% if data.warnings | length %}
         <details{% if data.warnings | length <= 5 %} open{% endif %}>
           <summary>{{ __t('church:rosterWarningCount', { count: data.warnings | length }) }}</summary>
           <ul data-roster-warnings>
-            {% for warning in data.warnings %}<li data-warning="{{ warning.type }}">{{ warning.message }}</li>{% endfor %}
+            {% for warning in data.warnings %}<li data-warning="{{ warning.type }}"><span class="chip warn">{{ __t('church:rosterWarnLabel') }}</span> {{ warning.message }}</li>{% endfor %}
           </ul>
         </details>
       {% else %}
@@ -48,7 +60,7 @@
                   <select name="{{ slot.field }}">
                     <option value="">{{ __t('church:rosterUnfilled') }}</option>
                     {% for choice in slot.choices %}
-                      <option value="{{ choice.id }}"{% if choice.id == slot.chosen %} selected{% endif %}>{{ choice.name }}</option>
+                      <option value="{{ choice.id }}"{% if choice.id == slot.chosen %} selected{% endif %}>{{ choice.name }}{% if choice.leads %} ({{ __t('church:rosterLeadsPrayer') }}){% endif %}</option>
                     {% endfor %}
                   </select>
                 </label>
@@ -67,6 +79,44 @@
         {% endif %}
       </div>
     </form>
+
+    {% if data.fillInForms | length or data.fillIns | length %}
+      <section aria-labelledby="fillin-heading" data-roster-fillins>
+        <h2 id="fillin-heading">{{ __t('church:rosterFillInHeading') }}</h2>
+        <p>{{ __t('church:rosterFillInHelp') }}</p>
+        {% for item in data.fillIns %}
+          <form method="post" action="{{ data.prefix }}/roster/{{ data.month }}/fillin/remove" class="form-actions">
+            <input type="hidden" name="role" value="{{ item.role }}">
+            <input type="hidden" name="date" value="{{ item.date }}">
+            <input type="hidden" name="person" value="{{ item.person }}">
+            <span>{{ item.roleName }}, {{ item.date | churchDate('short', data.locale) }}: {{ item.name }}</span>
+            <button type="submit" class="btn ghost">{{ __t('church:rosterFillInRemove') }}<span class="visually-hidden"> {{ item.name }}, {{ item.date | churchDate('short', data.locale) }}</span></button>
+          </form>
+        {% endfor %}
+        {% for form in data.fillInForms %}
+          <form method="post" action="{{ data.prefix }}/roster/{{ data.month }}/fillin" class="form-actions">
+            <input type="hidden" name="role" value="{{ form.role }}">
+            <input type="hidden" name="date" value="{{ form.date }}">
+            {% if form.choices | length %}
+              <label>{{ form.roleName }}, {{ form.date | churchDate('short', data.locale) }}: {{ __t('church:rosterFillInPick') }}
+                <select name="person">{% for choice in form.choices %}<option value="{{ choice.id }}">{{ choice.name }}</option>{% endfor %}</select>
+              </label>
+              <button type="submit" class="btn ghost">{{ __t('church:rosterFillInAdd') }}</button>
+            {% else %}
+              <p>{{ form.roleName }}, {{ form.date | churchDate('short', data.locale) }}: {{ __t('church:rosterFillInNone') }}</p>
+            {% endif %}
+          </form>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if data.sets | length %}
+      <section aria-labelledby="sets-heading" data-roster-sets>
+        <h2 id="sets-heading">{{ __t('church:rosterSetsHeading') }}</h2>
+        <p>{{ __t('church:rosterSetsHelp') }}</p>
+        <ul>{% for set in data.sets %}<li>{{ set.names }}{% if set.roles %} ({{ set.roles }}){% endif %}</li>{% endfor %}</ul>
+      </section>
+    {% endif %}
 
     <section aria-labelledby="away-heading">
       <h2 id="away-heading">{{ __t('church:rosterAwayHeading') }}</h2>
