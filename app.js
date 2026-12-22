@@ -9,6 +9,12 @@ if (!sessionSecret && process.env.NODE_ENV === 'production') {
 // MongoDB comes from APOS_MONGODB_URI (Apostrophe reads it itself); there is
 // no other database option in this project.
 require('apostrophe')({
+  // The project root is this file's folder, whoever loads it. Without this
+  // Apostrophe uses the entry script's folder, so e2e/seed-admin.js (which
+  // requires this file) found no project modules: harmless until the first
+  // project page type (LGC-140), then the admin was never made and every
+  // signed-in browser test timed out.
+  root: module,
   shortName: 'church-system',
   modules: {
     '@apostrophecms/express': {
@@ -50,6 +56,9 @@ require('apostrophe')({
         }, {
           name: '@apostrophecms/event-page',
           label: 'Events'
+        }, {
+          name: 'content-page',
+          label: 'Content page'
         } ]
       }
     },
@@ -71,6 +80,13 @@ require('apostrophe')({
     },
     'church-site': { options: { site } },
     theme: {},
+    'content-page': {},
+    'church-section-widget': {},
+    'church-columns-widget': {},
+    'church-image-widget': {},
+    'church-image-text-widget': {},
+    'church-button-widget': {},
+    'church-divider-widget': {},
     'church-signin': {},
     'church-audit': {},
     'church-demo': {},
