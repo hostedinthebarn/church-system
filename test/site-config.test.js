@@ -50,6 +50,7 @@ function siteValues(site) {
     giveUrl: site.giveUrl,
     podcastUrl: site.podcastUrl,
     mailchimpUrl: site.mailchimpUrl,
+    contactFormTo: site.contactForm && site.contactForm.to,
     currentSiteHost: site.currentSiteUrl &&
       new URL(site.currentSiteUrl).hostname.replace(/^www\./, ''),
     tagline: site.bulletin && site.bulletin.tagline

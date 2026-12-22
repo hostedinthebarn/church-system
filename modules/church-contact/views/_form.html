@@ -1,0 +1,60 @@
+{# The contact form (LGC-190), shared by /contact and the content-page block.
+   `contact`: formData() plus, after a post, state, errors and values.
+   `formId`: unique on the page. Works with no JavaScript. #}
+{% macro problem(field, code) -%}
+  {%- if field == 'name' and code == 'required' -%}{{ __t('church:contactError_name_required') }}
+  {%- elif field == 'name' -%}{{ __t('church:contactError_name_tooLong') }}
+  {%- elif field == 'email' and code == 'required' -%}{{ __t('church:contactError_email_required') }}
+  {%- elif field == 'email' -%}{{ __t('church:contactError_email_invalid') }}
+  {%- elif field == 'message' and code == 'required' -%}{{ __t('church:contactError_message_required') }}
+  {%- else -%}{{ __t('church:contactError_message_tooLong') }}{%- endif -%}
+{%- endmacro %}
+{% set c = contact %}
+{% set e = c.errors or {} %}
+{% set v = c.values or {} %}
+<div class="contact-form" id="{{ formId }}">
+  {% if c.state == 'sent' %}
+    <p role="status" class="contact-result" tabindex="-1" autofocus>{{ __t('church:contactSent') }}</p>
+  {% else %}
+    {% if c.state == 'invalid' %}
+      <div role="alert" class="contact-result" tabindex="-1" autofocus>
+        <p>{{ __t('church:contactInvalid') }}</p>
+        <ul>
+          {% for key in ['name', 'email', 'message'] %}{% if e[key] %}
+            <li><a href="#{{ formId }}-{{ key }}">{{ problem(key, e[key]) }}</a></li>
+          {% endif %}{% endfor %}
+        </ul>
+      </div>
+    {% elif c.state == 'limited' %}
+      <p role="alert" class="contact-result" tabindex="-1" autofocus>{{ __t('church:contactLimited') }}</p>
+    {% elif c.state == 'failed' %}
+      <p role="alert" class="contact-result" tabindex="-1" autofocus>{% if c.phone %}{{ __t('church:contactFailedPhone', { phone: c.phone }) }}{% else %}{{ __t('church:contactFailed') }}{% endif %}</p>
+    {% endif %}
+    <form method="post" action="{{ c.action }}" novalidate>
+      <input type="hidden" name="token" value="{{ c.token }}">
+      <p class="contact-field">
+        <label for="{{ formId }}-name">{{ __t('church:contactName') }}</label>
+        <input id="{{ formId }}-name" name="name" type="text" autocomplete="name" required maxlength="{{ c.maxName }}" value="{{ v.name or '' }}"{% if e.name %} aria-invalid="true" aria-describedby="{{ formId }}-name-error"{% endif %}>
+        {% if e.name %}<span class="contact-error" id="{{ formId }}-name-error">{{ problem('name', e.name) }}</span>{% endif %}
+      </p>
+      <p class="contact-field">
+        <label for="{{ formId }}-email">{{ __t('church:contactEmail') }}</label>
+        <input id="{{ formId }}-email" name="email" type="email" autocomplete="email" required value="{{ v.email or '' }}"{% if e.email %} aria-invalid="true" aria-describedby="{{ formId }}-email-error"{% endif %}>
+        {% if e.email %}<span class="contact-error" id="{{ formId }}-email-error">{{ problem('email', e.email) }}</span>{% endif %}
+      </p>
+      <p class="contact-field">
+        <label for="{{ formId }}-message">{{ __t('church:contactMessage') }}</label>
+        <textarea id="{{ formId }}-message" name="message" rows="6" required maxlength="{{ c.maxMessage }}" aria-describedby="{{ formId }}-message-help{% if e.message %} {{ formId }}-message-error{% endif %}"{% if e.message %} aria-invalid="true"{% endif %}>{{ v.message or '' }}</textarea>
+        <span class="contact-help" id="{{ formId }}-message-help">{{ __t('church:contactMessageHelp', { max: c.maxMessage }) }}</span>
+        {% if e.message %}<span class="contact-error" id="{{ formId }}-message-error">{{ problem('message', e.message) }}</span>{% endif %}
+      </p>
+      {# People never see or fill this; a bot that fills it is ignored. #}
+      <p class="contact-trap" aria-hidden="true">
+        <label for="{{ formId }}-website">{{ __t('church:contactTrapLabel') }}</label>
+        <input id="{{ formId }}-website" name="website" type="text" tabindex="-1" autocomplete="off">
+      </p>
+      <button type="submit" class="btn">{{ __t('church:contactSubmit') }}</button>
+      <p class="contact-privacy">{{ __t('church:contactPrivacy') }}</p>
+    </form>
+  {% endif %}
+</div>

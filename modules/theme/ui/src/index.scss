@@ -1727,3 +1727,17 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 }
 
 .signup-block h2 { margin-top: 0; }
+
+// The contact form (LGC-190): full-width fields, a visible error per field,
+// and the bot trap moved off screen (never display:none, which some bots skip).
+.contact-form form { max-width: 40rem; }
+.contact-field { display: flex; flex-direction: column; gap: 0.3rem; margin: 0 0 1rem; }
+.contact-field input,
+.contact-field textarea { width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: 0.5rem 0.65rem; font: inherit; border: 1px solid #6b6b6b; border-radius: 4px; }
+.contact-field [aria-invalid="true"] { border: 2px solid #b00020; }
+.contact-error { color: #b00020; font-weight: 600; }
+.contact-help,
+.contact-privacy { font-size: 0.9em; color: #4a4a4a; }
+.contact-result { padding: 0.75rem 1rem; border-left: 4px solid var(--church-accent); background: var(--church-panel); }
+.contact-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.contact-block { max-width: 70rem; margin: 0 auto; padding: 2rem 1rem; }
