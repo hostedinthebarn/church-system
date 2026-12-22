@@ -1,5 +1,6 @@
 // The same rules on another church's clock (LGC-103): New York keeps DST on
 // Chicago's dates an hour ahead; Honolulu has no DST at all.
+import './clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { localToInstant, instantToLocal, offsetMinutes } from '../src/dates.js';

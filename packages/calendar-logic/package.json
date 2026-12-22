@@ -8,6 +8,6 @@
   "main": "src/index.js",
   "engines": { "node": ">=22.8" },
   "scripts": {
-    "test": "node --import ./test/clock.js --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'test/*.test.js'"
+    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 'test/*.test.js'"
   }
 }
