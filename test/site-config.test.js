@@ -26,7 +26,6 @@ const KNOWN = {
     'lib/jsonld.js',
     'lib/rules.js',
     'modules/@apostrophecms/event/index.js',
-    'modules/church-calendar/index.js',
     'modules/church-directory/index.js',
     'packages/calendar-logic/src/dates.js',
     'packages/tasks-logic/src/dates.js',
