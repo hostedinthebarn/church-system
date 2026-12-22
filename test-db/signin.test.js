@@ -216,3 +216,29 @@ test('another sign-in address signs the same person in, and no address can belon
     otherSigninEmails: 'main.address@example.com'
   }), /already belongs/);
 });
+
+// LGC-195: the old site's /directory is sent on with a 301, before any page
+// runs; a signed-out visitor then gets the usual sign-in redirect and no
+// member data.
+test('the old /directory sends a signed-out visitor to sign in, showing no member data', async () => {
+  const first = await apos.http.get('/directory/?from=old', {
+    fullResponse: true,
+    originalResponse: true,
+    redirect: 'manual'
+  });
+  assert.equal(first.status, 301);
+  assert.equal(first.headers.get('location'), '/members/directory?from=old');
+  assert.equal(first.headers.get('cache-control'), 'no-store');
+  const second = await apos.http.get('/members/directory?from=old', {
+    fullResponse: true,
+    originalResponse: true,
+    redirect: 'manual'
+  });
+  assert.equal(second.status, 302);
+  assert.match(second.headers.get('location'), /\/sign-in/);
+  const body = await second.text();
+  const households = await apos.doc.db.find({ type: 'household' }).project({ title: 1 }).limit(20).toArray();
+  for (const h of households) {
+    assert.ok(!h.title || !body.includes(h.title), `no household name: ${h.title}`);
+  }
+});
