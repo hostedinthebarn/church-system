@@ -1,0 +1,13 @@
+{% extends data.outerLayout %}
+
+{% block title %}{{ __t('church:contactTitle') }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="church-main">
+    <h1>{{ __t('church:contactTitle') }}</h1>
+    {% if not data.contact.state %}<p>{{ __t('church:contactIntro') }}</p>{% endif %}
+    {% set contact = data.contact %}
+    {% set formId = 'contact' %}
+    {% include "church-contact:_form.html" %}
+  </main>
+{% endblock %}
