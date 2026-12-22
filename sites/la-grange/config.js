@@ -12,7 +12,12 @@ module.exports = {
   timeZone: 'America/Chicago',
   // The PDF's adults' birthdays: Brynna has not said yet (2026-11-12). Set
   // adultBirthdaysInPdf to false to leave them out.
-  directory: { adultBirthdaysInPdf: true },
+  directory: {
+    adultBirthdaysInPdf: true,
+    // Uploaded directory photos (LGC-127): the largest file accepted, and the
+    // longest edge it is shrunk to.
+    photo: { maxUploadBytes: 10 * 1024 * 1024, maxEdge: 1600 }
+  },
   // From the church's own site (lagrangecoc.com/location and the home page),
   // read 2026-11-13. Display only: nothing sends mail to this address.
   serviceTimes: [
@@ -34,6 +39,16 @@ module.exports = {
   // The church's existing email sign-up (a link out; the list itself is part of
   // the go-live email decision, not the POC).
   currentSiteUrl: 'https://www.lagrangecoc.com',
+  // Old addresses on that site, sent on with a 301 once this site replaces it
+  // (LGC-195; LGC-142 adds the rest of the old pages). /directory was a
+  // page behind a sign-in; the members directory replaces it, and signed-out
+  // visitors are sent from there to sign in. Paths on this site only.
+  legacyRedirects: [
+    {
+      from: '/directory',
+      to: '/members/directory'
+    }
+  ],
   // The church's sermon podcast on Apple Podcasts (podcast.md, checked 2026-08-11).
   // Read from the legacy page's own links on 2026-11-27 (LGC-100).
   social: {

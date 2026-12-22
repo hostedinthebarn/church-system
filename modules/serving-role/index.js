@@ -10,13 +10,55 @@ const KEY_RE = /^[a-z][A-Za-z0-9]*$/;
 
 // The starting set, from today's List of Servers (poc-demo-data-and-roster).
 const DEFAULT_ROLES = [
-  { roleKey: 'communion', title: 'Lord\'s Supper', slots: 4, period: 'monthly', order: 10 },
-  { roleKey: 'trays', title: 'Communion Trays', slots: 1, period: 'monthly', order: 20 },
-  { roleKey: 'announcements', title: 'Announcements', slots: 1, period: 'weekly', order: 30 },
-  { roleKey: 'openingPrayer', title: 'Opening Prayer', slots: 1, period: 'weekly', order: 40 },
-  { roleKey: 'songLeader', title: 'Song Leader', slots: 1, period: 'weekly', order: 50 },
-  { roleKey: 'closingPrayer', title: 'Closing Prayer', slots: 1, period: 'weekly', order: 60 },
-  { roleKey: 'greeters', title: 'Greeters', slots: 2, period: 'weekly', order: 70 }
+  {
+    roleKey: 'communion',
+    title: 'Lord\'s Supper',
+    slots: 4,
+    period: 'monthly',
+    order: 10
+  },
+  {
+    roleKey: 'trays',
+    title: 'Communion Trays',
+    slots: 1,
+    period: 'monthly',
+    order: 20
+  },
+  {
+    roleKey: 'announcements',
+    title: 'Announcements',
+    slots: 1,
+    period: 'weekly',
+    order: 30
+  },
+  {
+    roleKey: 'openingPrayer',
+    title: 'Opening Prayer',
+    slots: 1,
+    period: 'weekly',
+    order: 40
+  },
+  {
+    roleKey: 'songLeader',
+    title: 'Song Leader',
+    slots: 1,
+    period: 'weekly',
+    order: 50
+  },
+  {
+    roleKey: 'closingPrayer',
+    title: 'Closing Prayer',
+    slots: 1,
+    period: 'weekly',
+    order: 60
+  },
+  {
+    roleKey: 'greeters',
+    title: 'Greeters',
+    slots: 2,
+    period: 'weekly',
+    order: 70
+  }
 ];
 
 module.exports = {
@@ -69,6 +111,22 @@ module.exports = {
         label: 'Order on the roster',
         def: 100
       },
+      // The Lord's Supper table (LGC-175). A role with neither field set rotates
+      // as it always did.
+      prayersPerSunday: {
+        type: 'integer',
+        label: 'Prayers each Sunday',
+        help: 'Leave empty for most roles. The Lord\'s Supper has 3 (bread, cup and offering). Each Sunday, this many men who lead prayer must be able to serve.',
+        min: 1,
+        max: 10
+      },
+      maxNonPrayerLeaders: {
+        type: 'integer',
+        label: 'At most this many who don\'t lead prayer',
+        help: 'Leave empty for most roles. The Lord\'s Supper has 1. Mark who leads prayer on the serving group first.',
+        min: 0,
+        max: 20
+      },
       _group: {
         type: 'relationship',
         label: 'Serving group (who is eligible)',
@@ -79,7 +137,7 @@ module.exports = {
     group: {
       basics: {
         label: 'Role',
-        fields: [ 'title', 'roleKey', 'slots', 'period', 'order', '_group' ]
+        fields: [ 'title', 'roleKey', 'slots', 'period', 'order', '_group', 'prayersPerSunday', 'maxNonPrayerLeaders' ]
       }
     }
   },

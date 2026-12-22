@@ -613,7 +613,8 @@
           class: 'evo-desc',
           text: e.description
         })
-        : null);
+        : null,
+      e.moreInfoUrl ? el('p', { text: `${t('evoMoreInfo')}: ${e.moreInfoUrl}` }) : null);
     const sendButton = el('button', {
       type: 'submit',
       class: 'btn',
@@ -945,6 +946,8 @@
       maxlength: '4000'
     });
     description.value = v.description || '';
+    // LGC-135: a full web address; the server checks it.
+    const moreInfoUrl = input('moreInfoUrl', 'url', v.moreInfoUrl || '', { maxlength: '2000' });
     const regular = input('regularService', 'checkbox', '', { checked: v.regularService });
     // Regular services are the office's; others never see the box.
     const regularBox = CAN.office
@@ -960,10 +963,11 @@
     const moreBox = el('div', { class: 'evo-more-box' },
       e && e.series ? null : field(t('evoEndDate'), endDate),
       field(t('evoDescription'), description),
+      field(t('evoMoreInfo'), moreInfoUrl, t('evoMoreInfoHelp')),
       field(t('evoAnnounceFrom'), announce, t('evoAnnounceHelp')),
       regularBox);
     regular.id = 'evo-regular';
-    const hasMore = Boolean(v.description || v.announceFrom || v.regularService || v.endDate > v.startDate);
+    const hasMore = Boolean(v.description || v.moreInfoUrl || v.announceFrom || v.regularService || v.endDate > v.startDate);
     moreBox.hidden = !hasMore;
     const toggle = el('button', {
       type: 'button',
@@ -1005,6 +1009,7 @@
           endTime: end.value,
           place: place.value,
           description: description.value,
+          moreInfoUrl: moreInfoUrl.value,
           publicEvent: form.querySelector('input[name="publicEvent"]:checked').value === 'yes',
           regularService: regular.checked,
           forGroup: forGroup.value,

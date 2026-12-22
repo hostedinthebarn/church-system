@@ -74,11 +74,11 @@ test.describe('anonymous', () => {
     await expect(page.getByText('646 E Hwy 71 Business, La Grange, TX 78945')).toBeVisible();
   });
 
-  test('the calendar and the events page mark up one-off events only', async ({ page }) => {
+  test('the calendar marks up one-off events only', async ({ page }) => {
     const months = [ ...new Set([ meal, singing, gospel ].map(monthOf)) ];
+    // /events redirects to the calendar now (LGC-141), so there is one list.
     for (const found of [
-      await eventsAcross(page, months),
-      await eventsAcross(page, [ '' ], '/events')
+      await eventsAcross(page, months)
     ]) {
       const names = found.map(e => e.name);
       expect(names).toEqual(expect.arrayContaining([ 'Fellowship meal', 'Singing night', 'Gospel meeting' ]));
@@ -103,7 +103,7 @@ test.describe('anonymous', () => {
   });
 
   test('an event page has one Event and a one-off event page is not a Church', async ({ page }) => {
-    await page.goto('/events');
+    await page.goto(`/calendar?month=${monthOf(meal)}`);
     await page.getByRole('link', { name: 'Fellowship meal' }).first().click();
     const list = await blocks(page);
     expect(list).toHaveLength(1);

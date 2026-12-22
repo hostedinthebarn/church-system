@@ -4,6 +4,14 @@
 {# Replaces the stock page of @apostrophecms/event-page (LGC-41). #}
 {% block structuredData %}{{ apos.modules['church-site'].eventJsonLd(data, [ data.piece ]) }}{% endblock %}
 
+{# A routine regular service (LGC-121) is one of ~150 near-identical pages a
+   year: kept out of search, links still followed, and pointed at the home
+   page, where the service times are. #}
+{% block pageHead %}{% if apos.event.isRoutineService(data.piece) %}
+  <meta name="robots" content="noindex, follow">
+  <link rel="canonical" href="{{ data.origin }}{{ data.prefix }}/">
+{% endif %}{% endblock %}
+
 {% block main %}
   <main id="main" class="church-main">
     {% set status = data.piece.status %}
@@ -30,6 +38,8 @@
     {% if data.piece.description %}
       <p>{{ data.piece.description }}</p>
     {% endif %}
+    {% set moreInfo = apos.event.moreInfoLink(data.piece, data.origin) %}
+    {% include "church-site:_more-info.html" %}
     {% if status != 'cancelled' %}
       <p><a class="church-button" href="{{ apos.event.googleCalendarUrl(data.piece) }}" rel="noopener" target="_blank">{{ __t('church:eventAddToGoogle') }}</a></p>
     {% endif %}

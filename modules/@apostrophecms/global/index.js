@@ -75,6 +75,12 @@ module.exports = {
         help: 'church:settingsSocialHelp',
         group: 'details'
       },
+      podcastUrl: {
+        type: 'url',
+        label: 'church:settingsPodcastUrl',
+        help: 'church:settingsSocialHelp',
+        group: 'details'
+      },
       logo: {
         type: 'attachment',
         label: 'Logo',
@@ -90,7 +96,7 @@ module.exports = {
     group: {
       details: {
         label: 'church:settingsDetails',
-        fields: [ 'serviceTimes', 'address', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl' ]
+        fields: [ 'serviceTimes', 'address', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl', 'podcastUrl' ]
       }
     }
   }

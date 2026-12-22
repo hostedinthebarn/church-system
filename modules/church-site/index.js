@@ -5,6 +5,7 @@ const path = require('node:path');
 const { promisify } = require('node:util');
 const fonts = require('../../lib/fonts.js');
 const jsonld = require('../../lib/jsonld.js');
+const { buildRedirects, redirectFor } = require('../../lib/legacy-redirects.js');
 
 const MIME = {
   png: 'image/png',
@@ -71,13 +72,13 @@ module.exports = {
           mailchimpUrl: set.mailchimpUrl || site.mailchimpUrl || '',
           // The church's existing website, for what the POC hasn't ported.
           currentSiteUrl: site.currentSiteUrl || '',
-          podcastUrl: site.podcastUrl || '',
+          podcastUrl: set.podcastUrl || site.podcastUrl || '',
           // Follow-us links: set in the site settings, else the site's config.
           social: [
             { key: 'facebook', url: set.facebookUrl || (site.social && site.social.facebook) || '' },
             { key: 'instagram', url: set.instagramUrl || (site.social && site.social.instagram) || '' },
             { key: 'youtube', url: set.youtubeUrl || (site.social && site.social.youtube) || '' },
-            { key: 'podcast', url: site.podcastUrl || '' }
+            { key: 'podcast', url: set.podcastUrl || site.podcastUrl || '' }
           ].filter(item => item.url)
         };
       },
@@ -182,7 +183,22 @@ module.exports = {
     };
   },
   middleware(self) {
+    const redirects = buildRedirects(self.options.site && self.options.site.legacyRedirects);
     return {
+      // Old addresses from the church's previous site (LGC-195), answered
+      // before anything else runs, so no page or member data is reached.
+      // no-store, so a changed target isn't stuck in visitors' browsers.
+      legacyRedirects(req, res, next) {
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          return next();
+        }
+        const to = redirectFor(req.originalUrl || req.url, redirects);
+        if (!to) {
+          return next();
+        }
+        res.set('Cache-Control', 'no-store');
+        return res.redirect(301, to);
+      },
       // The POC must never be indexed, whatever the page or file.
       noindex(req, res, next) {
         res.set('X-Robots-Tag', 'noindex, nofollow');

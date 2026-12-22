@@ -37,7 +37,10 @@ test.describe('phone, signed out', () => {
 
   for (const width of [ 320, 390 ]) {
     test(`the header fits at ${width} px: logo and menu button, no horizontal scroll`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
+      await page.setViewportSize({
+        width,
+        height: 800
+      });
       await page.goto('/');
       const menu = await page.getByRole('button', { name: 'Menu' }).boundingBox();
       expect(menu.x + menu.width).toBeLessThanOrEqual(width);
@@ -95,7 +98,10 @@ test.describe('phone, signed out', () => {
 });
 
 test('parity with the current site (LGC-100): four quick links, full mission, Be Together band', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({
+    width: 1280,
+    height: 900
+  });
   await page.goto('/');
   const quick = page.locator('.home-quick a');
   await expect(quick).toHaveText([ /Location & Times/, /iTunes Podcast/, /Calendar/, /Send a message/ ]);
@@ -123,7 +129,10 @@ test('parity with the current site (LGC-100): four quick links, full mission, Be
 });
 
 test('follow-us icons: header on wide screens, footer always (LGC-100)', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({
+    width: 1440,
+    height: 900
+  });
   await page.goto('/');
   await expect(page.locator('.header-social a')).toHaveCount(4);
   await expect(page.locator('.header-social a').first()).toBeVisible();
@@ -133,13 +142,29 @@ test('follow-us icons: header on wide screens, footer always (LGC-100)', async (
   const signIn = await page.locator('.site-header-actions .church-signin').boundingBox();
   expect(Math.abs((give.y + give.height / 2) - (signIn.y + signIn.height / 2))).toBeLessThan(12);
   await noAxeViolations(page);
-  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setViewportSize({
+    width: 390,
+    height: 800
+  });
   await expect(page.locator('.header-social')).toBeHidden();
   await expect(page.locator('footer .footer-social a').first()).toBeVisible();
 });
 
+test('other public pages end with the site footer, links from settings (LGC-194)', async ({ page }) => {
+  await page.goto('/calendar');
+  const footer = page.getByRole('contentinfo');
+  await expect(footer.locator('.footer-social a')).toHaveText([ /Facebook/, /Instagram/, /YouTube/, /Apple Podcasts/ ]);
+  await expect(footer.getByRole('link', { name: /Apple Podcasts/ })).toHaveAttribute('href', site.podcastUrl);
+  await expect(footer.getByRole('link', { name: 'Give' })).toHaveAttribute('href', site.giveUrl);
+  await expect(footer.getByRole('link', { name: site.contact.email })).toBeVisible();
+  await noAxeViolations(page);
+});
+
 test('the floating header slides away on scroll and returns at the top (LGC-100)', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.setViewportSize({
+    width: 1280,
+    height: 700
+  });
   await page.goto('/');
   const header = page.locator('.site-header.is-overlay');
   await expect(header).toHaveClass(/js-float/);
@@ -159,7 +184,10 @@ test('the floating header slides away on scroll and returns at the top (LGC-100)
 });
 
 test('the option 1 look: wave and icons are decoration, Latest Message has its art panel (LGC-83)', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.setViewportSize({
+    width: 1280,
+    height: 900
+  });
   await page.goto('/');
   await expect(page.locator('.home-wave')).toHaveAttribute('aria-hidden', 'true');
   const icons = page.locator('.home-quick svg');
@@ -244,7 +272,13 @@ test.describe('signed in', () => {
 });
 
 test.describe('the office at desktop width', () => {
-  test.use({ storageState: auth('office'), viewport: { width: 1280, height: 800 } });
+  test.use({
+    storageState: auth('office'),
+    viewport: {
+      width: 1280,
+      height: 800
+    }
+  });
   test('the toolbar is two rows: the members pages, then the office', async ({ page }) => {
     await page.goto('/members/directory');
     const rows = page.locator('.member-toolbar .member-toolbar-inner');
@@ -262,7 +296,10 @@ test.describe('the office at desktop width', () => {
 // full width, so the menu stays on one line on a desktop.
 test('an inner page has the full-width band header with the menu on one line', async ({ page }) => {
   for (const width of [ 1100, 1440 ]) {
-    await page.setViewportSize({ width, height: 900 });
+    await page.setViewportSize({
+      width,
+      height: 900
+    });
     await page.goto('/calendar');
     const header = page.locator('.site-header');
     await expect(header).toHaveClass(/is-band/);
@@ -286,7 +323,10 @@ test.describe('signed in as the office', () => {
 
   // LGC-117: the floating header covered the members' toolbar on the home page.
   test('the members\' toolbar is visible and clickable on the home page', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.setViewportSize({
+      width: 1280,
+      height: 900
+    });
     await page.goto('/');
     await expect(page.locator('.site-header')).not.toHaveClass(/is-overlay/);
     const link = page.locator('.member-toolbar').getByRole('link', { name: 'This week\'s bulletin' });
@@ -295,4 +335,9 @@ test.describe('signed in as the office', () => {
     const hit = await page.evaluate(([ x, y ]) => document.elementFromPoint(x, y)?.closest('a')?.textContent?.trim(), [ b.x + b.width / 2, b.y + b.height / 2 ]);
     expect(hit).toBe('This week\'s bulletin');
   });
+});
+
+test('the old Events page goes to the calendar (LGC-141)', async ({ page }) => {
+  await page.goto('/events');
+  await expect(page).toHaveURL(/\/calendar$/);
 });

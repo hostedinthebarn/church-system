@@ -28,6 +28,7 @@
         <ul class="plain">
           {% for person in hh.people %}
             <li class="person">
+              {% if person.photoUrl %}<img class="person-photo" src="{{ person.photoUrl }}" alt="{{ person.name }}" width="64" height="64">{% endif %}
               <span class="person-name">{{ person.name }}{% if person.deceased %} †{% endif %}</span>
               {% if person.firstName %}<span class="muted small">({{ person.firstName }})</span>{% endif %}
               {% if person.minor %}<span class="tag grey">{{ __t('church:child') }}</span>{% endif %}

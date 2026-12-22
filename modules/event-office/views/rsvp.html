@@ -12,6 +12,9 @@
     {% else %}
       <h1>{{ data.event.title }}</h1>
       <p class="rsvp-when">{{ data.event.when }}{% if data.event.place %}<br>{{ data.event.place }}{% endif %}</p>
+      {% if data.event.description %}<p class="rsvp-description">{{ data.event.description }}</p>{% endif %}
+      {% set moreInfo = data.event.moreInfo %}
+      {% include "church-site:_more-info.html" %}
       {% if data.saved %}
         <p class="rsvp-saved" role="status">{{ __t('church:rsvpThanksYes') if data.saved == 'yes' else __t('church:rsvpThanksNo') }}</p>
       {% endif %}

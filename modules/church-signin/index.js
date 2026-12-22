@@ -293,12 +293,14 @@ module.exports = {
             ...record,
             usedAt: null
           }),
-          // The code: one atomic step on the address's live sign-in.
-          consumeCode: async (email, codeHash, now) => {
+          // The code: one atomic step on the address's live sign-in. After
+          // maxTries wrong ones even the right code is refused.
+          consumeCode: async (email, codeHash, now, maxTries) => {
             const found = await self.tokens.findOneAndUpdate(
               {
                 email,
                 codeHash,
+                codeMisses: { $lt: maxTries },
                 usedAt: null,
                 expiresAt: { $gt: now }
               },
@@ -306,19 +308,16 @@ module.exports = {
             );
             return found && found.value !== undefined ? found.value : found;
           },
-          // A wrong code: count it, and end the sign-in at maxTries.
-          missCode: async (email, now, maxTries) => {
-            const live = {
+          // A wrong code: count it. Never ends the sign-in, so the emailed
+          // link still works.
+          missCode: (email, now) => self.tokens.updateMany(
+            {
               email,
               usedAt: null,
               expiresAt: { $gt: now }
-            };
-            await self.tokens.updateMany(live, { $inc: { codeMisses: 1 } });
-            await self.tokens.updateMany({
-              ...live,
-              codeMisses: { $gte: maxTries }
-            }, { $set: { usedAt: now } });
-          },
+            },
+            { $inc: { codeMisses: 1 } }
+          ),
           // One atomic step, so a link can't be spent twice.
           consumeToken: async (hash, now) => {
             const found = await self.tokens.findOneAndUpdate(

@@ -17,7 +17,7 @@
 // date the repeat rule gave an occurrence, kept when one is moved so the
 // top-up doesn't create it again.
 const {
-  firstOccurrences, ruleFor, instants, clock
+  firstOccurrences, ruleFor, instants, clock, dateProblem, endProblem
 } = require('../../../lib/event-series.js');
 const { googleCalendarUrl } = require('../../../lib/ical.js');
 const {
@@ -26,11 +26,12 @@ const {
 const { instantToLocal, localToInstant } = require('@church-system/calendar-logic');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
 const rules = require('../../../lib/rules.js');
+const { normalizeMoreInfoUrl, isOwnSite } = require('../../../lib/more-info.js');
 
 // What an editor may change on one or many occurrences. The date is only for
 // "this one only": moving every later occurrence is a different rule.
 const SERIES_FIELDS = [
-  'title', 'description', 'place', 'startTime', 'endTime', 'status',
+  'title', 'description', 'moreInfoUrl', 'place', 'startTime', 'endTime', 'status',
   'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup', 'rsvp'
 ];
 const ONE_ONLY_FIELDS = [ 'startDate', 'endDate', 'allDay' ];
@@ -53,6 +54,13 @@ module.exports = {
         place: {
           type: 'string',
           label: 'church:eventPlace'
+        },
+        // A web address for more detail (LGC-135). Checked on every save by
+        // lib/more-info.js: only full http(s) addresses are kept.
+        moreInfoUrl: {
+          type: 'string',
+          label: 'church:eventMoreInfo',
+          help: 'church:eventMoreInfoHelp'
         },
         // The group an event is for, a men's breakfast for the men's class
         // (LGC-123). The office can email the group about it from
@@ -240,7 +248,7 @@ module.exports = {
       group: {
         basics: {
           fields: [
-            'description', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
+            'description', 'moreInfoUrl', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
             'forGroup', 'rsvp', 'status', 'publicEvent', 'regularService'
           ]
         },
@@ -260,12 +268,43 @@ module.exports = {
   handlers(self) {
     return {
       beforeSave: {
+        // The "More information" link, however the event is saved (LGC-135).
+        checkMoreInfo(req, piece) {
+          try {
+            piece.moreInfoUrl = normalizeMoreInfoUrl(piece.moreInfoUrl);
+          } catch (error) {
+            throw self.apos.error('invalid', error.message, {
+              field: 'moreInfoUrl',
+              path: 'moreInfoUrl'
+            });
+          }
+        },
         syncVisibility(req, piece) {
           // The public flag is the one switch: a members-only event is
           // login-required, so anonymous visitors get a 404 for its page.
           piece.visibility = piece.publicEvent === false ? 'loginRequired' : 'public';
           if (!piece.ruleDate) {
             piece.ruleDate = piece.startDate;
+          }
+        },
+        // An event can't end before it starts, however it is saved: the admin
+        // editor, REST, MCP or code (LGC-192). The office screen has its own
+        // form check, from the same rule. An event already stored with a bad
+        // end can still be saved while its dates and times stay as they are,
+        // so an unrelated edit doesn't get stuck.
+        async refuseEndBeforeStart(req, piece) {
+          const problem = endProblem(piece);
+          if (!problem) {
+            return;
+          }
+          const stored = piece._id && await self.apos.doc.db.findOne({ _id: piece._id });
+          const same = stored && [ 'startDate', 'endDate', 'dateType', 'allDay', 'startTime', 'endTime' ]
+            .every(key => (stored[key] ?? '') === (piece[key] ?? ''));
+          if (!same) {
+            throw self.apos.error('invalid', problem.message, {
+              field: problem.field,
+              path: problem.field
+            });
           }
         },
         // A direct save of a series occurrence is a one-off unless the editor
@@ -317,6 +356,8 @@ module.exports = {
       beforeInsert: {
         // Replaces the stock handler: also records the rule on the parent.
         setGroupId(req, piece) {
+          // Runs before beforeSave, and ruleFor would throw a bare RangeError.
+          self.checkDates(piece);
           if (piece.dateType === 'repeat' && !piece.eventGroupId && piece.aposMode === 'draft') {
             piece.eventGroupId = self.apos.util.generateId();
             piece.seriesRule = JSON.stringify(ruleFor(piece));
@@ -420,7 +461,25 @@ module.exports = {
         return self.apos.launder.select(raw, [ 'this', 'following' ], null);
       },
       // Chicago wall-clock to UTC instants (replaces the stock method).
+      // Refuses, as `invalid` naming the field, a start (or, for several
+      // days, an end) that isn't a real YYYY-MM-DD date (LGC-191). Every way of
+      // saving ends here, so the admin, REST and both MCPs get the same answer
+      // and nothing is saved. A date is never guessed.
+      checkDates(piece) {
+        const fields = piece.dateType === 'consecutive' ? [ 'startDate', 'endDate' ] : [ 'startDate' ];
+        for (const field of fields) {
+          const problem = dateProblem(piece[field]);
+          if (problem) {
+            const label = field === 'startDate' ? 'The event\'s date' : 'The last day';
+            throw self.apos.error('invalid', `${label} ${problem}. Give it as YYYY-MM-DD, for example 2027-01-16.`, {
+              field,
+              path: field
+            });
+          }
+        }
+      },
       denormalizeDatesAndTimes(piece) {
+        self.checkDates(piece);
         if (piece.dateType !== 'consecutive') {
           piece.endDate = piece.startDate;
         }
@@ -579,6 +638,35 @@ module.exports = {
       // "Tue, Dec 15" (and the time, when the event is still on that day), for
       // the newest earlier start; '' when the event hasn't moved or is a
       // cancelled one. Chicago time, like whenText.
+      // The event's "More information" link for a page, or null (LGC-135).
+      // `external` is true unless it's on the site's own origin or the
+      // church's current site from config, so the template opens it in a new
+      // tab and says so. A stored value that fails the check shows nothing.
+      moreInfoLink(piece, origin) {
+        let href;
+        try {
+          href = normalizeMoreInfoUrl(piece && piece.moreInfoUrl);
+        } catch {
+          return null;
+        }
+        if (!href) {
+          return null;
+        }
+        const site = self.apos.modules['church-site'];
+        const current = site && site.options.site && site.options.site.currentSiteUrl;
+        return {
+          href,
+          external: !isOwnSite(href, [ origin, self.apos.baseUrl, current ])
+        };
+      },
+      // A regular service on its usual footing (LGC-121): about 150 a year,
+      // each with its own page, so search engines are told to skip them and
+      // visitors are sent to the service times instead. A cancelled or changed
+      // one is news, so it keeps its page, as its JSON-LD does (lib/jsonld.js).
+      isRoutineService(piece) {
+        return Boolean(piece && piece.regularService) &&
+          ![ 'cancelled', 'changed' ].includes(piece.status);
+      },
       movedFromText(piece, locale = 'en') {
         const list = piece.previousStartDates || [];
         const last = list[list.length - 1];
@@ -734,6 +822,7 @@ module.exports = {
           id: piece.aposDocId,
           title: piece.title,
           description: piece.description,
+          moreInfoUrl: piece.moreInfoUrl || '',
           place: piece.place,
           startsAt: piece.start.toISOString(),
           endsAt: piece.end.toISOString(),
@@ -788,6 +877,12 @@ module.exports = {
       },
       movedFromText(piece, locale) {
         return self.movedFromText(piece, locale);
+      },
+      moreInfoLink(piece, origin) {
+        return self.moreInfoLink(piece, origin);
+      },
+      isRoutineService(piece) {
+        return self.isRoutineService(piece);
       }
     };
   }

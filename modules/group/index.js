@@ -35,7 +35,20 @@ module.exports = {
       _members: {
         type: 'relationship',
         label: 'Members',
-        withType: 'person'
+        withType: 'person',
+        fields: {
+          add: {
+            // The Lord's Supper table (LGC-175). Only the office sets it, here, and only
+            // the office and the roster coordinator see it. It is never part of a
+            // member's own pages, the directory, the roster, the email or the print.
+            leadsPrayer: {
+              type: 'boolean',
+              label: 'Leads prayer at the table',
+              help: 'Serving groups only. Used by the Lord\'s Supper prayer rule.',
+              def: false
+            }
+          }
+        }
       },
       _leaders: {
         type: 'relationship',

@@ -29,7 +29,7 @@ module.exports = {
     // The record types that are audited.
     types: [
       'person', 'household', 'person-relationship', 'group', 'office-note', 'away-date',
-      'bulletin', 'bulletin-standing', 'serving-role', 'roster'
+      'bulletin', 'bulletin-standing', 'serving-role', 'serve-together', 'roster'
     ]
   },
   init(self) {
@@ -142,6 +142,48 @@ module.exports = {
           .sort({ at: -1 })
           .limit(Math.min(Number(limit) || 100, 500))
           .toArray();
+      },
+      // The office-wide audit page (LGC-95): filtered, newest first, one page
+      // at a time. `criteria` comes from lib/audit-filter.js. Office admins only.
+      async page(req, criteria, { page = 1, pageSize = 50 } = {}) {
+        if (!self.apos.permission.isAdmin(req)) {
+          throw self.apos.error('forbidden');
+        }
+        const total = await self.collection.countDocuments(criteria);
+        const pages = Math.max(1, Math.ceil(total / pageSize));
+        const current = Math.min(Math.max(1, page), pages);
+        const entries = await self.collection
+          .find(criteria)
+          .sort({ at: -1, _id: -1 })
+          .skip((current - 1) * pageSize)
+          .limit(pageSize)
+          .toArray();
+        return {
+          entries,
+          total,
+          pages,
+          page: current
+        };
+      },
+      // The people who have made changes, for the "who made the change" filter.
+      async editors(req) {
+        if (!self.apos.permission.isAdmin(req)) {
+          throw self.apos.error('forbidden');
+        }
+        const rows = await self.collection.aggregate([
+          { $match: { 'by._id': { $ne: null } } },
+          {
+            $group: {
+              _id: '$by._id',
+              title: { $last: '$by.title' }
+            }
+          },
+          { $sort: { title: 1 } }
+        ]).toArray();
+        return rows.map(row => ({
+          id: row._id,
+          title: row.title || row._id
+        }));
       },
       // A request to be forgotten (data model, "Leaving, and deletion"): the
       // trail keeps who, when and which record, but the old and new values for

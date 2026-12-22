@@ -1,0 +1,9 @@
+{% set w = data.widget %}
+{% set layout = w.layout or 'two' %}
+{% set count = { one: 1, two: 2, 'third-left': 2, 'third-right': 2, three: 3, four: 4 }[layout] or 2 %}
+<div class="church-columns church-columns--{{ layout }}">
+  <div class="church-column">{% area w, 'col1' %}</div>
+  {% if count >= 2 %}<div class="church-column">{% area w, 'col2' %}</div>{% endif %}
+  {% if count >= 3 %}<div class="church-column">{% area w, 'col3' %}</div>{% endif %}
+  {% if count >= 4 %}<div class="church-column">{% area w, 'col4' %}</div>{% endif %}
+</div>

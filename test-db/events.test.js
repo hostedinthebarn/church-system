@@ -715,3 +715,230 @@ test('the visitor text says where a moved event was, and nothing for a cancelled
   });
   assert.equal(event.movedFromText(await publishedOf(draft._id), 'en'), 'Sun, Jan 10, 10:00 AM');
 });
+
+// LGC-191: a bad date is refused as `invalid`, naming the field, and nothing is saved.
+const BAD_DATES = {
+  missing: undefined,
+  null: null,
+  empty: '',
+  impossible: '2027-02-31',
+  timestamp: '2027-01-16T10:00:00Z'
+};
+
+function invalidOn(field) {
+  return err => err.name === 'invalid' && err.data && err.data.field === field;
+}
+
+test('creating an event with a bad date is refused as invalid and saves nothing', async () => {
+  for (const [ kind, startDate ] of Object.entries(BAD_DATES)) {
+    const title = `Bad create ${kind}`;
+    await assert.rejects(event.insert(req, {
+      ...event.newInstance(),
+      ...base,
+      title,
+      startDate
+    }), invalidOn('startDate'), kind);
+    assert.equal(await apos.doc.db.countDocuments({ title }), 0, kind);
+  }
+});
+
+test('a bad date on a new repeating event is refused the same way', async () => {
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Bad series',
+    dateType: 'repeat',
+    repeatPattern: 'weekly',
+    repeatEnds: 'count',
+    repeatCount: 3,
+    startDate: '2027-02-31'
+  }), invalidOn('startDate'));
+  assert.equal(await apos.doc.db.countDocuments({ title: 'Bad series' }), 0);
+});
+
+test('a bad last day on a several-day event names endDate', async () => {
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Bad last day',
+    dateType: 'consecutive',
+    endDate: '2027-13-01'
+  }), invalidOn('endDate'));
+});
+
+test('updating an event to a bad date is refused and the stored date stays', async () => {
+  const piece = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Keeps its date'
+  });
+  for (const [ kind, startDate ] of Object.entries(BAD_DATES)) {
+    await assert.rejects(event.update(req, {
+      ...piece,
+      startDate
+    }), invalidOn('startDate'), kind);
+  }
+  const stored = await apos.doc.db.findOne({ _id: piece._id });
+  assert.equal(stored.startDate, '2027-01-03');
+  assert.equal(stored.start.toISOString(), '2027-01-03T16:00:00.000Z');
+});
+
+test('a good date still saves, and so does a series', async () => {
+  const one = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Good date',
+    startDate: '2027-01-16'
+  });
+  assert.equal(one.startDate, '2027-01-16');
+  const parent = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Good series',
+    dateType: 'repeat',
+    repeatPattern: 'weekly',
+    repeatEnds: 'count',
+    repeatCount: 3
+  });
+  assert.ok(parent.eventGroupId);
+  const rows = await apos.doc.db.find({
+    type: '@apostrophecms/event',
+    aposMode: 'draft',
+    eventGroupId: parent.eventGroupId
+  }).toArray();
+  assert.equal(rows.length, 3);
+});
+
+test('an event can\'t end before it starts, however it is saved (LGC-192)', async () => {
+  const bad = {
+    ...event.newInstance(),
+    ...base,
+    title: 'Backwards',
+    startTime: '15:00:00',
+    endTime: '09:00:00'
+  };
+  await assert.rejects(event.insert(req, bad), error => error.name === 'invalid' && /end time/.test(error.data.message || error.message));
+  // Same time for both follows the office screen: refused.
+  await assert.rejects(event.insert(req, {
+    ...bad,
+    endTime: '15:00:00'
+  }), /end time/);
+  // Update: a good event moved to end before it starts.
+  const good = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Fine'
+  });
+  good.endTime = '09:30:00';
+  assert.equal(good.startTime, '10:00:00');
+  await assert.rejects(event.update(req, good), /end time/);
+  // Multi-day with the last day before the first.
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Camp',
+    dateType: 'consecutive',
+    endDate: '2027-01-01'
+  }), /last day/);
+});
+
+test('multi-day, all-day and series events still save (LGC-192)', async () => {
+  // Multi-day: the end time may be earlier than the start time on a later day.
+  const camp = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Camp',
+    dateType: 'consecutive',
+    endDate: '2027-01-05',
+    endTime: '09:00:00',
+    startTime: '15:00:00'
+  });
+  assert.equal(camp.endDate, '2027-01-05');
+  const allDay = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Day',
+    allDay: true,
+    startTime: null,
+    endTime: null
+  });
+  assert.equal(allDay.allDay, true);
+  const series = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Series',
+    dateType: 'repeat',
+    repeatPattern: 'weekly',
+    repeatEnds: 'count',
+    repeatCount: 3
+  });
+  assert.ok(series.eventGroupId);
+});
+
+test('an event already stored with a bad end can still take an unrelated edit (LGC-192)', async () => {
+  const piece = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Old bad'
+  });
+  await apos.doc.db.updateOne({ _id: piece._id }, { $set: { endTime: '08:00:00' } });
+  const stored = await event.findOneForEditing(req, { _id: piece._id });
+  stored.title = 'Old bad, renamed';
+  await event.update(req, stored);
+  stored.endTime = '07:00:00';
+  await assert.rejects(event.update(req, stored), /end time/);
+});
+
+// LGC-135: the "More information" link. Runs after the demo seed above, which
+// makes the Events page that gives an event its own page.
+test('a more-information link is checked on every save, and a bad one is refused', async () => {
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Bad link',
+    moreInfoUrl: 'javascript:alert(1)'
+  }), err => err.name === 'invalid' && err.data.field === 'moreInfoUrl');
+  assert.equal(await apos.doc.db.countDocuments({ title: 'Bad link' }), 0);
+  const piece = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Good link',
+    moreInfoUrl: '  https://example.com/retreat  '
+  });
+  assert.equal(piece.moreInfoUrl, 'https://example.com/retreat');
+  piece.moreInfoUrl = 'data:text/html,hi';
+  await assert.rejects(event.update(req, piece), err => err.data.field === 'moreInfoUrl');
+  assert.equal((await apos.doc.db.findOne({ _id: piece._id })).moreInfoUrl, 'https://example.com/retreat');
+});
+
+test('the event page shows the link: a link out opens a new tab and says so, an own-site link doesn\'t', async () => {
+  const site = apos.modules['church-site'].options.site;
+  const own = new URL('/about', site.currentSiteUrl).href;
+  const cases = [
+    { title: 'Link out', moreInfoUrl: 'https://example.com/retreat', external: true },
+    { title: 'Own link', moreInfoUrl: own, external: false },
+    { title: 'No link', moreInfoUrl: '', external: null }
+  ];
+  for (const c of cases) {
+    const draft = await event.insert(req, {
+      ...event.newInstance(),
+      ...base,
+      title: c.title,
+      moreInfoUrl: c.moreInfoUrl
+    });
+    await event.publish(req, draft);
+    const published = await event.find(apos.task.getAnonReq(), { title: c.title }).toObject();
+    assert.ok(published && published._url, `${c.title} has a page`);
+    const html = await apos.http.get(published._url, { parse: false });
+    const link = html.match(/<p class="event-more-info"><a ([^>]*)>([\s\S]*?)<\/a><\/p>/);
+    if (c.external === null) {
+      assert.equal(link, null, 'no empty link or heading');
+      continue;
+    }
+    assert.ok(link, `${c.title}: the link is on the page`);
+    assert.ok(link[1].includes(`href="${c.moreInfoUrl}"`));
+    assert.equal(/target="_blank"/.test(link[1]), c.external);
+    assert.equal(/rel="noopener noreferrer"/.test(link[1]), c.external);
+    assert.equal(/visually-hidden/.test(link[2]), c.external);
+  }
+});

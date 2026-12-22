@@ -8,11 +8,11 @@
 // Both feeds include regular services and cancelled events (marked cancelled).
 // Neither ever shows who created an event or a contact's details.
 const crypto = require('node:crypto');
-const { buildFeed } = require('../../lib/ical.js');
+const { buildFeed, googleCalendarUrl } = require('../../lib/ical.js');
 const { canSignIn } = require('../../lib/signin.js');
 const rules = require('../../lib/rules.js');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
-const { instantToLocal } = require('@church-system/calendar-logic');
+const blocks = require('../../lib/events-block.js');
 const {
   buildMonth, monthBounds, monthFromQuery, monthKey, shiftMonth
 } = require('@church-system/calendar-logic/src/month.js');
@@ -28,7 +28,6 @@ const LOOK_BACK_DAYS = 60;
 const FEED_LIMIT = 5000;
 // The home page's Upcoming Events: the next few, never more than this.
 const HOME_LIMIT = 5;
-const TIME_ZONE = 'America/Chicago';
 
 function hashToken(token) {
   return crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -63,6 +62,9 @@ module.exports = {
           }
           return self.monthPage(req, month);
         },
+        // The old Events page was only a heading; the calendar is the page
+        // (LGC-141). The events' own pages, /events/<slug>, are untouched.
+        '/events': (req, res) => res.redirect(301, MONTH_PATH),
         [PUBLIC_PATH]: async (req, res) => {
           const events = await self.eventsFor(req, self.apos.task.getReq({
             role: 'anon',
@@ -70,6 +72,9 @@ module.exports = {
             locale: 'en'
           }), { publicOnly: true });
           res.set('Cache-Control', 'public, max-age=900');
+          // A feed is for calendar apps, not search results (LGC-121). The
+          // site-wide POC header, while it's there, is stricter and stays.
+          res.set('X-Robots-Tag', res.get('X-Robots-Tag') || 'noindex');
           return self.sendFeed(req, res, events, self.options.calendarName);
         },
         [`${MEMBER_PREFIX}:token.ics`]: async (req, res) => {
@@ -150,13 +155,16 @@ module.exports = {
       },
       monthShape(req, pieces) {
         const time = new Intl.DateTimeFormat(req.locale || 'en', {
-          timeZone: 'America/Chicago',
+          timeZone: self.zone(),
           timeStyle: 'short'
         });
+        // A routine regular service links to the service times, not to its
+        // own occurrence page (LGC-121).
+        const serviceTimes = `${req.prefix || ''}/#service-times`;
         return pieces.map(piece => ({
           id: piece.aposDocId,
           title: piece.title,
-          url: piece._url || null,
+          url: self.apos.event.isRoutineService(piece) ? serviceTimes : (piece._url || null),
           startDate: piece.startDate,
           endDate: piece.endDate || piece.startDate,
           time: piece.allDay ? '' : time.format(piece.start),
@@ -165,58 +173,104 @@ module.exports = {
           membersOnly: piece.publicEvent === false
         }));
       },
-      // The home page's Upcoming Events (LGC-33): the next few events anyone
-      // may see, leaving out regular services (they are in the footer),
-      // cancelled events, and events whose announce-from date hasn't come.
-      // An empty announce-from counts as announced: nothing prompts the office
-      // for it yet. Public only, even for a signed-in member: this is the
-      // public page. "Today" is the date in Texas, not UTC.
-      async upcomingEvents(req, limit = HOME_LIMIT, now = new Date()) {
-        const today = instantToLocal(now).date;
+      // The church's time zone, from the site config.
+      zone() {
+        return self.apos.modules['church-site'].options.site.timeZone;
+      },
+      // The standard Events block (LGC-141), used by the Events widget and the
+      // home page alike. Public events only, even for a signed-in member: the
+      // block sits on public pages. That is decided here, in the query, and
+      // again by the JSON-LD builder, never in a template.
+      // options: mode ('upcoming' or 'one'), group, limit, daysAhead,
+      // includeRegular, includeCancelled, eventId, now.
+      async eventsBlock(req, options = {}) {
+        const locale = req.locale || 'en';
+        const zone = self.zone();
+        const today = blocks.todayIn(zone, options.now || new Date());
         const viewer = self.apos.task.getReq({
           role: 'anon',
           mode: 'published',
-          locale: req.locale || 'en'
+          locale
         });
-        const pieces = await self.apos.event.find(viewer, {
-          endDate: { $gte: today },
-          publicEvent: { $ne: false },
-          regularService: { $ne: true },
-          status: { $ne: 'cancelled' },
-          $or: [
-            { announceFrom: null },
-            { announceFrom: '' },
-            { announceFrom: { $lte: today } }
-          ]
-        }).sort({
-          startDate: 1,
-          start: 1
-        }).limit(limit).toArray();
-        const locale = req.locale || 'en';
-        const part = options => new Intl.DateTimeFormat(locale, {
-          ...options,
-          timeZone: TIME_ZONE
-        });
-        const weekday = part({ weekday: 'short' });
-        const day = part({ day: 'numeric' });
-        const month = part({ month: 'short' });
-        return pieces.map(piece => ({
-          title: piece.title,
-          url: piece._url || null,
-          weekday: weekday.format(piece.start),
-          day: day.format(piece.start),
-          month: month.format(piece.start),
-          when: self.apos.event.whenText(piece, locale),
-          place: piece.place || '',
-          changed: piece.status === 'changed'
-        }));
+        let criteria;
+        let limit = Math.max(1, Math.min(Number(options.limit) || HOME_LIMIT, 50));
+        if (options.mode === 'one') {
+          // One picked event, still shown once it is past (labelled).
+          const id = String(options.eventId || '').split(':')[0];
+          criteria = id
+            ? {
+              aposDocId: id,
+              publicEvent: { $ne: false }
+            }
+            : null;
+          limit = 1;
+        } else {
+          criteria = blocks.blockCriteria({
+            today,
+            daysAhead: Number(options.daysAhead) || 365,
+            group: options.group || '',
+            includeRegular: Boolean(options.includeRegular),
+            includeCancelled: options.includeCancelled !== false
+          });
+        }
+        const pieces = criteria
+          ? await self.apos.event.find(viewer, criteria).sort({
+            startDate: 1,
+            start: 1
+          }).limit(limit).toArray()
+          : [];
+        const absolute = url => self.absoluteUrl(req, url);
+        return {
+          pieces,
+          events: pieces.map(piece => {
+            const image = piece._image && piece._image[0];
+            return {
+              id: piece.aposDocId,
+              title: piece.title,
+              url: piece._url || null,
+              ...blocks.dateParts(piece, locale, zone),
+              when: blocks.whenText(piece, locale, zone),
+              place: piece.place || '',
+              imageUrl: image && image.attachment
+                ? self.apos.attachment.url(image.attachment, { size: 'one-half' })
+                : '',
+              imageAlt: (image && image.alt) || '',
+              cancelled: piece.status === 'cancelled',
+              changed: piece.status === 'changed',
+              movedFrom: self.apos.event.movedFromText(piece, locale),
+              past: piece.endDate < today,
+              rsvp: Boolean(piece.rsvp) && piece.status !== 'cancelled',
+              googleUrl: piece.status === 'cancelled'
+                ? ''
+                : googleCalendarUrl(
+                  self.apos.event.feedShape(piece, absolute)
+                )
+            };
+          })
+        };
       },
-      // Everything the home page's events block needs.
+      // Everything the home page's events block needs: the block itself, with
+      // the home page's look (no pictures, no per-event calendar buttons, no
+      // cancelled events), plus the feed links under it.
       async homeEvents(req) {
         const subscribe = self.absoluteUrl(req, PUBLIC_PATH) || '';
         const webcal = subscribe.replace(/^https?:/, 'webcal:');
+        const block = await self.eventsBlock(req, {
+          mode: 'upcoming',
+          limit: HOME_LIMIT,
+          includeCancelled: false
+        });
         return {
-          events: await self.upcomingEvents(req),
+          block: {
+            ...block,
+            layout: 'list',
+            defaultHeading: true,
+            showImage: false,
+            showAddToCalendar: false,
+            showCalendarLink: false,
+            emptyText: ''
+          },
+          events: block.events,
           webcal,
           // Google adds the feed by address, so it only works on a public host.
           google: webcal ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}` : ''

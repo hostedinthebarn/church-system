@@ -1,0 +1,7 @@
+{# An event's "More information" link (LGC-135). Set `moreInfo` to the result
+   of apos.event.moreInfoLink(piece, origin) before including. A link off the
+   church's own sites opens in a new tab and says so to screen readers, as the
+   home page's links out do. #}
+{% if moreInfo %}
+  <p class="event-more-info"><a href="{{ moreInfo.href }}"{% if moreInfo.external %} rel="noopener noreferrer" target="_blank"{% endif %}>{{ __t('church:eventMoreInfo') }}{% if moreInfo.external %} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span>{% endif %}</a></p>
+{% endif %}

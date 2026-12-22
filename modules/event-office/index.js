@@ -22,7 +22,7 @@ const CLIENT = fs.readFileSync(path.join(__dirname, 'lib', 'client.js'), 'utf8')
 const STRINGS = [
   'evoToday', 'evoMonth', 'evoWeek', 'evoPrev', 'evoNext', 'evoNew', 'evoMore',
   'evoTitle', 'evoDate', 'evoEndDate', 'evoAllDay', 'evoStart', 'evoEnd', 'evoPlace',
-  'evoDescription', 'evoPublic', 'evoMembers', 'evoRegular', 'evoRegularHelp',
+  'evoDescription', 'evoMoreInfo', 'evoMoreInfoHelp', 'evoPublic', 'evoMembers', 'evoRegular', 'evoRegularHelp',
   'evoAnnounceFrom', 'evoAnnounceHelp', 'evoRepeat', 'evoRepeatNone', 'evoRepeatWeekly',
   'evoRepeatMonthly', 'evoEnds', 'evoEndsNever', 'evoEndsOn', 'evoEndsAfter', 'evoTimes',
   'evoMoreOptions', 'evoFewerOptions', 'evoSave', 'evoCancelForm', 'evoClose', 'evoEdit',
@@ -177,6 +177,7 @@ module.exports = {
           endTime: piece.allDay ? '' : hhmm(piece.endTime),
           place: piece.place || '',
           description: piece.description || '',
+          moreInfoUrl: piece.moreInfoUrl || '',
           publicEvent: piece.publicEvent !== false,
           regularService: Boolean(piece.regularService),
           forGroup: piece.forGroup || '',
@@ -496,6 +497,8 @@ module.exports = {
             title: piece.title,
             when: self.whenText(req, piece),
             place: piece.place || '',
+            description: piece.description || '',
+            moreInfo: self.apos.event.moreInfoLink(piece, req.data && req.data.origin),
             cancelled: piece.status === 'cancelled'
           },
           open: Boolean(piece.rsvp) && piece.status !== 'cancelled' && !ended,
