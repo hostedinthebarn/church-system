@@ -26,6 +26,7 @@ async function start(extra = {}) {
       '@apostrophecms/event-page': {},
       'church-calendar': {},
       'serving-role': {},
+      'serve-together': {},
       roster: {},
       'bulletin-standing': {},
       bulletin: {},

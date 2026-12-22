@@ -6,6 +6,7 @@
 // `date` the Sunday for weekly roles and null for monthly ones, `slot` from 1,
 // `person` null for an empty slot.
 import { sundaysOf } from './roster.js';
+import { checkTable } from './table.js';
 
 const DAY_MS = 86400000;
 
@@ -38,7 +39,7 @@ export function awaySundays(spans, month) {
 // (the same person twice in one role on one date), 'double-booked' (two roles on one
 // Sunday; a monthly role holds every Sunday), 'away' (marked away on the date; for a
 // monthly role, on any Sunday of the month). `names` maps a person id to what to print.
-export function checkRoster({ month, roles, assignments, away = [], names = {} }) {
+export function checkRoster({ month, roles, assignments, away = [], names = {}, fillIns = [], sets = [] }) {
   const sundays = sundaysOf(month);
   const name = (person) => names[person] ?? person;
   const awayOn = new Set(away.map((entry) => `${entry.person}|${entry.date}`));
@@ -92,6 +93,9 @@ export function checkRoster({ month, roles, assignments, away = [], names = {} }
       message: `${name(person)} has ${distinct.join(' and ')} on ${day}.`
     });
   }
+  // The Lord's Supper prayer rule and serve-together sets (table.js); nothing for a role
+  // without those settings.
+  warnings.push(...checkTable({ month, roles, assignments, away, fillIns, sets, names }));
   return warnings;
 }
 
@@ -125,7 +129,7 @@ export function diffAssignments(before, after) {
 // The roster laid out for the printable list and the monthly email.
 //   { month, monthly: [{ role, name, people }], weekly: [{ date, rows: [{ role, name, people }] }] }
 // `people` has one entry per slot: the printed name, or null when nobody holds it.
-export function layoutRoster({ month, roles, assignments, names = {} }) {
+export function layoutRoster({ month, roles, assignments, names = {}, fillIns = [] }) {
   const row = (role, date) => ({
     role: role.id,
     name: role.name,
@@ -137,20 +141,30 @@ export function layoutRoster({ month, roles, assignments, names = {} }) {
   return {
     month,
     monthly: roles.filter((r) => r.period === 'monthly').map((role) => row(role, null)),
-    weekly: sundaysOf(month).map((date) => ({
-      date,
-      rows: roles.filter((r) => r.period === 'weekly').map((role) => row(role, date))
-    }))
+    weekly: sundaysOf(month).map((date) => {
+      const week = { date, rows: roles.filter((r) => r.period === 'weekly').map((role) => row(role, date)) };
+      // One-Sunday fill-ins are named on their Sunday; the key is absent when there are none.
+      const covering = fillIns.filter((f) => f.date === date).map((f) => ({
+        role: f.role,
+        name: roles.find((r) => r.id === f.role)?.name ?? f.role,
+        person: names[f.person] ?? f.person
+      }));
+      return covering.length ? { ...week, fillIns: covering } : week;
+    })
   };
 }
 
 // The layout as plain text, for the email. `labels` supplies the words so the caller can
-// translate them: { allMonth, unfilled }.
-export function layoutText(layout, labels = { allMonth: 'All month', unfilled: '(unfilled)' }) {
+// translate them: { allMonth, unfilled, fillIn }.
+export function layoutText(layout, given = {}) {
+  const labels = { allMonth: 'All month', unfilled: '(unfilled)', fillIn: 'fill-in', ...given };
   const line = (row) => `${row.name}: ${row.people.map((p) => p ?? labels.unfilled).join(', ') || labels.unfilled}`;
   const blocks = [];
   if (layout.monthly.length > 0) blocks.push([labels.allMonth, ...layout.monthly.map(line)].join('\n'));
-  for (const week of layout.weekly) blocks.push([week.date, ...week.rows.map(line)].join('\n'));
+  for (const week of layout.weekly) {
+    const extra = (week.fillIns ?? []).map((f) => `${f.name} (${labels.fillIn}): ${f.person}`);
+    blocks.push([week.date, ...week.rows.map(line), ...extra].join('\n'));
+  }
   return blocks.join('\n\n');
 }
 
