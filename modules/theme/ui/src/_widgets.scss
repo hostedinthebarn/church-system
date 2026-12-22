@@ -1,0 +1,123 @@
+// Content-page blocks (LGC-140). Only --church-* tokens, so a church's theme
+// restyles them; phone first, columns stack until there is room.
+.content-page-title {
+  max-width: 60rem;
+  margin: 1rem auto 0;
+  padding: 0 1rem;
+}
+
+.church-section {
+  box-sizing: border-box;
+  width: 100%;
+  background-size: cover;
+  background-position: center;
+}
+
+.church-section-inner {
+  margin: 0 auto;
+  max-width: 60rem;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
+.church-section--narrow .church-section-inner { max-width: 40rem; }
+.church-section--full .church-section-inner { max-width: none; }
+
+.church-section--pad-small { padding-top: 1rem; padding-bottom: 1rem; }
+.church-section--pad-medium { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+.church-section--pad-large { padding-top: 4.5rem; padding-bottom: 4.5rem; }
+
+.church-section--panel { background-color: var(--church-panel); }
+
+.church-section--brand,
+.church-section.has-photo {
+  color: var(--church-paper);
+  background-color: var(--church-brand);
+}
+
+.church-section--brand a:not(.btn),
+.church-section.has-photo a:not(.btn) { color: inherit; }
+
+.church-section--brand .btn,
+.church-section.has-photo .btn {
+  color: var(--church-brand);
+  background: var(--church-paper);
+  border-color: var(--church-paper);
+}
+
+.church-section--brand .btn.ghost,
+.church-section.has-photo .btn.ghost {
+  color: var(--church-paper);
+  background: transparent;
+}
+
+.church-columns {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .church-columns--two { grid-template-columns: repeat(2, 1fr); }
+  .church-columns--third-left { grid-template-columns: 1fr 2fr; }
+  .church-columns--third-right { grid-template-columns: 2fr 1fr; }
+  .church-columns--three { grid-template-columns: repeat(3, 1fr); }
+  .church-columns--four { grid-template-columns: repeat(4, 1fr); }
+}
+
+// Grid children may not shrink below their content by default; allow it so a
+// long word or a wide picture never pushes the page sideways.
+.church-column { min-width: 0; }
+
+.church-figure { margin: 1rem 0; }
+.church-figure--small { max-width: 14rem; }
+.church-figure--medium { max-width: 28rem; }
+.church-figure figcaption,
+.church-image-text-art figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.church-picture {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.church-image-text {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.5rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+.church-image-text-art { margin: 0; }
+.church-image-text-body { min-width: 0; }
+
+@media (min-width: 48rem) {
+  .church-image-text { grid-template-columns: 1fr 1fr; }
+  .church-image-text--right .church-image-text-art { order: 2; }
+}
+
+.church-button { margin: 1rem 0; }
+
+.church-divider { margin: 0; border: 0; }
+hr.church-divider { border-top: 1px solid currentColor; opacity: 0.35; }
+.church-divider--small { margin-top: 0.5rem; margin-bottom: 0.5rem; }
+.church-divider--medium { margin-top: 1.5rem; margin-bottom: 1.5rem; }
+.church-divider--large { margin-top: 3rem; margin-bottom: 3rem; }
+div.church-divider--small { height: 1rem; margin: 0; }
+div.church-divider--medium { height: 2.5rem; margin: 0; }
+div.church-divider--large { height: 5rem; margin: 0; }
+
+// Blocks placed straight on the page (not inside a section) keep the page's
+// width and side padding; sections span the full width themselves.
+.content-page > :not(.church-section) {
+  box-sizing: border-box;
+  max-width: 60rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}

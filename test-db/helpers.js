@@ -27,11 +27,19 @@ async function start(extra = {}) {
       '@apostrophecms/event-page': {},
       'church-calendar': {},
       'serving-role': {},
+      'serve-together': {},
       roster: {},
       'bulletin-standing': {},
       bulletin: {},
       'church-directory': {},
       tasks: {},
+      'content-page': {},
+      'church-section-widget': {},
+      'church-columns-widget': {},
+      'church-image-widget': {},
+      'church-image-text-widget': {},
+      'church-button-widget': {},
+      'church-divider-widget': {},
       ...extra
     }
   });

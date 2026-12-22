@@ -42,21 +42,19 @@ function memoryStore() {
       token.usedAt = now;
       return token;
     },
-    async consumeCode(email, codeHash, now) {
-      const token = tokens.find(t => t.email === email && t.codeHash === codeHash && !t.usedAt && t.expiresAt > now);
+    async consumeCode(email, codeHash, now, maxTries) {
+      const token = tokens.find(t => t.email === email && t.codeHash === codeHash &&
+        t.codeMisses < maxTries && !t.usedAt && t.expiresAt > now);
       if (!token) {
         return null;
       }
       token.usedAt = now;
       return token;
     },
-    async missCode(email, now, maxTries) {
+    async missCode(email, now) {
       const token = tokens.find(t => t.email === email && !t.usedAt && t.expiresAt > now);
       if (token) {
         token.codeMisses += 1;
-        if (token.codeMisses >= maxTries) {
-          token.usedAt = now;
-        }
       }
     }
   };
@@ -343,14 +341,27 @@ test('using the link spends the code too', async () => {
   assert.equal((await env.signin.redeemCode({ email: 'jo@example.com', code: code.replace(' ', ''), ip: '2.2.2.2' })).ok, false);
 });
 
-test('five wrong codes end the sign-in, even for the right code after', async () => {
+test('five wrong codes end the code, even the right one, but the emailed link still signs in', async () => {
   const env = setup();
-  const { code } = await sentCode(env);
+  const { code, token } = await sentCode(env);
   const wrong = code === '000 000' ? '111111' : '000000';
   for (let i = 0; i < 5; i++) {
     assert.equal((await env.signin.redeemCode({ email: 'jo@example.com', code: wrong, ip: `9.9.9.${i}` })).ok, false);
   }
   assert.equal((await env.signin.redeemCode({ email: 'jo@example.com', code, ip: '2.2.2.2' })).ok, false);
+  // Guessing codes must not lock the owner out: the link works, once.
+  assert.deepEqual(await env.signin.redeem({ token, ip: '2.2.2.2' }), { ok: true, personId: 'p1' });
+  assert.equal((await env.signin.redeem({ token, ip: '2.2.2.2' })).ok, false);
+});
+
+test('four wrong codes leave the right one working', async () => {
+  const env = setup();
+  const { code } = await sentCode(env);
+  const wrong = code === '000 000' ? '111111' : '000000';
+  for (let i = 0; i < 4; i++) {
+    await env.signin.redeemCode({ email: 'jo@example.com', code: wrong, ip: `9.9.9.${i}` });
+  }
+  assert.equal((await env.signin.redeemCode({ email: 'jo@example.com', code, ip: '2.2.2.2' })).ok, true);
 });
 
 test('the code expires with the link, and needs the right address', async () => {

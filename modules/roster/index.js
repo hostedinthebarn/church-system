@@ -10,6 +10,14 @@
 //   POST /roster/<YYYY-MM>/publish   publish it and send the monthly email
 //   POST /roster/<YYYY-MM>/swap   change slots after publishing; email only
 //                                 the people a change touches
+//   POST /roster/<YYYY-MM>/fillin         add a one-Sunday fill-in (LGC-175)
+//   POST /roster/<YYYY-MM>/fillin/remove  take one off again
+//
+// The Lord's Supper prayer rule and serve-together sets (LGC-175): the rules are in
+// roster-logic's table.js. While the prayer rule fails, publish and swap are refused
+// unless the coordinator gives a reason ("publish anyway"), which goes in church-audit.
+// Who leads prayer, the sets and the warnings are for the coordinator's screen only:
+// the email, the printed list and the bulletin are built from names alone.
 //
 // A published month feeds the bulletin's "Those Serving" (bulletinData).
 const logic = require('@church-system/roster-logic');
@@ -139,18 +147,51 @@ module.exports = {
         const roles = roleDocs.map(role => {
           const group = groups.find(item => item._id === (role.groupIds || [])[0]);
           const members = new Set((group && group.membersIds) || []);
+          const marks = (group && group.membersFields) || {};
+          const eligible = active.filter(person => members.has(person._id)).map(person => person._id);
           return {
             id: role.roleKey,
             name: role.title,
             slots: role.slots,
             period: role.period,
-            eligible: active.filter(person => members.has(person._id)).map(person => person._id)
+            eligible,
+            // Only the office sets the mark, on the serving group's membership.
+            leaders: eligible.filter(id => marks[id] && marks[id].leadsPrayer === true),
+            prayersPerSunday: Number.isInteger(role.prayersPerSunday) ? role.prayersPerSunday : null,
+            maxNonLeaders: Number.isInteger(role.maxNonPrayerLeaders) ? role.maxNonPrayerLeaders : null
           };
         });
         return {
           roles,
           names
         };
+      },
+      // The serve-together sets, as roster-logic takes them: only people who are
+      // still active, and only sets that still have two or more. `roles` is the
+      // role keys, empty for every role.
+      async setsFor() {
+        if (!self.apos.serveTogether) {
+          return [];
+        }
+        const docs = await db().find({ type: 'serve-together' }).toArray();
+        const ids = [ ...new Set(docs.flatMap(doc => doc.peopleIds || [])) ];
+        const people = await db().find({
+          type: 'person',
+          _id: { $in: ids },
+          archived: { $ne: true }
+        }).toArray();
+        const active = new Set(people.filter(person => !rules.isInactive(person)).map(person => person._id));
+        const roleDocs = await db().find({ type: 'serving-role' }).toArray();
+        const keys = new Map(roleDocs.map(role => [ role._id, role.roleKey ]));
+        return docs.map(doc => ({
+          id: doc._id,
+          title: doc.title,
+          people: (doc.peopleIds || []).filter(id => active.has(id)),
+          roles: (doc.rolesIds || []).map(id => keys.get(id)).filter(Boolean)
+        })).filter(set => set.people.length >= 2);
+      },
+      blocking(warnings) {
+        return logic.blockingProblems(warnings);
       },
       // Away spans overlapping the month, as roster-logic's per-Sunday list.
       async awayFor(month) {
@@ -190,20 +231,28 @@ module.exports = {
       },
       // The month as the screen shows it: the saved roster, or the suggestion
       // when none is saved yet, with its warnings.
-      async view(req, month) {
-        const { roles, names } = await self.rolesAndNames();
+      // `given` is a roster as the coordinator has it on screen but not saved
+      // (a refused publish shows the page again with their changes in it).
+      async view(req, month, given = null) {
+        const { roles, names: roleNames } = await self.rolesAndNames();
+        const sets = await self.setsFor();
         const away = await self.awayFor(month);
         const doc = await self.findMonth(req, month);
+        const fillIns = (doc && doc.fillIns) || [];
+        const names = await self.namesWithFillIns(roleNames, fillIns);
         let assignments;
         let suggestionWarnings = [];
-        if (doc) {
+        if (given) {
+          assignments = given;
+        } else if (doc) {
           assignments = doc.assignments || [];
         } else {
           const suggested = logic.suggestRoster({
             month,
             roles,
             away: away.sundays,
-            history: await self.history(month)
+            history: await self.history(month),
+            sets
           });
           assignments = suggested.assignments;
           suggestionWarnings = suggested.warnings;
@@ -222,7 +271,29 @@ module.exports = {
           roles,
           assignments,
           away: away.sundays,
-          names
+          names,
+          fillIns,
+          sets
+        });
+        // A fill-in can be added for each Sunday the prayer-leaders run short.
+        const fillInForms = warnings.filter(warning => warning.type === 'prayer-short').map(warning => {
+          const role = roles.find(item => item.id === warning.role);
+          return {
+            role: role.id,
+            roleName: role.name,
+            date: warning.date,
+            choices: logic.fillInCandidates({
+              role,
+              date: warning.date,
+              roles,
+              assignments,
+              away: away.sundays,
+              fillIns
+            }).map(id => ({
+              id,
+              name: names[id]
+            }))
+          };
         });
         return {
           doc,
@@ -231,7 +302,10 @@ module.exports = {
           assignments,
           warnings,
           suggestionWarnings,
-          away
+          away,
+          fillIns,
+          fillInForms,
+          sets
         };
       },
       // What the form sent, as an assignment list. Every slot the roles
@@ -280,20 +354,87 @@ module.exports = {
       // Publishing keeps the roster, marks it published and sends the monthly
       // email to every active adult with an address (the mailer's allowlist
       // decides who really gets it). Returns { sent, refused }.
-      async publish(req, month, assignments) {
+      // `override` is { reason } when the coordinator chose "publish anyway".
+      async publish(req, month, assignments, { override } = {}) {
         const doc = await self.findMonth(req, month);
         if (doc && doc.status === 'published') {
           throw self.apos.error('invalid', 'This month is already published.');
         }
+        const problems = await self.prayerProblems(month, assignments, (doc && doc.fillIns) || []);
+        const reason = self.overrideReason(req, problems, override);
         const saved = await self.save(req, month, assignments);
         saved.status = 'published';
         saved.publishedAt = new Date().toISOString();
         await self.update(req, saved);
-        return self.sendMonthly(req, month, assignments);
+        if (reason) {
+          await self.recordOverride(req, saved, 'Publish anyway', reason, problems);
+        }
+        return self.sendMonthly(req, month, assignments, saved.fillIns || []);
+      },
+      // The prayer-rule problems (the blocking kind) of a roster as it would be.
+      async prayerProblems(month, assignments, fillIns) {
+        const { roles, names } = await self.rolesAndNames();
+        const away = await self.awayFor(month);
+        return self.blocking(logic.checkTable({
+          month,
+          roles,
+          assignments,
+          away: away.sundays,
+          fillIns,
+          names
+        }));
+      },
+      // No problems: nothing to override, null. Problems and a reason: the
+      // reason. Otherwise the action is refused, with the problems in plain words.
+      overrideReason(req, problems, override) {
+        if (!problems.length) {
+          return null;
+        }
+        const reason = override ? String(override.reason || '').trim() : '';
+        if (reason) {
+          return reason;
+        }
+        const texts = problems.map(problem => self.warningText(req, problem));
+        const error = new Error(self.t(req, 'church:rosterRefused', { problems: texts.join(' ') }));
+        error.code = 'prayer-rule';
+        error.problems = problems;
+        error.texts = texts;
+        error.reasonMissing = Boolean(override);
+        throw error;
+      },
+      // The override goes in the audit trail, with who, when, why and what failed.
+      async recordOverride(req, doc, action, reason, problems) {
+        await self.apos.churchAudit.record(req, 'override', doc, [ {
+          field: 'override',
+          old: null,
+          new: `${action}: ${reason}. ${problems.map(problem => problem.message).join(' ')}`
+        } ]);
+      },
+      // A finding in words: the translated sentence for the Lord's Supper kinds, the
+      // English from roster-logic for the older ones.
+      warningText(req, warning) {
+        const key = {
+          'non-leaders': 'church:rosterWarnNonLeaders',
+          'prayer-short': 'church:rosterWarnPrayerShort',
+          together: 'church:rosterWarnTogether'
+        }[warning.type];
+        if (!key) {
+          return String(warning.message || '')
+            .replace(/\b\d{4}-\d{2}-\d{2}\b/g, day => formatDate(day, 'short', req.locale))
+            .replace(/\b\d{4}-\d{2}\b/g, ym => formatDate(ym, 'month', req.locale));
+        }
+        const { params } = warning;
+        return self.t(req, key, {
+          ...params,
+          where: warning.date
+            ? formatDate(warning.date, 'short', req.locale)
+            : formatDate(params.month, 'month', req.locale),
+          date: params.date ? formatDate(params.date, 'short', req.locale) : ''
+        });
       },
       // After publishing: the coordinator changes slots and only the people
       // whose slot changed are emailed. Returns { changes, sent, refused }.
-      async swap(req, month, assignments) {
+      async swap(req, month, assignments, { override } = {}) {
         const doc = await self.findMonth(req, month);
         if (!doc || doc.status !== 'published') {
           throw self.apos.error('invalid', 'Only a published month can be swapped.');
@@ -306,14 +447,119 @@ module.exports = {
             refused: 0
           };
         }
+        const problems = await self.prayerProblems(month, assignments, doc.fillIns || []);
+        const reason = self.overrideReason(req, problems, override);
         doc.assignments = assignments;
         await self.update(req, doc);
+        if (reason) {
+          await self.recordOverride(req, doc, 'Swap anyway', reason, problems);
+        }
         const { roles } = await self.rolesAndNames();
         const result = await self.sendSwaps(req, month, roles, changes);
         return {
           changes,
           ...result
         };
+      },
+      // Who the coordinator may add as a fill-in: [{ id, name }].
+      async fillInChoices(req, month, roleId, date, state = null) {
+        const current = state || await self.view(req, month);
+        const role = current.roles.find(item => item.id === roleId);
+        if (!role) {
+          return [];
+        }
+        return logic.fillInCandidates({
+          role,
+          date,
+          roles: current.roles,
+          assignments: current.assignments,
+          away: current.away.sundays,
+          fillIns: current.fillIns
+        }).map(id => ({
+          id,
+          name: current.names[id]
+        }));
+      },
+      // One man for one Sunday, from the role's prayer-leaders. A draft keeps it
+      // for the publish; a published month emails the fill-in and the man he
+      // covers, and nobody else. Returns { sent, refused }.
+      async addFillIn(req, month, {
+        role: roleId, date, person
+      }) {
+        const state = await self.view(req, month);
+        const role = state.roles.find(item => item.id === roleId);
+        if (!role || !Number.isInteger(role.prayersPerSunday) || !logic.sundaysOf(month).includes(date)) {
+          throw self.apos.error('invalid', 'A fill-in is for a Sunday of a role with prayers each Sunday.');
+        }
+        const choices = await self.fillInChoices(req, month, roleId, date, state);
+        if (!choices.some(choice => choice.id === person)) {
+          throw self.apos.error('invalid', 'That man is not a prayer-leader who is free that Sunday.');
+        }
+        const covered = logic.coveredBy({
+          role,
+          date,
+          assignments: state.assignments,
+          away: state.away.sundays
+        })[0] || null;
+        const doc = state.doc || await self.save(req, month, state.assignments);
+        doc.fillIns = [ ...(doc.fillIns || []), {
+          role: roleId,
+          date,
+          person
+        } ];
+        await self.update(req, doc);
+        if (doc.status !== 'published') {
+          return {
+            sent: 0,
+            refused: 0
+          };
+        }
+        return self.sendFillIn(req, role, date, [ [ person, 'church:rosterFillIn' ], [ covered, 'church:rosterFillInCovered' ] ]);
+      },
+      async removeFillIn(req, month, {
+        role: roleId, date, person
+      }) {
+        const doc = await self.findMonth(req, month);
+        const found = doc && (doc.fillIns || []).some(item => item.role === roleId && item.date === date && item.person === person);
+        if (!found) {
+          throw self.apos.error('notfound', 'There is no such fill-in.');
+        }
+        doc.fillIns = doc.fillIns.filter(item => !(item.role === roleId && item.date === date && item.person === person));
+        await self.update(req, doc);
+        if (doc.status !== 'published') {
+          return {
+            sent: 0,
+            refused: 0
+          };
+        }
+        const { roles } = await self.rolesAndNames();
+        return self.sendFillIn(req, roles.find(item => item.id === roleId), date, [ [ person, 'church:rosterFillInRemoved' ] ]);
+      },
+      async sendFillIn(req, role, date, notes) {
+        const ids = notes.map(([ id ]) => id).filter(Boolean);
+        const found = await db().find({
+          type: 'person',
+          _id: { $in: ids }
+        }).toArray();
+        const byId = new Map(found.map(person => [ person._id, person ]));
+        const messages = [];
+        for (const [ id, key ] of notes) {
+          const person = byId.get(id);
+          if (person && person.email) {
+            const data = {
+              role: role ? role.name : '',
+              when: date,
+              name: person.preferredName || person.firstName,
+              other: ''
+            };
+            messages.push({
+              to: person.email,
+              subject: self.t(req, `${key}Subject`, data),
+              text: self.t(req, `${key}Body`, data)
+            });
+          }
+        }
+        return self.deliver(messages);
       },
       async recipients() {
         const people = await db().find({
@@ -348,7 +594,7 @@ module.exports = {
           refused
         };
       },
-      async sendMonthly(req, month, assignments) {
+      async sendMonthly(req, month, assignments, fillIns = []) {
         const { roles, names } = await self.rolesAndNames();
         for (const entry of assignments) {
           if (entry.person && !names[entry.person]) {
@@ -363,11 +609,13 @@ module.exports = {
           month,
           roles,
           assignments,
-          names
+          names: await self.namesWithFillIns(names, fillIns),
+          fillIns
         });
         const list = logic.layoutText(layout, {
           allMonth: self.t(req, 'church:rosterAllMonth'),
-          unfilled: self.t(req, 'church:rosterUnfilled')
+          unfilled: self.t(req, 'church:rosterUnfilled'),
+          fillIn: self.t(req, 'church:rosterFillInLabel')
         });
         const site = self.apos.modules['church-site'].options.site.name;
         const messages = (await self.recipients()).map(person => {
@@ -394,6 +642,21 @@ module.exports = {
           };
         });
         return self.deliver(messages);
+      },
+      // `names` plus the people named only as fill-ins.
+      async namesWithFillIns(names, fillIns) {
+        const missing = fillIns.map(item => item.person).filter(id => !names[id]);
+        if (!missing.length) {
+          return names;
+        }
+        const people = await db().find({
+          type: 'person',
+          _id: { $in: missing }
+        }).toArray();
+        return {
+          ...names,
+          ...Object.fromEntries(people.map(person => [ person._id, personName(person) ]))
+        };
       },
       async sendSwaps(req, month, roles, changes) {
         const messages = [];
@@ -474,13 +737,15 @@ module.exports = {
       },
       // What the month page's template needs: one entry per role and date with
       // a choice list per slot.
-      page(req, month, state, notice) {
+      page(req, month, state, notice, refusal = null) {
         const { roles } = state;
+        // `leads` is the office's mark, shown on this screen only.
         const options = Object.fromEntries(roles.map(role => [
           role.id,
           role.eligible.map(id => ({
             id,
-            name: state.names[id]
+            name: state.names[id],
+            ...(Number.isInteger(role.prayersPerSunday) ? { leads: role.leaders.includes(id) } : {})
           }))
         ]));
         const published = Boolean(state.doc && state.doc.status === 'published');
@@ -499,7 +764,8 @@ module.exports = {
                 if (chosen && !choices.some(choice => choice.id === chosen)) {
                   choices.push({
                     id: chosen,
-                    name: state.names[chosen]
+                    name: state.names[chosen],
+                    ...(Number.isInteger(role.prayersPerSunday) ? { leads: role.leaders.includes(chosen) } : {})
                   });
                 }
                 return {
@@ -520,10 +786,24 @@ module.exports = {
           // the dates the way every other office page does.
           warnings: state.warnings.map(warning => ({
             ...warning,
-            message: String(warning.message || '')
-              .replace(/\b\d{4}-\d{2}-\d{2}\b/g, day => formatDate(day, 'short', req.locale))
-              .replace(/\b\d{4}-\d{2}\b/g, ym => formatDate(ym, 'month', req.locale))
+            message: self.warningText(req, warning)
           })),
+          blocked: self.blocking(state.warnings).length > 0,
+          fillIns: state.fillIns.map(item => ({
+            ...item,
+            roleName: (roles.find(role => role.id === item.role) || {}).name,
+            name: state.names[item.person]
+          })),
+          fillInForms: state.fillInForms.map(form => ({
+            ...form,
+            choices: form.choices
+          })),
+          sets: state.sets.map(set => ({
+            title: set.title,
+            names: set.people.map(id => state.names[id] || id).join(', '),
+            roles: set.roles.map(key => (roles.find(role => role.id === key) || {}).name).filter(Boolean).join(', ')
+          })),
+          refusal,
           suggested: !state.doc,
           notice,
           away: state.away.list.map(span => ({
@@ -589,6 +869,25 @@ module.exports = {
       const doc = await self.findMonth(req, month);
       return self.parseForm(req.body || {}, month, roles, (doc && doc.assignments) || []);
     };
+    // A refused publish or swap shows the page again with what the coordinator had
+    // on screen, the plain reason, and the choice to go ahead with a reason.
+    const refused = async (req, month, error, action) => {
+      if (!error || error.code !== 'prayer-rule') {
+        throw error;
+      }
+      const state = await self.view(req, month, await submitted(req, month));
+      const body = req.body || {};
+      return self.respond(req, 'month', self.page(req, month, state, null, {
+        action,
+        texts: error.texts,
+        reasonMissing: error.reasonMissing,
+        reason: String(body.overrideReason || '')
+      }), 409);
+    };
+    const overrideOf = req => {
+      const body = req.body || {};
+      return body.override !== undefined ? { reason: String(body.overrideReason || '') } : undefined;
+    };
     const back = (res, month, result) => {
       const query = result ? `?sent=${result.sent}&refused=${result.refused}` : '';
       res.redirect(`/roster/${month}${query}`);
@@ -648,7 +947,8 @@ module.exports = {
             month,
             roles: state.roles,
             assignments: state.assignments,
-            names: state.names
+            names: state.names,
+            fillIns: state.fillIns
           });
           return self.respond(req, 'print', {
             layout,
@@ -662,10 +962,34 @@ module.exports = {
           back(res, month);
         }),
         '/roster/:month/publish': guarded(async (req, res, month) => {
-          back(res, month, await self.publish(req, month, await submitted(req, month)));
+          try {
+            back(res, month, await self.publish(req, month, await submitted(req, month), { override: overrideOf(req) }));
+          } catch (error) {
+            await refused(req, month, error, 'publish');
+          }
         }),
         '/roster/:month/swap': guarded(async (req, res, month) => {
-          back(res, month, await self.swap(req, month, await submitted(req, month)));
+          try {
+            back(res, month, await self.swap(req, month, await submitted(req, month), { override: overrideOf(req) }));
+          } catch (error) {
+            await refused(req, month, error, 'swap');
+          }
+        }),
+        '/roster/:month/fillin': guarded(async (req, res, month) => {
+          const body = req.body || {};
+          back(res, month, await self.addFillIn(req, month, {
+            role: String(body.role || ''),
+            date: String(body.date || ''),
+            person: String(body.person || '')
+          }));
+        }),
+        '/roster/:month/fillin/remove': guarded(async (req, res, month) => {
+          const body = req.body || {};
+          back(res, month, await self.removeFillIn(req, month, {
+            role: String(body.role || ''),
+            date: String(body.date || ''),
+            person: String(body.person || '')
+          }));
         })
       }
     };

@@ -1,0 +1,6 @@
+{% set w = data.widget %}
+{% if w.kind === 'space' %}
+  <div class="church-divider church-divider--space church-divider--{{ w.height or 'medium' }}" aria-hidden="true"></div>
+{% else %}
+  <hr class="church-divider church-divider--line church-divider--{{ w.height or 'medium' }}">
+{% endif %}

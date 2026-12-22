@@ -108,3 +108,58 @@ test('first occurrences: by count, until a date, or filled a year ahead', () => 
   assert.equal(open[0].date, '2027-01-03');
   assert.equal(open.at(-1).date, '2027-11-14');
 });
+
+test('dateProblem accepts only a real YYYY-MM-DD date', () => {
+  const { dateProblem } = require('../lib/event-series.js');
+  assert.equal(dateProblem('2027-02-28'), '');
+  for (const bad of [ undefined, null, '' ]) {
+    assert.match(dateProblem(bad), /missing/);
+  }
+  for (const bad of [ '2027-02-31', '2027-01-16T10:00:00Z', 'soon', 20270116 ]) {
+    assert.match(dateProblem(bad), /YYYY-MM-DD/);
+  }
+});
+
+test('endProblem: the one rule for when an event may end (LGC-192)', () => {
+  const { endProblem } = require('../lib/event-series.js');
+  const ok = {
+    startDate: '2027-01-16',
+    startTime: '09:00:00',
+    endTime: '15:00:00',
+    dateType: 'single'
+  };
+  assert.equal(endProblem(ok), null);
+  assert.equal(endProblem({
+    ...ok,
+    startTime: '15:00',
+    endTime: '09:00'
+  }).field, 'endTime');
+  assert.equal(endProblem({
+    ...ok,
+    endTime: '09:00:00'
+  }).field, 'endTime');
+  assert.equal(endProblem({
+    ...ok,
+    startTime: '09:00 AM',
+    endTime: '08:00 AM'
+  }).field, 'endTime');
+  assert.equal(endProblem({
+    ...ok,
+    allDay: true,
+    startTime: null,
+    endTime: null
+  }), null);
+  assert.equal(endProblem({
+    ...ok,
+    dateType: 'consecutive',
+    endDate: '2027-01-17',
+    startTime: '15:00',
+    endTime: '09:00'
+  }), null);
+  assert.equal(endProblem({
+    ...ok,
+    dateType: 'consecutive',
+    endDate: '2027-01-15'
+  }).field, 'endDate');
+  assert.equal(endProblem({ startDate: undefined }), null);
+});

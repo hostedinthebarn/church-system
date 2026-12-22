@@ -11,7 +11,7 @@ test.setTimeout(120_000);
 
 // What the focused element looks like to a sighted keyboard user.
 function focusInfo(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const el = document.activeElement;
     if (!el || el === document.body) {
       return null;
@@ -19,13 +19,32 @@ function focusInfo(page) {
     const style = window.getComputedStyle(el);
     const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
     const shadow = style.boxShadow && style.boxShadow !== 'none';
+    const visibleRing = outline || Boolean(shadow);
+    // LGC-199: `visibleRing` is loose: a transparent, zero-size shadow
+    // ('rgba(0, 0, 0, 0) 0px 0px 0px 0px', what a field computes while
+    // Apostrophe's `transition: all 0.1s` fades it) counts, and whether the
+    // sample lands before, in or after the fade varied from run to run.
+    // `paintedRing` waits for the fade to end, then counts only an outline or a
+    // shadow that is really drawn (visible colour, some extent).
+    await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {})));
+    const settled = window.getComputedStyle(el);
+    const paintedOutline = settled.outlineStyle !== 'none' && parseFloat(settled.outlineWidth) > 0;
+    const layers = settled.boxShadow === 'none' ? [] : settled.boxShadow.split(/,(?![^(]*\))/);
+    const paintedShadow = layers.some(layer => {
+      const colour = layer.match(/rgba?\([^)]*\)/);
+      const parts = colour ? colour[0].replace(/[^\d.,]/g, '').split(',') : [];
+      const alpha = parts.length === 4 ? parseFloat(parts[3]) : 1;
+      const lengths = (layer.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+px/g) || []).map(parseFloat);
+      return alpha > 0.1 && lengths.some(n => n !== 0);
+    });
     const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('name') || el.id || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     const box = el.getBoundingClientRect();
     return {
       tag: el.tagName.toLowerCase(),
       type: el.getAttribute('type') || '',
       label,
-      visibleRing: outline || Boolean(shadow),
+      visibleRing,
+      paintedRing: paintedOutline || paintedShadow,
       inModal: Boolean(el.closest('[role="dialog"]')),
       size: `${Math.round(box.width)}x${Math.round(box.height)}`
     };
@@ -112,7 +131,9 @@ test('focus returns to the Events button after the manager closes (Apostrophe co
 });
 
 // Opens the first event's editor from the keyboard, then tabs through it.
-async function walkEditor(page) {
+// `dirty` types into Place first, which enables Update and its menu arrow (the
+// icon-only primary button Apostrophe names 'Provide a Button Label').
+async function walkEditor(page, { dirty = false } = {}) {
   await signIn(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Events' }).first().focus();
@@ -130,10 +151,22 @@ async function walkEditor(page) {
   }
   expect(opened, 'an event row is reachable by Tab and opens with Enter').toBe(true);
   await expect(page.getByLabel('Place')).toBeVisible();
+  // LGC-201: Apostrophe focuses its Update button as the editor opens, then
+  // disables it (nothing is changed yet). Chrome keeps the disabled button as
+  // `document.activeElement` for a moment, so a Tab sent at once lands on the
+  // next disabled button, the menu arrow, which has no ring because it is
+  // disabled and loses focus a frame later. A user sees none of this. Wait for
+  // that focus fix-up to finish before walking.
+  await page.waitForFunction(() => !document.activeElement || !document.activeElement.disabled);
+  if (dirty) {
+    await page.getByLabel('Place').fill('Fellowship hall');
+    await expect(page.locator('.apos-button-split__button button')).toBeEnabled();
+  }
   const walk = {
     outside: [],
     noRing: [],
     dateTimeNoRing: [],
+    unpainted: [],
     stops: new Set()
   };
   for (let i = 0; i < 50; i++) {
@@ -146,8 +179,15 @@ async function walkEditor(page) {
     walk.stops.add(name);
     if (!info.inModal) {
       walk.outside.push(name);
+    } else if (/^(date|time)$/.test(info.type)) {
+      if (!info.paintedRing) {
+        walk.dateTimeNoRing.push(name);
+      }
     } else if (!info.visibleRing) {
-      (/^(date|time)$/.test(info.type) ? walk.dateTimeNoRing : walk.noRing).push(name);
+      walk.noRing.push(name);
+    }
+    if (info.inModal && info.tag === 'button' && !info.paintedRing) {
+      walk.unpainted.push(name);
     }
   }
   return walk;
@@ -164,9 +204,24 @@ test('an event opens in the editor by keyboard, and Tab stays inside it with a v
   await expect(page.getByLabel('Place')).toBeHidden();
 });
 
-// KNOWN, in Apostrophe 4.34 itself (reported on LGC-57): the date and time
-// fields show no focus ring (WCAG 2.4.7, AA). Marked as an expected failure; it
-// turns red when an upgrade fixes it, which is the cue to delete the marker.
+// LGC-201: the icon-only 'Provide a Button Label' button (Update's menu arrow)
+// does draw a ring. It looked ringless in LGC-199 only because the walk reached
+// it while it was disabled, a moment after the editor opened. Enabled, it gets
+// the same painted ring as Update beside it.
+test('Update and its menu arrow show a painted focus ring once the editor has a change', async ({ page }) => {
+  const walk = await walkEditor(page, { dirty: true });
+  expect(walk.stops.has('button:Update'), 'Update is a tab stop once enabled').toBe(true);
+  expect(walk.stops.has('button:Provide a Button Label'), 'the menu arrow is a tab stop once enabled').toBe(true);
+  expect(walk.unpainted, 'in-editor buttons without a painted ring').toEqual([]);
+  await page.keyboard.press('Escape');
+});
+
+// KNOWN, in Apostrophe core (reported on LGC-57): the date and time fields draw
+// no focus ring of their own (WCAG 2.4.7, AA). Chrome highlights the focused
+// segment and outlines the picker icon natively; the input box gets nothing.
+// Marked as an expected failure; it turns red when an upgrade fixes it, which
+// is the cue to delete the marker. LGC-199: it passed 19 runs in 20 while it
+// measured the loose `visibleRing`; it now uses `paintedRing` (see focusInfo).
 test('the date and time fields show a focus ring (Apostrophe core has none)', async ({ page }) => {
   test.fail(true, 'Apostrophe 4.34 draws no focus ring on date and time inputs');
   const walk = await walkEditor(page);
