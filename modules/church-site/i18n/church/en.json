@@ -650,5 +650,10 @@
   "auditPageOf": "Page {{page}} of {{pages}}",
   "auditNewer": "Newer",
   "auditOlder": "Older",
-  "officeNavAudit": "Change log"
+  "officeNavAudit": "Change log",
+  "eventMoreInfo": "More information",
+  "eventMoreInfoHelp": "Optional. A full web address for a page with more detail, starting with https://. Shown on the event page, the RSVP page, the group's email and the calendar feeds.",
+  "evoMoreInfo": "More information link",
+  "evoMoreInfoHelp": "Optional. A full web address, starting with https://, for a page with more detail.",
+  "groupNoticeMoreInfo": "More information: {{url}}"
 }

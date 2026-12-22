@@ -650,5 +650,10 @@
   "auditPageOf": "Página {{page}} de {{pages}}",
   "auditNewer": "Más recientes",
   "auditOlder": "Más antiguos",
-  "officeNavAudit": "Registro de cambios"
+  "officeNavAudit": "Registro de cambios",
+  "eventMoreInfo": "[es] More information",
+  "eventMoreInfoHelp": "[es] Optional. A full web address for a page with more detail, starting with https://. Shown on the event page, the RSVP page, the group's email and the calendar feeds.",
+  "evoMoreInfo": "[es] More information link",
+  "evoMoreInfoHelp": "[es] Optional. A full web address, starting with https://, for a page with more detail.",
+  "groupNoticeMoreInfo": "[es] More information: {{url}}"
 }

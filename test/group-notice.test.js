@@ -178,3 +178,32 @@ test('the RSVP link goes in the email, but not for a cancelled event', () => {
     cancelled: true
   }, t, 'https://example.org/rsvp/abc').text.includes('groupNoticeRsvp'));
 });
+
+test('the email carries the more-information link when there is one (LGC-135)', () => {
+  const event = {
+    title: 'Retreat',
+    place: 'Camp',
+    description: 'Two nights.',
+    moreInfoUrl: 'https://example.com/retreat',
+    status: 'scheduled'
+  };
+  const args = {
+    group: { title: 'Youth' },
+    site: 'Demo Church',
+    when: 'Friday',
+    url: 'https://example.org/events/retreat'
+  };
+  const mail = message(adult('sam'), noticeData({
+    event,
+    ...args
+  }), t);
+  assert.ok(mail.text.includes('groupNoticeMoreInfo|{"url":"https://example.com/retreat"}'), mail.text);
+  const none = message(adult('sam'), noticeData({
+    event: {
+      ...event,
+      moreInfoUrl: ''
+    },
+    ...args
+  }), t);
+  assert.ok(!none.text.includes('groupNoticeMoreInfo'));
+});
