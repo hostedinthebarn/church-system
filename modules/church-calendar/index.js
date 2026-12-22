@@ -70,6 +70,9 @@ module.exports = {
             locale: 'en'
           }), { publicOnly: true });
           res.set('Cache-Control', 'public, max-age=900');
+          // A feed is for calendar apps, not search results (LGC-121). The
+          // site-wide POC header, while it's there, is stricter and stays.
+          res.set('X-Robots-Tag', res.get('X-Robots-Tag') || 'noindex');
           return self.sendFeed(req, res, events, self.options.calendarName);
         },
         [`${MEMBER_PREFIX}:token.ics`]: async (req, res) => {
@@ -153,10 +156,13 @@ module.exports = {
           timeZone: 'America/Chicago',
           timeStyle: 'short'
         });
+        // A routine regular service links to the service times, not to its
+        // own occurrence page (LGC-121).
+        const serviceTimes = `${req.prefix || ''}/#service-times`;
         return pieces.map(piece => ({
           id: piece.aposDocId,
           title: piece.title,
-          url: piece._url || null,
+          url: self.apos.event.isRoutineService(piece) ? serviceTimes : (piece._url || null),
           startDate: piece.startDate,
           endDate: piece.endDate || piece.startDate,
           time: piece.allDay ? '' : time.format(piece.start),

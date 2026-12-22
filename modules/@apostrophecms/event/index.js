@@ -659,6 +659,14 @@ module.exports = {
           external: !isOwnSite(href, [ origin, self.apos.baseUrl, current ])
         };
       },
+      // A regular service on its usual footing (LGC-121): about 150 a year,
+      // each with its own page, so search engines are told to skip them and
+      // visitors are sent to the service times instead. A cancelled or changed
+      // one is news, so it keeps its page, as its JSON-LD does (lib/jsonld.js).
+      isRoutineService(piece) {
+        return Boolean(piece && piece.regularService) &&
+          ![ 'cancelled', 'changed' ].includes(piece.status);
+      },
       movedFromText(piece, locale = 'en') {
         const list = piece.previousStartDates || [];
         const last = list[list.length - 1];
@@ -872,6 +880,9 @@ module.exports = {
       },
       moreInfoLink(piece, origin) {
         return self.moreInfoLink(piece, origin);
+      },
+      isRoutineService(piece) {
+        return self.isRoutineService(piece);
       }
     };
   }

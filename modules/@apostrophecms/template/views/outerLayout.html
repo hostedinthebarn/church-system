@@ -7,6 +7,8 @@
   <style>{{ apos.modules['church-site'].fontFaceCss() }}</style>
   {# JSON-LD (LGC-101): only the pages that own a type fill this in. #}
   {% block structuredData %}{% endblock %}
+  {# Per-page robots and canonical lines (LGC-121). #}
+  {% block pageHead %}{% endblock %}
 {% endblock %}
 
 {% block beforeMain %}
