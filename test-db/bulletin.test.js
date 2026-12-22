@@ -91,10 +91,8 @@ test('saving keeps the typed text and the office ticks; a members-only event sta
   doc = await apos.bulletin.findWeek(req, DATE);
   model = await apos.bulletin.model(req, DATE, doc);
   assert.ok(events().includes('demo-elders-meeting'));
-  // Not on the website, even when ticked.
-  const web = require('@church-system/bulletin-logic').viewFor(model, 'website');
-  const webEvents = web.sections.find(s => s.id === 'calendar').blocks[0].items.map(i => i.id);
-  assert.ok(!webEvents.includes('demo-elders-meeting'));
+  // There is no web view of the bulletin (LGC-143).
+  assert.throws(() => require('@church-system/bulletin-logic').viewFor(model, 'website'), /Unknown target/);
 });
 
 test('sign-off needs a measurement, refuses a full panel, and the override is recorded', async () => {
@@ -191,8 +189,8 @@ test('birthdays and anniversaries stay out unless the church switches them on, a
     for (const leak of [ 'Kid', 'Hal', 'Dan', '2015', '1980', '2005' ]) {
       assert.ok(!text.includes(leak), `${leak} leaked`);
     }
-    const web = require('@church-system/bulletin-logic').viewFor(on, 'website');
-    assert.ok(!web.sections.some(s => s.id === 'birthdays'));
+    const print = require('@church-system/bulletin-logic').viewFor(on, 'print');
+    assert.ok(print.sections.some(s => s.id === 'birthdays'));
   } finally {
     site.bulletin.switches = before;
   }

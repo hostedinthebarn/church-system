@@ -338,6 +338,22 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 .facts dd { margin: 0; overflow-wrap: anywhere; }
 .rel { font-size: 0.95rem; }
 .household-photo { max-width: 100%; border-radius: 8px; }
+.person-photo { float: right; margin: 0 0 0.5rem 0.75rem; border-radius: 50%; object-fit: cover; }
+
+// Photo upload on Edit my household (LGC-127): one block per slot, stacked,
+// with 44px tap targets, so it works one-handed on a phone.
+.photos { margin: 1rem 0 1.5rem; }
+.photo-slot { padding: 0.75rem 0; border-bottom: 1px solid #d6d6d6; }
+.photo-slot h3 { margin: 0 0 0.5rem; }
+.photo-current,
+.photo-preview { display: block; margin: 0.25rem 0 0.5rem; border-radius: 8px; object-fit: cover; }
+.photo-preview[hidden] { display: none; }
+.photo-form { display: grid; gap: 0.5rem; margin: 0.5rem 0; }
+.photo-form .btn,
+.photo-input { min-height: 44px; }
+.photo-input { max-width: 100%; font-size: 1rem; }
+.photo-pick { display: block; font-weight: 600; }
+
 .stamp { font-size: 0.85rem; color: #4d4d4d; }
 .tablewrap { overflow-x: auto; }
 .audit { border-collapse: collapse; font-size: 0.85rem; }
@@ -398,6 +414,7 @@ legend { padding: 0 0.4rem; font-weight: 700; }
 @media print {
   .demo-banner,
   .skip-link,
+  .site-footer,
   .roster-noprint {
     display: none;
   }
@@ -1681,3 +1698,15 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 .rsvp-field input, .rsvp-field textarea { min-height: 44px; padding: 0.4rem 0.6rem; border: 1px solid #8d8d8d; border-radius: 6px; font: inherit; }
 .rsvp-field input { max-width: 7rem; }
 .rsvp-field input[aria-invalid='true'] { border: 2px solid #b00020; }
+
+// The footer on every page but the home page (LGC-194).
+.site-footer {
+  padding: 1.5rem 1rem;
+  color: #fff;
+  background: var(--church-brand);
+}
+.site-footer-inner { max-width: 70rem; margin: 0 auto; }
+.site-footer a { color: #fff; }
+.site-footer h2 { font-size: 1.15rem; }
+.site-footer li { margin: 0.4rem 0; }
+.site-footer .social-icons a { color: var(--church-brand); background: #fff; }

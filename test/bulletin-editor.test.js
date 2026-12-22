@@ -41,3 +41,47 @@ test('every box still has its own label', async () => {
     assert.ok(html.includes(`<label for="hand-${field.key}">`), `${field.key} lost its label`);
   }
 });
+
+// Live preview (LGC-129).
+test('the warnings list reads the same on the page and in the live preview', () => {
+  const { warningsHtml, S } = require('../modules/bulletin/lib/editor.js');
+  assert.match(warningsHtml({ warnings: [] }, '2026-12-06'), new RegExp(S.nothingToCheck));
+  const html = warningsHtml({
+    warnings: [
+      {
+        code: 'unfilled',
+        message: 'Two <slots> are unfilled',
+        dates: [ '2026-12-06' ]
+      },
+      {
+        code: 'figures-date',
+        message: 'Figures are old'
+      }
+    ]
+  }, '2026-12-06');
+  assert.match(html, /<ul data-bulletin-warnings>/);
+  assert.match(html, /Two &lt;slots&gt; are unfilled/);
+  assert.match(html, /href="\/roster\/2026-12"/);
+  assert.match(html, /href="#hand-figuresDate"/);
+});
+
+test('the help text says nothing is saved until Save, and the sheet is not a live region', () => {
+  const { S } = require('../modules/bulletin/lib/editor.js');
+  assert.match(S.previewHelp, /as you type/i);
+  assert.match(S.previewHelp, /Nothing is saved until you press Save/);
+  assert.doesNotMatch(S.previewHelp, /when you save/i);
+  const src = require('node:fs').readFileSync(require.resolve('../modules/bulletin/lib/editor.js'), 'utf8');
+  // The only live regions are the message line and the fit list.
+  const live = src.match(/aria-live/g) || [];
+  assert.equal(live.length, 2);
+  assert.doesNotMatch(src, /data-preview-scale[^>]*aria-live/);
+  // Sign off and Mark as printed wait for a Save.
+  assert.match(src, /data-status="signedOff" data-needs-saved/);
+  assert.match(src, /data-status="printed" data-needs-saved/);
+  assert.match(src, /beforeunload/);
+});
+
+test('the editor has no Website switch or link (LGC-143)', () => {
+  const src = require('node:fs').readFileSync(require.resolve('../modules/bulletin/lib/editor.js'), 'utf8');
+  assert.ok(!/website/i.test(src));
+});

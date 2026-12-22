@@ -178,7 +178,10 @@ test('no block holds a church value: no URL, domain or address literal in the bl
   assert.ok(files.length >= 14);
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8');
-    assert.ok(!/https?:\/\/(?!www\.w3\.org)/.test(text.replace(/\/\/.*$/gm, '')), `${f} has a URL literal`);
+    // Any http(s) URL outside a comment is a literal, except the SVG namespace.
+    const urls = text.replace(/\/\/.*$/gm, '').match(/https?:\/\/[^\s'"`)<>]+/g) || [];
+    const literals = urls.filter(u => new URL(u).hostname !== 'www.w3.org');
+    assert.deepEqual(literals, [], `${f} has a URL literal`);
     assert.ok(!/weimar|la ?grange|lagrange/i.test(text), `${f} names a place`);
   }
 });

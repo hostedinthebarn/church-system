@@ -4,16 +4,18 @@
 // printed copy is always the data as it is now, not a stored snapshot.
 //
 // Pages (office admin unless noted):
-//   GET  /bulletin/<date>        the website version: only sections with the
-//                                website switch on; public once signed off
+//   (there is no public /bulletin/<date> page: no web version, LGC-143)
 //   GET  /bulletin/<date>/edit   the editing screen with a preview
 //   GET  /bulletin/<date>/print  the two 14 x 8.5 in pages, for the browser
 //   GET  /bulletin/<date>/pdf    the same as a tagged PDF
 //   POST /bulletin/<date>/save   typed boxes and event ticks (back to draft)
+//   POST /bulletin/<date>/preview  the sheet and the warnings for the editor's
+//                                unsaved boxes and ticks; stores nothing (LGC-129)
 //   POST /bulletin/<date>/status draft | signedOff | printed
 const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
-const { renderEditor } = require('./lib/editor.js');
+const { renderEditor, renderPreview } = require('./lib/editor.js');
+const { lastWeekText } = require('./lib/last-week.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = [ 'draft', 'signedOff', 'printed' ];
@@ -196,12 +198,11 @@ module.exports = {
         };
       },
       // The model for one week, from the saved bulletin (or a blank one) and
-      // the church's records. `req` must be able to read people; the website
-      // page uses an internal request and then filters by the switches.
+      // the church's records. `req` must be able to read people.
       async model(req, date, doc) {
         const sections = self.sections();
         const birthdays = sections.find(section => section.id === 'birthdays');
-        const wantDirectory = birthdays.print || birthdays.website;
+        const wantDirectory = birthdays.print;
         const standing = await self.apos.bulletinStanding.current(req);
         const sources = config().sources || {};
         // The published roster when there is one for these Sundays; until
@@ -249,27 +250,52 @@ module.exports = {
           sections
         });
       },
-      async save(req, date, { hand = {}, eventChoices = {} }) {
+      // What the office typed and ticked, onto a bulletin doc. The one place
+      // that decides which values count, so the live preview can never show
+      // something Save would store differently (LGC-129).
+      applyDraft(doc, { hand, eventChoices }) {
+        const typed = hand && typeof hand === 'object' ? hand : {};
+        const ticks = eventChoices && typeof eventChoices === 'object' && !Array.isArray(eventChoices) ? eventChoices : {};
+        for (const [ key, field ] of handSchema) {
+          if (typeof typed[key] === 'string') {
+            doc[key] = field.type === 'date' && !DATE_RE.test(typed[key]) ? '' : typed[key];
+          }
+        }
+        doc.eventChoices = Object.entries(ticks)
+          .filter(([ , choice ]) => choice && typeof choice === 'object')
+          .map(([ eventId, choice ]) => ({
+            _id: self.apos.util.generateId(),
+            eventId: String(eventId),
+            // `include` is absent on a members-only event: only membersOk is sent.
+            include: choice.include !== false,
+            membersOk: choice.membersOk === true
+          }));
+        return doc;
+      },
+      async save(req, date, body = {}) {
         const doc = await self.findWeek(req, date) || {
           ...self.newInstance(),
           title: `Bulletin ${date}`,
           weekOf: date
         };
-        for (const [ key, field ] of handSchema) {
-          if (typeof hand[key] === 'string') {
-            doc[key] = field.type === 'date' && !DATE_RE.test(hand[key]) ? '' : hand[key];
-          }
-        }
-        doc.eventChoices = Object.entries(eventChoices).map(([ eventId, choice ]) => ({
-          _id: self.apos.util.generateId(),
-          eventId: String(eventId),
-          // `include` is absent on a members-only event: only membersOk is sent.
-          include: choice.include !== false,
-          membersOk: choice.membersOk === true
-        }));
+        self.applyDraft(doc, body);
         doc.status = 'draft';
         doc.overflowOverride = false;
         return doc._id ? self.update(req, doc) : self.insert(req, doc);
+      },
+      // The sheet and the warnings for unsaved boxes. Reads only: the saved
+      // week is copied, never changed, and nothing is inserted or updated.
+      async preview(req, date, body = {}) {
+        const saved = await self.findWeek(req, date);
+        const draft = self.applyDraft({ ...(saved || {}) }, body);
+        const model = await self.model(req, date, draft);
+        const { logo } = await self.assets(req);
+        return renderPreview({
+          model,
+          site: self.sheetSite(),
+          logo,
+          date
+        });
       },
       // The rule for leaving draft: no panel may be full unless the office
       // says so. `overflow` is what the preview measured: [{ panel, lines }].
@@ -373,10 +399,6 @@ module.exports = {
         res.status(status).json({ message: status === 500 ? 'Something went wrong.' : (error.data && error.data.message) || error.message });
       }
     };
-    // Reads happen with an internal request so the public page can show a
-    // signed-off bulletin; what it shows is cut down by viewFor.
-    const internal = () => self.apos.task.getReq();
-
     return {
       get: {
         // The office's list of weeks. Before /bulletin/:date so it matches first.
@@ -409,27 +431,6 @@ module.exports = {
           }
           return res.redirect(`/bulletin/${rules.bulletinSunday()}/edit`);
         },
-        '/bulletin/:date': safe(async (req, res) => {
-          const date = self.validDate(req, res);
-          if (!date) {
-            return;
-          }
-          const admin = self.apos.permission.isAdmin(req);
-          const reader = internal();
-          const doc = await self.findWeek(reader, date);
-          if (!doc || (doc.status === 'draft' && !admin)) {
-            return res.status(404).send('Not found');
-          }
-          const view = logic.viewFor(await self.model(reader, date, doc), 'website');
-          const { logo, fontCss } = await self.assets(reader);
-          res.set('Cache-Control', 'no-store');
-          return res.send(logic.renderWebsite(view, {
-            site: self.siteConfig(),
-            demoBanner: req.t('church:demoBanner'),
-            logo,
-            head: `<style>${fontCss}</style>`
-          }));
-        }),
         '/bulletin/:date/edit': safe(async (req, res) => {
           const date = self.validDate(req, res);
           if (!date || !self.adminOnly(req, res)) {
@@ -438,8 +439,12 @@ module.exports = {
           const doc = await self.findWeek(req, date);
           const model = await self.model(req, date, doc);
           const { logo, fontCss } = await self.assets(req);
+          // Earlier weeks, newest first; 12 reaches back over a few missed weeks.
+          const earlier = await self.find(req, { weekOf: { $lt: date } }).sort({ weekOf: -1 }).limit(12).toArray();
+          const textKeys = handSchema.filter(([ , field ]) => field.type !== 'date').map(([ key ]) => key);
           res.set('Cache-Control', 'no-store');
           return res.send(renderEditor({
+            lastWeek: lastWeekText(earlier, date, textKeys),
             logo,
             fontCss,
             model,
@@ -486,6 +491,17 @@ module.exports = {
             ok: true,
             status: doc.status
           });
+        }),
+        // Live preview (LGC-129): same renderer as the edit page, print and PDF.
+        // Stores nothing, so nothing is written until Save.
+        '/bulletin/:date/preview': safe(async (req, res) => {
+          const date = self.validDate(req, res);
+          if (!date || !self.adminOnly(req, res)) {
+            return;
+          }
+          const result = await self.preview(req, date, req.body || {});
+          res.set('Cache-Control', 'no-store');
+          return res.json(result);
         }),
         '/bulletin/:date/status': safe(async (req, res) => {
           const date = self.validDate(req, res);

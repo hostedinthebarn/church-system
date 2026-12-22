@@ -190,6 +190,7 @@ test.describe('a member editing their own household', () => {
     await page.getByRole('link', { name: 'Edit my household' }).click();
     await expect(page.getByLabel('Household name')).toHaveCount(0);
     await expect(page.getByLabel(/Status \(office only\)/)).toHaveCount(0);
+    await expect(page.getByText('Groups (office only)')).toHaveCount(0);
   });
 });
 
@@ -228,6 +229,34 @@ test.describe('the office', () => {
     await expect(history).toContainText(phone);
     await noAxeViolations(page);
   });
+
+  // LGC-122: the Groups checklist on the person editor.
+  test('ticks and unticks a group from the person editor, and the history says so', async ({ page }) => {
+    await page.goto('/members/directory?layout=a&q=pam');
+    await page.locator('a.hh-card', { hasText: 'Pam' }).click();
+    const household = page.url();
+    await page.getByRole('link', { name: 'Edit this household' }).click();
+    const pam = page.getByRole('group', { name: /Pam/ }).first();
+    await expect(pam.getByText('Groups (office only)')).toBeVisible();
+    await expect(pam.getByLabel('Ladies\' class')).toBeChecked();
+    await expect(pam.getByLabel('Communion servers')).not.toBeChecked();
+    await noAxeViolations(page);
+
+    await pam.getByLabel('Communion servers').check();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    await expect(page.locator('main')).toContainText('Communion servers');
+    await expect(page.locator('table.audit')).toContainText('groups');
+    await noAxeViolations(page);
+
+    // Put it back, so the other specs see the demo as seeded.
+    await page.goto(`${household}/edit`);
+    await page.getByRole('group', { name: /Pam/ }).first().getByLabel('Communion servers').uncheck();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    await page.goto(`${household}/edit`);
+    await expect(page.getByRole('group', { name: /Pam/ }).first().getByLabel('Communion servers')).not.toBeChecked();
+  });
 });
 
 test.describe('the signed-in bar', () => {
@@ -263,4 +292,35 @@ test('Sign out works from a page that is not the directory', async ({ browser, b
   await expect(page).toHaveURL(/\/$/);
   await expect(page.locator('.member-toolbar')).toHaveCount(0);
   await context.close();
+});
+
+test.describe('the office-wide change log (LGC-95)', () => {
+  test.describe('office', () => {
+    test.use({ storageState: auth('office') });
+
+    test('shows the table, is in the office nav, and filters', async ({ page }) => {
+      await page.goto('/members/directory?layout=b');
+      await page.getByRole('link', { name: 'Change log' }).click();
+      await expect(page).toHaveURL(/\/members\/audit$/);
+      await expect(page.getByRole('heading', { name: 'Change log for the whole church' })).toBeVisible();
+      await expect(page.locator('table.audit')).toBeVisible();
+      await noAxeViolations(page);
+      await page.getByLabel('Person or household').fill('zzz-nobody-has-this-name');
+      await page.getByRole('button', { name: 'Show changes' }).click();
+      await expect(page.getByText('0 changes found')).toBeVisible();
+      await expect(page.locator('table.audit')).toHaveCount(0);
+      await noAxeViolations(page);
+    });
+  });
+
+  test.describe('member', () => {
+    test.use({ storageState: auth('member') });
+
+    test('is refused', async ({ page }) => {
+      const response = await page.goto('/members/audit');
+      expect(response.status()).toBe(403);
+      await expect(page.locator('table.audit')).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Change log' })).toHaveCount(0);
+    });
+  });
 });

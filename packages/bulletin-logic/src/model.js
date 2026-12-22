@@ -53,7 +53,7 @@ function handBlocks(section, hand) {
 //   assignments    roster-logic assignments; names maps person id to name
 //   events         calendar events; eventChoices the office's ticks
 //   people, relationships   directory data, used only when includeBirthdays
-//   switches       the church's print/website overrides (already applied)
+//   switches       the church's print overrides (already applied)
 export function buildBulletin({
   weekOf, hand = {}, standing = {}, site = {}, assignments = [], names = {},
   events = [], eventChoices = {}, people = [], relationships = [],
@@ -111,7 +111,6 @@ export function buildBulletin({
       order: section.order,
       source: section.source,
       print: section.print,
-      website: section.website,
       blocks,
       empty: blocks.length === 0
     };
@@ -126,23 +125,12 @@ export function buildBulletin({
   };
 }
 
-// What one target shows. `print` and `website` keep only the sections whose
-// switch is on. The website also drops every members-only event, ticked or
-// not: it is public.
+// What one target shows. Only `print` exists: the sections whose switch is on.
+// There is no web version of the bulletin (LGC-143).
 export function viewFor(model, target) {
-  if (target !== 'print' && target !== 'website') {
+  if (target !== 'print') {
     throw new RangeError(`Unknown target "${target}"`);
   }
-  const sections = model.sections
-    .filter(section => section[target])
-    .map(section => {
-      if (target === 'print') {
-        return section;
-      }
-      const blocks = section.blocks.map(block => (block.type === 'events'
-        ? { ...block, items: block.items.filter(item => !item.memberOnly) }
-        : block)).filter(block => block.type !== 'events' || block.items.length);
-      return { ...section, blocks, empty: blocks.length === 0 };
-    });
+  const sections = model.sections.filter(section => section.print);
   return { ...model, sections, target };
 }
