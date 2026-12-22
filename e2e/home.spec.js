@@ -336,3 +336,8 @@ test.describe('signed in as the office', () => {
     expect(hit).toBe('This week\'s bulletin');
   });
 });
+
+test('the old Events page goes to the calendar (LGC-141)', async ({ page }) => {
+  await page.goto('/events');
+  await expect(page).toHaveURL(/\/calendar$/);
+});

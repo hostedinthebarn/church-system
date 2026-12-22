@@ -833,6 +833,13 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 
 .home-date b { display: block; font-size: 1.6rem; font-weight: 600; }
 
+.events-block .events-image { display: block; max-width: 100%; margin-top: 0.5rem; border-radius: 6px; }
+.events-block .cancelled h3 { color: #555; }
+.events-block .events-calendar-link { margin-top: 1rem; }
+.events-cards .events-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 1rem; padding: 0; }
+.events-cards .events-items li { grid-template-columns: 1fr; border: 1px solid #d0d0d0; border-radius: 8px; padding: 1rem; background: #fff; }
+.events-cards .home-date { justify-self: start; min-width: 5rem; }
+
 .home-event-links {
   display: flex;
   flex-wrap: wrap;

@@ -159,3 +159,22 @@ test('dates', () => {
   assert.equal(isDate('2026-13-01'), false);
   assert.equal(isDate(20261207), false);
 });
+
+test('the office form keeps a good more-information link and refuses a bad one (LGC-135)', () => {
+  assert.equal(readForm({
+    ...base,
+    moreInfoUrl: ' https://example.com/retreat '
+  }).moreInfoUrl, 'https://example.com/retreat');
+  assert.equal(readForm(base).moreInfoUrl, '');
+  assert.throws(() => readForm({
+    ...base,
+    moreInfoUrl: 'javascript:alert(1)'
+  }), err => err.name === 'invalid' && err.field === 'moreInfoUrl');
+  assert.deepEqual(changesFrom({
+    ...readForm(base),
+    moreInfoUrl: ''
+  }, {
+    ...readForm(base),
+    moreInfoUrl: 'https://example.com/x'
+  }), { moreInfoUrl: 'https://example.com/x' });
+});
