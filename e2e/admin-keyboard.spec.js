@@ -131,7 +131,9 @@ test('focus returns to the Events button after the manager closes (Apostrophe co
 });
 
 // Opens the first event's editor from the keyboard, then tabs through it.
-async function walkEditor(page) {
+// `dirty` types into Place first, which enables Update and its menu arrow (the
+// icon-only primary button Apostrophe names 'Provide a Button Label').
+async function walkEditor(page, { dirty = false } = {}) {
   await signIn(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Events' }).first().focus();
@@ -149,10 +151,22 @@ async function walkEditor(page) {
   }
   expect(opened, 'an event row is reachable by Tab and opens with Enter').toBe(true);
   await expect(page.getByLabel('Place')).toBeVisible();
+  // LGC-201: Apostrophe focuses its Update button as the editor opens, then
+  // disables it (nothing is changed yet). Chrome keeps the disabled button as
+  // `document.activeElement` for a moment, so a Tab sent at once lands on the
+  // next disabled button, the menu arrow, which has no ring because it is
+  // disabled and loses focus a frame later. A user sees none of this. Wait for
+  // that focus fix-up to finish before walking.
+  await page.waitForFunction(() => !document.activeElement || !document.activeElement.disabled);
+  if (dirty) {
+    await page.getByLabel('Place').fill('Fellowship hall');
+    await expect(page.locator('.apos-button-split__button button')).toBeEnabled();
+  }
   const walk = {
     outside: [],
     noRing: [],
     dateTimeNoRing: [],
+    unpainted: [],
     stops: new Set()
   };
   for (let i = 0; i < 50; i++) {
@@ -172,6 +186,9 @@ async function walkEditor(page) {
     } else if (!info.visibleRing) {
       walk.noRing.push(name);
     }
+    if (info.inModal && info.tag === 'button' && !info.paintedRing) {
+      walk.unpainted.push(name);
+    }
   }
   return walk;
 }
@@ -185,6 +202,18 @@ test('an event opens in the editor by keyboard, and Tab stays inside it with a v
   await page.keyboard.press('Escape');
   // Escape may ask to confirm discarding changes; none were made.
   await expect(page.getByLabel('Place')).toBeHidden();
+});
+
+// LGC-201: the icon-only 'Provide a Button Label' button (Update's menu arrow)
+// does draw a ring. It looked ringless in LGC-199 only because the walk reached
+// it while it was disabled, a moment after the editor opened. Enabled, it gets
+// the same painted ring as Update beside it.
+test('Update and its menu arrow show a painted focus ring once the editor has a change', async ({ page }) => {
+  const walk = await walkEditor(page, { dirty: true });
+  expect(walk.stops.has('button:Update'), 'Update is a tab stop once enabled').toBe(true);
+  expect(walk.stops.has('button:Provide a Button Label'), 'the menu arrow is a tab stop once enabled').toBe(true);
+  expect(walk.unpainted, 'in-editor buttons without a painted ring').toEqual([]);
+  await page.keyboard.press('Escape');
 });
 
 // KNOWN, in Apostrophe core (reported on LGC-57): the date and time fields draw

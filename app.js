@@ -63,7 +63,10 @@ require('apostrophe')({
       options: {
         timeZone: site.timeZone,
         content: { timeZone: site.timeZone },
-        oauth: { siteName: site.shortName, loginUrl: '/sign-in' },
+        oauth: {
+          siteName: site.shortName,
+          loginUrl: '/sign-in'
+        },
         tasksModule: 'tasks',
         memberTools: true,
         demoModule: 'church-demo'
@@ -93,6 +96,7 @@ require('apostrophe')({
     'church-calendar': {},
     'event-office': {},
     'serving-role': {},
+    'serve-together': {},
     roster: {},
     'bulletin-standing': {},
     bulletin: {},
