@@ -1,0 +1,12 @@
+# /etc/systemd/system/church-system-backup.timer
+# 02:30, clear of the 02:00 patch reboot and the 03:30 event top-up.
+[Unit]
+Description=church-system: nightly backup
+
+[Timer]
+OnCalendar=*-*-* 02:30
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

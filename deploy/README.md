@@ -34,6 +34,6 @@ How the proof-of-concept server is built. It is written for any church running t
 
 Once the site is public, check the same paths again from the internet.
 
-Units: `church-system.service` (the app, as the `lgc` user, with `EnvironmentFile=/etc/lgc/env`) and `church-system-topup.timer` (keeps repeating events filled 12 months ahead, nightly). The bulletin PDF needs Google Chrome on the server (`google-chrome-stable` from Google's apt repository).
+Units: `church-system.service` (the app, as the `lgc` user, with `EnvironmentFile=/etc/lgc/env`), `church-system-topup.timer` (keeps repeating events filled 12 months ahead, nightly) and `church-system-backup.timer` (the nightly encrypted backup of the database and uploads; see `deploy/RESTORE.md`). The bulletin PDF needs Google Chrome on the server (`google-chrome-stable` from Google's apt repository).
 
 Settings in `/etc/lgc/env`: `APOS_MONGODB_URI`, `NODE_ENV=production`, `PORT`, `CHURCH_ADDRESS=127.0.0.1`, `CHURCH_TRUST_PROXY=1`, `APOS_BASE_URL`, `CHURCH_SESSION_SECRET`, `CHURCH_DEMO_MODE=1` (demo only) and the mail settings.

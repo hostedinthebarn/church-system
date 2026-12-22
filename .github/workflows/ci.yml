@@ -38,3 +38,11 @@ jobs:
             done
             [ "$found" = 1 ] || echo "No package.json yet; nothing to test."
           fi
+  # LGC-189: back up made-up data, wipe it, restore it, and compare counts and
+  # checksums, with the real deploy/backup.sh and deploy/restore.sh. Docker only.
+  backup-drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backup and restore drill
+        run: bash test-deploy/backup-drill.sh

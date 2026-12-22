@@ -1,0 +1,57 @@
+# Backups and restoring a church-system server
+
+Written so that someone who isn't the person who built the server can bring the site back. It's generic: the church's own details (where the backups are, who holds the key) live in the church's shared secrets store, never in this repository.
+
+## What is backed up
+
+Every night at 02:30, `deploy/backup.sh` (run by `church-system-backup.timer`) takes:
+
+- **the database**, as one compressed `mongodump` archive, and
+- **the uploads and data folder** (`CHURCH_DATA_DIR`, e.g. `/var/lib/lgc`: CMS images and other files),
+
+and stores both in **one encrypted restic snapshot**, so a restore always brings back a database and the files that go with it. Snapshots older than `BACKUP_KEEP_WITHIN` (35 days, from the data agreement) are deleted, so deleted data ages out. A light integrity check runs after each backup.
+
+Directory photos are in the database, so the dump covers them.
+
+## Where the settings are
+
+In the server's environment file (`/etc/lgc/env`, mode 640), next to the app's own settings:
+
+| Setting | What it is |
+|---|---|
+| `APOS_MONGODB_URI` | The app's database (already there for the app). |
+| `CHURCH_DATA_DIR` | The uploads and data folder. |
+| `BACKUP_KEEP_WITHIN` | How long snapshots are kept, in restic's form, e.g. `35d`. |
+| `RESTIC_REPOSITORY` | Where the snapshots go: a storage bucket the church owns. |
+| restic's key file setting | The file holding the repository key. See restic's documentation, "Environment Variables". |
+| The storage provider's access settings | As restic's documentation gives them for that provider. Use a key that can write to this one bucket only. |
+| `BACKUP_PING_URL` | Optional: a dead-man's-switch URL. Pinged after each good backup; a missed or failed night emails the people on it. |
+
+**The repository key must also be in the church's shared secrets store.** A key that exists only on the server is lost with the server, and so is every backup.
+
+## Install on a server
+
+1. Install `restic` and `mongodb-database-tools` (for `mongodump` and `mongorestore`, matching the server's MongoDB version).
+2. Add the settings above to the environment file. Initialise the repository once: `set -a; . /etc/lgc/env; set +a; restic init`.
+3. Copy `deploy/church-system-backup.service`, `church-system-backup-failed.service` and `church-system-backup.timer` to `/etc/systemd/system/`, then `systemctl daemon-reload && systemctl enable --now church-system-backup.timer`.
+4. Run one backup by hand and read the result: `systemctl start church-system-backup && journalctl -u church-system-backup -n 20`.
+5. Do a restore drill (below) before any real church data goes in, and write its date and result in the go-live checklist.
+
+## Restore
+
+`deploy/restore.sh <target-mongodb-uri> <target-folder> [snapshot]` restores the latest snapshot (or the one named) into the target database and folder. It refuses to write over the live database named in the env file unless `RESTORE_OVER_LIVE=yes` is set.
+
+**To a new server** (the old one is gone):
+
+1. Build the server as in `deploy/README.md`, deploy the app, and stop it: `systemctl stop church-system`.
+2. Put the backup settings and the repository key (from the shared secrets store) in the env file.
+3. `restic snapshots --tag church-system` lists what there is. Pick the newest unless you know the damage is older.
+4. `RESTORE_OVER_LIVE=yes deploy/restore.sh "$APOS_MONGODB_URI" /var/lib/lgc` (with the env file loaded). The database's collections are replaced, and the files are copied into the folder.
+5. `chown -R lgc:lgc /var/lib/lgc`, then `systemctl start church-system`.
+6. **Check:** the home page and calendar load; an office admin can sign in; household and people counts look right; a directory photo and a CMS image load.
+
+**A drill** (nothing live is touched): restore into a scratch database and folder on another machine, start the app against them with mail off, and make the same checks. `test-deploy/backup-drill.sh` does this automatically against made-up data in Docker, and CI runs it on every change: counts per collection and a checksum of every file must match.
+
+## Quarterly
+
+Run a drill against the real backups, record the date, how long it took and the checks, and confirm the alert still fires by pausing the timer for a night.

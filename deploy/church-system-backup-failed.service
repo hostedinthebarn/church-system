@@ -1,0 +1,9 @@
+# /etc/systemd/system/church-system-backup-failed.service: started when the
+# backup fails. It writes to the journal at error level; the dead-man's-switch
+# (BACKUP_PING_URL) is what emails a person, on a failure or a missed night.
+[Unit]
+Description=church-system: the backup failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/logger -p user.err -t church-system-backup "The nightly backup failed: journalctl -u church-system-backup"
