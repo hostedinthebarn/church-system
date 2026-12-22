@@ -74,13 +74,22 @@ test.after(async () => {
   await destroy(apos);
 });
 
+// The home page's block: public, no cancelled events, the next few.
+async function homeList(req, limit = 5) {
+  return (await apos.churchCalendar.eventsBlock(req, {
+    mode: 'upcoming',
+    limit,
+    includeCancelled: false
+  })).events;
+}
+
 const anon = () => apos.task.getReq({
   role: 'anon',
   mode: 'published'
 });
 
 test('only public, regular-free, announced, uncancelled, current events show, soonest first', async () => {
-  const titles = (await apos.churchCalendar.upcomingEvents(anon())).map(e => e.title);
+  const titles = (await homeList(anon())).map(e => e.title);
   assert.deepEqual(titles, [ 'Ends today', 'First picnic', 'Announced today', 'Later picnic' ]);
 });
 
@@ -89,12 +98,12 @@ test('a signed-in member still gets the public list', async () => {
     role: 'guest',
     mode: 'published'
   });
-  const titles = (await apos.churchCalendar.upcomingEvents(member)).map(e => e.title);
+  const titles = (await homeList(member)).map(e => e.title);
   assert.ok(!titles.includes('Members night'));
 });
 
 test('the limit applies', async () => {
-  assert.equal((await apos.churchCalendar.upcomingEvents(anon(), 2)).length, 2);
+  assert.equal((await homeList(anon(), 2)).length, 2);
 });
 
 test('the home page lists them, with the three links and no hidden events', async () => {

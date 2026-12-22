@@ -1,0 +1,39 @@
+{# The standard Events block (LGC-141), shared by the Events widget and the home
+   page. `block` is what churchCalendar.eventsBlock built. #}
+{% set layout = block.layout or 'list' %}
+{% set heading = __t('church:homeEventsTitle') if block.defaultHeading else block.heading %}
+<div class="events-block events-{{ layout }}" data-events-block>
+  {% if heading %}<h2 class="events-block-heading">{{ heading }}</h2>{% endif %}
+  {% if block.events.length %}
+    <ol class="home-events events-items plain">
+      {% for event in block.events %}
+        <li class="events-item{% if event.cancelled %} cancelled{% endif %}">
+          <div class="home-date" aria-hidden="true">{{ event.weekday }}<b>{{ event.day }}</b>{{ event.month }}</div>
+          <div class="events-text">
+            <h3>
+              {% if event.url %}<a href="{{ event.url }}">{% if event.cancelled %}<del>{{ event.title }}</del>{% else %}{{ event.title }}{% endif %}</a>{% else %}{% if event.cancelled %}<del>{{ event.title }}</del>{% else %}{{ event.title }}{% endif %}{% endif %}
+              {% if event.cancelled %}<span class="tag grey">{{ __t('church:eventStatusCancelled') }}</span>{% endif %}
+            </h3>
+            <p>{{ event.when }}{% if event.place %} · {{ event.place }}{% endif %}</p>
+            {% if event.past %}<p><strong>{{ __t('church:eventsBlockPast') }}</strong></p>{% endif %}
+            {% if event.changed %}<p><strong>{{ __t('church:homeEventsChanged') }}</strong></p>{% endif %}
+            {% if event.movedFrom %}<p>{{ __t('church:eventMovedFrom', { when: event.movedFrom }) }}</p>{% endif %}
+            {% if event.rsvp and event.url %}<p><a href="{{ event.url }}">{{ __t('church:eventsBlockRsvp') }}<span class="visually-hidden">: {{ event.title }}</span></a></p>{% endif %}
+            {% if block.showAddToCalendar and event.googleUrl %}
+              <p><a href="{{ event.googleUrl }}" rel="noopener" target="_blank">{{ __t('church:eventAddToGoogle') }}<span class="visually-hidden">: {{ event.title }} {{ __t('church:opensNewTab') }}</span></a></p>
+            {% endif %}
+            {% if block.showImage and event.imageUrl %}
+              <img class="events-image" src="{{ event.imageUrl }}" alt="{{ event.imageAlt }}" loading="lazy">
+            {% endif %}
+          </div>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p role="status" class="events-empty">{{ block.emptyText or __t('church:homeEventsNone') }}</p>
+  {% endif %}
+  {% if block.showCalendarLink %}
+    <p class="events-calendar-link"><a class="btn" href="{{ data.prefix }}/calendar">{{ __t('church:homeEventsCalendar') }}</a></p>
+  {% endif %}
+  {% if block.jsonLd %}{{ block.jsonLd | safe }}{% endif %}
+</div>

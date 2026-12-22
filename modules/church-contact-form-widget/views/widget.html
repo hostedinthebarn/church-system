@@ -1,0 +1,11 @@
+{% if data.widget._contactOn %}
+  {% set headingId = 'contact-widget-' + data.widget._id %}
+  <section class="contact-block" aria-labelledby="{{ headingId }}">
+    <h2 id="{{ headingId }}">{{ data.widget.heading or __t('church:contactTitle') }}</h2>
+    {% set contact = data.widget._contact %}
+    {% set formId = 'contact-' + data.widget._id %}
+    {% include "church-contact:_form.html" %}
+  </section>
+{% elif data.user %}
+  <p class="contact-off">{{ __t('church:contactWidgetOff') }}</p>
+{% endif %}
