@@ -13,6 +13,7 @@ npm run dev:reset    # stop and delete the data; the next start seeds a fresh de
 - **Editing:** the code is mounted from this checkout. Saving a file under `modules`, `lib`, `sites` or `packages` restarts the app, and the asset build runs again on the restart, so allow a few seconds.
 - **Pictures:** the demo has no logo or photos, because none are in the repo. Upload them through the admin (site settings for the logo, the home page for the hero and Latest Message pictures).
 - **Bulletin PDF:** rendered with Chromium; the server uses Google Chrome, which has no Linux arm64 build.
+- **Mailchimp:** a fake of the Mailchimp API runs beside the app (`mailchimp-mock`, <http://localhost:8025/__mock/state> shows the drafts, test sends and sends it received). The app is set to `CHURCH_MAILCHIMP=mock`; the key and list there are made up. Live sends need `CHURCH_MAILCHIMP=live` and the list on `MAILCHIMP_LIVE_LIST_ALLOWLIST`.
 - MongoDB answers on `localhost:27018`, so it doesn't clash with a test database on 27017.
 
 Nothing in `dev/` is deployed: `deploy/deploy.sh` ships only the paths in its `APP_PATHS` list.
