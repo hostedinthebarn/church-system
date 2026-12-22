@@ -5,7 +5,7 @@
   "description": "An open-source church website and members area on ApostropheCMS 4.",
   "license": "MIT",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.12.0 <23"
   },
   "workspaces": [
     "packages/*"
