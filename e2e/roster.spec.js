@@ -68,6 +68,11 @@ test('the printable list is plain and accessible', async ({ page }) => {
   await expect(page.getByRole('table').first()).toBeVisible();
   const axe = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
   expect(axe.violations).toEqual([]);
+  // The site footer (LGC-194) shows on screen but never on the printed roster.
+  await expect(page.locator('footer.site-footer')).toBeVisible();
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('footer.site-footer')).toBeHidden();
+  await page.emulateMedia({ media: 'screen' });
   // The way back uses the month's YYYY-MM, not its display name (it 404'd).
   await expect(page.getByRole('link', { name: 'Back to the rosters' })).toHaveAttribute('href', new RegExp(`/roster/${MONTH}$`));
   await page.getByRole('link', { name: 'Back to the rosters' }).click();

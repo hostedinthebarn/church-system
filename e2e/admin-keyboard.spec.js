@@ -11,7 +11,7 @@ test.setTimeout(120_000);
 
 // What the focused element looks like to a sighted keyboard user.
 function focusInfo(page) {
-  return page.evaluate(() => {
+  return page.evaluate(async () => {
     const el = document.activeElement;
     if (!el || el === document.body) {
       return null;
@@ -19,13 +19,32 @@ function focusInfo(page) {
     const style = window.getComputedStyle(el);
     const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
     const shadow = style.boxShadow && style.boxShadow !== 'none';
+    const visibleRing = outline || Boolean(shadow);
+    // LGC-199: `visibleRing` is loose: a transparent, zero-size shadow
+    // ('rgba(0, 0, 0, 0) 0px 0px 0px 0px', what a field computes while
+    // Apostrophe's `transition: all 0.1s` fades it) counts, and whether the
+    // sample lands before, in or after the fade varied from run to run.
+    // `paintedRing` waits for the fade to end, then counts only an outline or a
+    // shadow that is really drawn (visible colour, some extent).
+    await Promise.all(el.getAnimations().map(a => a.finished.catch(() => {})));
+    const settled = window.getComputedStyle(el);
+    const paintedOutline = settled.outlineStyle !== 'none' && parseFloat(settled.outlineWidth) > 0;
+    const layers = settled.boxShadow === 'none' ? [] : settled.boxShadow.split(/,(?![^(]*\))/);
+    const paintedShadow = layers.some(layer => {
+      const colour = layer.match(/rgba?\([^)]*\)/);
+      const parts = colour ? colour[0].replace(/[^\d.,]/g, '').split(',') : [];
+      const alpha = parts.length === 4 ? parseFloat(parts[3]) : 1;
+      const lengths = (layer.replace(/rgba?\([^)]*\)/, '').match(/-?[\d.]+px/g) || []).map(parseFloat);
+      return alpha > 0.1 && lengths.some(n => n !== 0);
+    });
     const label = (el.getAttribute('aria-label') || el.textContent || el.getAttribute('name') || el.id || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     const box = el.getBoundingClientRect();
     return {
       tag: el.tagName.toLowerCase(),
       type: el.getAttribute('type') || '',
       label,
-      visibleRing: outline || Boolean(shadow),
+      visibleRing,
+      paintedRing: paintedOutline || paintedShadow,
       inModal: Boolean(el.closest('[role="dialog"]')),
       size: `${Math.round(box.width)}x${Math.round(box.height)}`
     };
@@ -146,8 +165,12 @@ async function walkEditor(page) {
     walk.stops.add(name);
     if (!info.inModal) {
       walk.outside.push(name);
+    } else if (/^(date|time)$/.test(info.type)) {
+      if (!info.paintedRing) {
+        walk.dateTimeNoRing.push(name);
+      }
     } else if (!info.visibleRing) {
-      (/^(date|time)$/.test(info.type) ? walk.dateTimeNoRing : walk.noRing).push(name);
+      walk.noRing.push(name);
     }
   }
   return walk;
@@ -164,9 +187,12 @@ test('an event opens in the editor by keyboard, and Tab stays inside it with a v
   await expect(page.getByLabel('Place')).toBeHidden();
 });
 
-// KNOWN, in Apostrophe 4.34 itself (reported on LGC-57): the date and time
-// fields show no focus ring (WCAG 2.4.7, AA). Marked as an expected failure; it
-// turns red when an upgrade fixes it, which is the cue to delete the marker.
+// KNOWN, in Apostrophe core (reported on LGC-57): the date and time fields draw
+// no focus ring of their own (WCAG 2.4.7, AA). Chrome highlights the focused
+// segment and outlines the picker icon natively; the input box gets nothing.
+// Marked as an expected failure; it turns red when an upgrade fixes it, which
+// is the cue to delete the marker. LGC-199: it passed 19 runs in 20 while it
+// measured the loose `visibleRing`; it now uses `paintedRing` (see focusInfo).
 test('the date and time fields show a focus ring (Apostrophe core has none)', async ({ page }) => {
   test.fail(true, 'Apostrophe 4.34 draws no focus ring on date and time inputs');
   const walk = await walkEditor(page);

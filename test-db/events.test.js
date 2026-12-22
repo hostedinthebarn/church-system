@@ -715,3 +715,96 @@ test('the visitor text says where a moved event was, and nothing for a cancelled
   });
   assert.equal(event.movedFromText(await publishedOf(draft._id), 'en'), 'Sun, Jan 10, 10:00 AM');
 });
+
+// LGC-191: a bad date is refused as `invalid`, naming the field, and nothing is saved.
+const BAD_DATES = {
+  missing: undefined,
+  null: null,
+  empty: '',
+  impossible: '2027-02-31',
+  timestamp: '2027-01-16T10:00:00Z'
+};
+
+function invalidOn(field) {
+  return err => err.name === 'invalid' && err.data && err.data.field === field;
+}
+
+test('creating an event with a bad date is refused as invalid and saves nothing', async () => {
+  for (const [ kind, startDate ] of Object.entries(BAD_DATES)) {
+    const title = `Bad create ${kind}`;
+    await assert.rejects(event.insert(req, {
+      ...event.newInstance(),
+      ...base,
+      title,
+      startDate
+    }), invalidOn('startDate'), kind);
+    assert.equal(await apos.doc.db.countDocuments({ title }), 0, kind);
+  }
+});
+
+test('a bad date on a new repeating event is refused the same way', async () => {
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Bad series',
+    dateType: 'repeat',
+    repeatPattern: 'weekly',
+    repeatEnds: 'count',
+    repeatCount: 3,
+    startDate: '2027-02-31'
+  }), invalidOn('startDate'));
+  assert.equal(await apos.doc.db.countDocuments({ title: 'Bad series' }), 0);
+});
+
+test('a bad last day on a several-day event names endDate', async () => {
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Bad last day',
+    dateType: 'consecutive',
+    endDate: '2027-13-01'
+  }), invalidOn('endDate'));
+});
+
+test('updating an event to a bad date is refused and the stored date stays', async () => {
+  const piece = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Keeps its date'
+  });
+  for (const [ kind, startDate ] of Object.entries(BAD_DATES)) {
+    await assert.rejects(event.update(req, {
+      ...piece,
+      startDate
+    }), invalidOn('startDate'), kind);
+  }
+  const stored = await apos.doc.db.findOne({ _id: piece._id });
+  assert.equal(stored.startDate, '2027-01-03');
+  assert.equal(stored.start.toISOString(), '2027-01-03T16:00:00.000Z');
+});
+
+test('a good date still saves, and so does a series', async () => {
+  const one = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Good date',
+    startDate: '2027-01-16'
+  });
+  assert.equal(one.startDate, '2027-01-16');
+  const parent = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Good series',
+    dateType: 'repeat',
+    repeatPattern: 'weekly',
+    repeatEnds: 'count',
+    repeatCount: 3
+  });
+  assert.ok(parent.eventGroupId);
+  const rows = await apos.doc.db.find({
+    type: '@apostrophecms/event',
+    aposMode: 'draft',
+    eventGroupId: parent.eventGroupId
+  }).toArray();
+  assert.equal(rows.length, 3);
+});
