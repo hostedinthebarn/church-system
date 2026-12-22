@@ -88,6 +88,8 @@ require('apostrophe')({
     'church-button-widget': {},
     'church-divider-widget': {},
     'church-signin': {},
+    'church-contact': {},
+    'church-contact-form-widget': {},
     'church-audit': {},
     'church-demo': {},
     'church-directory': {},

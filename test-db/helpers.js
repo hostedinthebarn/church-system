@@ -34,6 +34,8 @@ async function start(extra = {}) {
       'church-directory': {},
       tasks: {},
       'content-page': {},
+      'church-contact': {},
+      'church-contact-form-widget': {},
       'church-section-widget': {},
       'church-columns-widget': {},
       'church-image-widget': {},

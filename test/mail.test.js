@@ -146,3 +146,39 @@ test('config: Resend needs a key and a from address, and starts with an empty al
 test('config: an unknown provider is an error', () => {
   assert.throws(() => mailerFromEnv({ CHURCH_MAIL: 'smtp' }), /fake.*resend/);
 });
+
+// LGC-190: the contact form replies to the visitor.
+test('Reply-To goes to Resend as reply_to, and only when given', async () => {
+  const bodies = [];
+  const sender = createResendSender({
+    apiKey: 're_secret',
+    from: 'Church <office@example.org>',
+    fetchImpl: async (url, init) => {
+      bodies.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        json: async () => ({ id: 'x' })
+      };
+    }
+  });
+  await sender.send({ to: 'a@example.com', subject: 'S', text: 'T', replyTo: 'visitor@example.net' });
+  await sender.send({ to: 'a@example.com', subject: 'S', text: 'T' });
+  assert.equal(bodies[0].reply_to, 'visitor@example.net');
+  assert.ok(!('reply_to' in bodies[1]));
+});
+
+test('a line break in To, Subject or Reply-To is refused before any sender is called', async () => {
+  const fake = createFakeSender();
+  const mailer = createMailer({ sender: fake, allowlist: parseAllowlist('@example.com') });
+  for (const bad of [
+    { to: 'a@example.com\r\nBcc: x@evil.test', subject: 'S', text: 'T' },
+    { to: 'a@example.com', subject: 'S\nBcc: x@evil.test', text: 'T' },
+    { to: 'a@example.com', subject: 'S', text: 'T', replyTo: 'v@example.net\rBcc: x@evil.test' }
+  ]) {
+    assert.deepEqual(await mailer.send(bad), { sent: false, reason: 'bad-header' });
+  }
+  assert.equal(fake.outbox().length, 0);
+  const ok = await mailer.send({ to: 'a@example.com', subject: 'S', text: 'line one\nline two', replyTo: 'v@example.net' });
+  assert.equal(ok.sent, true);
+  assert.equal(fake.outbox()[0].replyTo, 'v@example.net');
+});
