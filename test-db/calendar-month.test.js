@@ -234,3 +234,38 @@ test('a moved event shows "Moved from" on the calendar and the event page; other
   await apos.event.publish(req, await apos.event.findOneForEditing(req, { _id: draft._id }));
   assert.doesNotMatch(visible(await page('?month=2031-07')), /Moved from/);
 });
+
+// LGC-121: routine regular services stay out of search. Their calendar chips
+// go to the service times; their own pages say noindex, follow, with a
+// canonical to the home page. A cancelled one and a one-off stay indexable.
+test('a routine regular service links to the service times and its page is kept out of search', async () => {
+  await addEvent({ title: 'Sunday worship service', regularService: true, startDate: '2031-07-06', slug: 'svc-routine' });
+  await addEvent({ title: 'Cancelled worship', regularService: true, status: 'cancelled', startDate: '2031-07-13', slug: 'svc-cancelled' });
+  await addEvent({ title: 'Gospel meeting', startDate: '2031-07-20', slug: 'one-off-meeting' });
+  const html = visible(await page('?month=2031-07'));
+  assert.match(html, /<a href="\/#service-times">Sunday worship service<\/a>/);
+  assert.match(html, /<a href="[^"]*\/events\/[^"]+"><del>Cancelled worship<\/del><\/a>/);
+  assert.match(html, /<a href="[^"]*\/events\/[^"]+">Gospel meeting<\/a>/);
+
+  const anon = apos.task.getAnonReq();
+  const pageOf = async title => {
+    const piece = await apos.event.find(anon, { title }).toObject();
+    assert.ok(piece && piece._url, `${title} has a page`);
+    return apos.http.get(piece._url, { parse: false });
+  };
+  const routine = await pageOf('Sunday worship service');
+  assert.match(routine, /<meta name="robots" content="noindex, follow">/);
+  assert.match(routine, /<link rel="canonical" href="https?:\/\/[^"]+\/">/);
+  for (const title of [ 'Cancelled worship', 'Gospel meeting' ]) {
+    const other = await pageOf(title);
+    assert.doesNotMatch(other, /noindex, follow/, title);
+    assert.doesNotMatch(other, /rel="canonical"/, title);
+  }
+  // The anchor the chips point at exists on the home page.
+  assert.match(await apos.http.get('/', { parse: false }), /id="service-times"/);
+});
+
+test('the public calendar feed tells search engines not to index it', async () => {
+  const res = await apos.http.get('/calendar/public.ics', { fullResponse: true });
+  assert.match(res.headers['x-robots-tag'], /noindex/);
+});
