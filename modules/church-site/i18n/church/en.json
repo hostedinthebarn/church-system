@@ -744,5 +744,10 @@
   "widgetDividerKind": "What to add",
   "widgetDividerLine": "A thin line",
   "widgetDividerSpace": "Plain space",
-  "widgetDividerHeight": "Space around it"
+  "widgetDividerHeight": "Space around it",
+  "eventMoreInfo": "More information",
+  "eventMoreInfoHelp": "Optional. A full web address for a page with more detail, starting with https://. Shown on the event page, the RSVP page, the group's email and the calendar feeds.",
+  "evoMoreInfo": "More information link",
+  "evoMoreInfoHelp": "Optional. A full web address, starting with https://, for a page with more detail.",
+  "groupNoticeMoreInfo": "More information: {{url}}"
 }

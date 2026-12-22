@@ -888,3 +888,57 @@ test('an event already stored with a bad end can still take an unrelated edit (L
   stored.endTime = '07:00:00';
   await assert.rejects(event.update(req, stored), /end time/);
 });
+
+// LGC-135: the "More information" link. Runs after the demo seed above, which
+// makes the Events page that gives an event its own page.
+test('a more-information link is checked on every save, and a bad one is refused', async () => {
+  await assert.rejects(event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Bad link',
+    moreInfoUrl: 'javascript:alert(1)'
+  }), err => err.name === 'invalid' && err.data.field === 'moreInfoUrl');
+  assert.equal(await apos.doc.db.countDocuments({ title: 'Bad link' }), 0);
+  const piece = await event.insert(req, {
+    ...event.newInstance(),
+    ...base,
+    title: 'Good link',
+    moreInfoUrl: '  https://example.com/retreat  '
+  });
+  assert.equal(piece.moreInfoUrl, 'https://example.com/retreat');
+  piece.moreInfoUrl = 'data:text/html,hi';
+  await assert.rejects(event.update(req, piece), err => err.data.field === 'moreInfoUrl');
+  assert.equal((await apos.doc.db.findOne({ _id: piece._id })).moreInfoUrl, 'https://example.com/retreat');
+});
+
+test('the event page shows the link: a link out opens a new tab and says so, an own-site link doesn\'t', async () => {
+  const site = apos.modules['church-site'].options.site;
+  const own = new URL('/about', site.currentSiteUrl).href;
+  const cases = [
+    { title: 'Link out', moreInfoUrl: 'https://example.com/retreat', external: true },
+    { title: 'Own link', moreInfoUrl: own, external: false },
+    { title: 'No link', moreInfoUrl: '', external: null }
+  ];
+  for (const c of cases) {
+    const draft = await event.insert(req, {
+      ...event.newInstance(),
+      ...base,
+      title: c.title,
+      moreInfoUrl: c.moreInfoUrl
+    });
+    await event.publish(req, draft);
+    const published = await event.find(apos.task.getAnonReq(), { title: c.title }).toObject();
+    assert.ok(published && published._url, `${c.title} has a page`);
+    const html = await apos.http.get(published._url, { parse: false });
+    const link = html.match(/<p class="event-more-info"><a ([^>]*)>([\s\S]*?)<\/a><\/p>/);
+    if (c.external === null) {
+      assert.equal(link, null, 'no empty link or heading');
+      continue;
+    }
+    assert.ok(link, `${c.title}: the link is on the page`);
+    assert.ok(link[1].includes(`href="${c.moreInfoUrl}"`));
+    assert.equal(/target="_blank"/.test(link[1]), c.external);
+    assert.equal(/rel="noopener noreferrer"/.test(link[1]), c.external);
+    assert.equal(/visually-hidden/.test(link[2]), c.external);
+  }
+});
