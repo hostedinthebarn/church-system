@@ -1,0 +1,26 @@
+{% extends data.outerLayout %}
+
+{# The sign-up sheet for the foyer table (LGC-174, decision 9): each slot with
+   the names so far and a blank line for every open place. Printed from the
+   browser; the hint is not printed. #}
+{% block title %}{{ __t('church:slotSheetTitle') }}: {{ data.event.title }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="church-main slot-sheet">
+    <h1>{{ data.event.title }}</h1>
+    <p class="slot-sheet-when">{{ data.event.when }}{% if data.event.place %}<br>{{ data.event.place }}{% endif %}</p>
+    <p class="slot-sheet-hint">{{ __t('church:slotSheetHint') }}</p>
+    {% for row in data.rows %}
+      <section class="slot-sheet-slot">
+        <h2>{{ row.name }} <span class="slot-sheet-count">({{ __t('church:slotSheetPlaces', { count: row.count }) }})</span></h2>
+        <ol class="slot-sheet-lines">
+          {% for line in row.lines %}
+            <li class="slot-sheet-line{% if not line %} is-blank{% endif %}">{{ line }}</li>
+          {% endfor %}
+        </ol>
+      </section>
+    {% else %}
+      <p>{{ __t('church:slotSheetNone') }}</p>
+    {% endfor %}
+  </main>
+{% endblock %}

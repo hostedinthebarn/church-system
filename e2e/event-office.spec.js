@@ -293,3 +293,115 @@ test('RSVPs: the link in the email, the answer page, and the organiser\'s tab', 
   const bad = await request.get('/rsvp/not-a-real-token-123456789');
   expect(bad.status()).toBe(404);
 });
+
+// LGC-174: sign-up slots. The organiser sets them up in the editor; members
+// take them on the same answer page; a full slot takes offers; a "no" asks
+// before clearing; the office promotes an offer, enters a paper sign-up and
+// prints the sheet.
+test('sign-up slots: set up, taken, offered, given up, managed and printed', async ({ page, browser }) => {
+  const title = `Men's potluck ${Date.now()}`;
+  const chip = () => page.locator('[data-day="2031-04-19"] .evo-chip', { hasText: title });
+  await page.setViewportSize({
+    width: 1280,
+    height: 900
+  });
+  await signIn(page);
+  await page.goto('/calendar/edit?view=month&date=2031-04-19');
+  await page.locator('[data-day="2031-04-19"] .evo-add').click();
+  await page.locator('input[name="title"]').fill(title);
+  await page.locator('input[name="startTime"]').fill('18:00');
+  await page.locator('input[name="endTime"]').fill('19:30');
+  await page.getByLabel('For group').selectOption({ label: 'Men\'s class' });
+  await expect(page.getByLabel('Ask for RSVPs')).not.toBeChecked();
+  await page.getByRole('button', { name: 'Add a slot' }).click();
+  // Adding a slot asks for RSVPs, and the new row has focus.
+  await expect(page.getByLabel('Ask for RSVPs')).toBeChecked();
+  await expect(page.locator('input[name="slotName"]').first()).toBeFocused();
+  await page.locator('input[name="slotName"]').first().fill('Greeter');
+  await page.getByRole('button', { name: 'Add a slot' }).click();
+  await page.locator('input[name="slotName"]').nth(1).fill('Desserts');
+  await page.locator('input[name="slotCount"]').nth(1).fill('3');
+  await noAxeViolations(page);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.locator('[data-evo-dialog]')).not.toBeVisible();
+
+  await chip().click();
+  await page.getByRole('button', { name: 'Notify Men\'s class' }).click();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(page.locator('[data-evo-message]')).toContainText('Emailed 4 people');
+  await page.goto('/dev/outbox');
+  const linkFor = async email => {
+    const text = await page.locator('li', { hasText: title }).filter({ hasText: email }).first().locator('pre').textContent();
+    return new URL(text.match(/https?:\/\/\S+\/rsvp\/[\w-]+/)[0]).pathname;
+  };
+  const sam = await linkFor('sam.sample@example.com');
+  const eli = await linkFor('eli.example@example.com');
+
+  const guest = await browser.newContext();
+  const answer = await guest.newPage();
+  // Sam takes the one Greeter place without picking yes: that's a yes.
+  await answer.goto(sam);
+  await expect(answer.getByRole('group', { name: 'Can you help?' })).toContainText('1 of 1 places open.');
+  const axe = await new AxeBuilder({ page: answer }).withTags(AXE_TAGS).analyze();
+  expect(axe.violations).toEqual([]);
+  await answer.getByLabel('Greeter').check();
+  await answer.getByRole('button', { name: 'Send my answer' }).click();
+  await expect(answer.getByRole('status').first()).toContainText('You\'re down for: Greeter');
+  await expect(answer.getByLabel('Greeter')).toBeChecked();
+
+  // Eli finds it full, with Sam's name and nothing else about him, and offers.
+  await answer.goto(eli);
+  const slots = answer.getByRole('group', { name: 'Can you help?' });
+  await expect(slots).toContainText('Full. You can still offer');
+  await expect(slots).toContainText('Sam');
+  await expect(slots).not.toContainText('@');
+  await answer.getByLabel('Greeter').check();
+  await answer.getByRole('button', { name: 'Send my answer' }).click();
+  await expect(answer.getByRole('status').first()).toContainText('the organiser has your offer');
+
+  // Sam can't come after all: the page names his slot and asks first.
+  await answer.goto(sam);
+  await answer.getByLabel('No, I can\'t come').check();
+  await answer.getByRole('button', { name: 'Send my answer' }).click();
+  await expect(answer.getByRole('alert')).toContainText('Saying no takes you out of these slots:');
+  await expect(answer.getByRole('alert')).toContainText('Greeter');
+  await noAxeViolations(answer);
+  await answer.getByRole('button', { name: 'Yes, I can\'t come' }).click();
+  await expect(answer.getByRole('status').first()).not.toContainText('down for');
+  await guest.close();
+
+  // The organiser: Greeter is open again, Eli's offer is there to promote.
+  await page.goto('/calendar/edit?view=month&date=2031-04-19');
+  await chip().click();
+  await page.getByRole('tab', { name: 'RSVPs' }).click();
+  const panel = page.getByRole('tabpanel');
+  await expect(panel).toContainText('Greeter: 0 of 1 filled');
+  await expect(panel).toContainText('Also offered (it was full):');
+  await noAxeViolations(page);
+  await panel.getByRole('button', { name: /^Give Eli .* a place$/ }).click();
+  await expect(panel).toContainText('Greeter: 1 of 1 filled');
+
+  // A paper sign-up from the foyer sheet.
+  const who = panel.getByLabel('Person');
+  await expect(who.locator('option', { hasText: 'Riley' })).toHaveCount(1);
+  await who.selectOption(await who.locator('option', { hasText: 'Riley' }).getAttribute('value'));
+  await panel.getByLabel('Slot', { exact: true }).selectOption({ label: 'Desserts' });
+  await panel.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(panel).toContainText('Desserts: 1 of 3 filled');
+
+  // The sheet: names, then a blank line for each open place.
+  const sheetHref = await panel.getByRole('link', { name: 'Print the sign-up sheet' }).getAttribute('href');
+  await page.goto(sheetHref);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+  const desserts = page.locator('.slot-sheet-slot', { hasText: 'Desserts' });
+  await expect(desserts.locator('.slot-sheet-line')).toHaveCount(3);
+  await expect(desserts.locator('.slot-sheet-line.is-blank')).toHaveCount(2);
+  await expect(desserts.locator('.slot-sheet-line').first()).toContainText('Riley');
+  await noAxeViolations(page);
+
+  // Sam's confirmation went out, with his link to change it.
+  await page.goto('/dev/outbox');
+  const confirm = page.locator('li', { hasText: `You're signed up: ${title}` }).filter({ hasText: 'sam.sample@example.com' });
+  await expect(confirm).toHaveCount(1);
+  await expect(confirm).toContainText('You\'re down for: Greeter');
+});

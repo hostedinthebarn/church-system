@@ -1706,6 +1706,30 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 .rsvp-field input { max-width: 7rem; }
 .rsvp-field input[aria-invalid='true'] { border: 2px solid #b00020; }
 
+// Sign-up slots (LGC-174): on the RSVP page, the organiser's tab and the sheet.
+.rsvp-slots .rsvp-slot-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.rsvp-slots li { display: grid; grid-template-columns: 22px 1fr; column-gap: 0.5rem; align-items: center; }
+.rsvp-slots input[type='checkbox'] { width: 22px; height: 22px; margin: 0; }
+.rsvp-form .rsvp-slots label { min-height: 44px; font-weight: 600; }
+.rsvp-slot-state, .rsvp-slot-names { grid-column: 2; font-size: 0.95rem; color: #4d4d4d; }
+.rsvp-confirm { padding: 0.75rem 1rem; border: 2px solid #b00020; border-radius: 6px; }
+.rsvp-confirm p { margin: 0 0 0.25rem; font-weight: 600; }
+.evo-slots { display: grid; gap: 0.5rem; margin: 0.75rem 0; }
+.evo-slot-row { display: grid; grid-template-columns: 1fr 6rem auto; gap: 0.5rem; align-items: end; }
+.evo-slot-block { border-top: 1px solid #e6e0ea; padding-top: 0.5rem; }
+.evo-slot-block h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.evo-slot-block ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.evo-slot-person { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.evo-slot-person > span { min-width: 10rem; }
+.slot-sheet-slot { break-inside: avoid; margin-bottom: 1.25rem; }
+.slot-sheet-slot h2 { font-size: 1.2rem; margin: 0 0 0.25rem; }
+.slot-sheet-count { font-weight: 400; }
+.slot-sheet-lines { margin: 0; padding-left: 1.75rem; }
+.slot-sheet-line { min-height: 2.25rem; border-bottom: 1px solid #4d4d4d; padding-top: 0.75rem; }
+@media print {
+  .slot-sheet-hint { display: none; }
+}
+
 // The footer on every page but the home page (LGC-194).
 .site-footer {
   padding: 1.5rem 1rem;
