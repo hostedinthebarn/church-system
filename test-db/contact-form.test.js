@@ -145,5 +145,5 @@ test('the rate-limit counts expire after a day and hold no plain address', async
   assert.ok(indexes.some(i => i.expireAfterSeconds === 86400 && i.key.at === 1));
   const rows = await apos.churchContact.attempts.find({}).toArray();
   assert.ok(rows.length > 0);
-  assert.ok(!JSON.stringify(rows).includes('pat.visitor'));
+  assert.doesNotMatch(JSON.stringify(rows), /pat\.visitor/);
 });

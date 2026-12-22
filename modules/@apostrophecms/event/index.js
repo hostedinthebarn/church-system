@@ -26,11 +26,12 @@ const {
 const { instantToLocal, localToInstant } = require('@church-system/calendar-logic');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
 const rules = require('../../../lib/rules.js');
+const { normalizeMoreInfoUrl, isOwnSite } = require('../../../lib/more-info.js');
 
 // What an editor may change on one or many occurrences. The date is only for
 // "this one only": moving every later occurrence is a different rule.
 const SERIES_FIELDS = [
-  'title', 'description', 'place', 'startTime', 'endTime', 'status',
+  'title', 'description', 'moreInfoUrl', 'place', 'startTime', 'endTime', 'status',
   'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup', 'rsvp'
 ];
 const ONE_ONLY_FIELDS = [ 'startDate', 'endDate', 'allDay' ];
@@ -53,6 +54,13 @@ module.exports = {
         place: {
           type: 'string',
           label: 'church:eventPlace'
+        },
+        // A web address for more detail (LGC-135). Checked on every save by
+        // lib/more-info.js: only full http(s) addresses are kept.
+        moreInfoUrl: {
+          type: 'string',
+          label: 'church:eventMoreInfo',
+          help: 'church:eventMoreInfoHelp'
         },
         // The group an event is for, a men's breakfast for the men's class
         // (LGC-123). The office can email the group about it from
@@ -240,7 +248,7 @@ module.exports = {
       group: {
         basics: {
           fields: [
-            'description', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
+            'description', 'moreInfoUrl', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
             'forGroup', 'rsvp', 'status', 'publicEvent', 'regularService'
           ]
         },
@@ -260,6 +268,17 @@ module.exports = {
   handlers(self) {
     return {
       beforeSave: {
+        // The "More information" link, however the event is saved (LGC-135).
+        checkMoreInfo(req, piece) {
+          try {
+            piece.moreInfoUrl = normalizeMoreInfoUrl(piece.moreInfoUrl);
+          } catch (error) {
+            throw self.apos.error('invalid', error.message, {
+              field: 'moreInfoUrl',
+              path: 'moreInfoUrl'
+            });
+          }
+        },
         syncVisibility(req, piece) {
           // The public flag is the one switch: a members-only event is
           // login-required, so anonymous visitors get a 404 for its page.
@@ -619,6 +638,27 @@ module.exports = {
       // "Tue, Dec 15" (and the time, when the event is still on that day), for
       // the newest earlier start; '' when the event hasn't moved or is a
       // cancelled one. Chicago time, like whenText.
+      // The event's "More information" link for a page, or null (LGC-135).
+      // `external` is true unless it's on the site's own origin or the
+      // church's current site from config, so the template opens it in a new
+      // tab and says so. A stored value that fails the check shows nothing.
+      moreInfoLink(piece, origin) {
+        let href;
+        try {
+          href = normalizeMoreInfoUrl(piece && piece.moreInfoUrl);
+        } catch {
+          return null;
+        }
+        if (!href) {
+          return null;
+        }
+        const site = self.apos.modules['church-site'];
+        const current = site && site.options.site && site.options.site.currentSiteUrl;
+        return {
+          href,
+          external: !isOwnSite(href, [ origin, self.apos.baseUrl, current ])
+        };
+      },
       // A regular service on its usual footing (LGC-121): about 150 a year,
       // each with its own page, so search engines are told to skip them and
       // visitors are sent to the service times instead. A cancelled or changed
@@ -782,6 +822,7 @@ module.exports = {
           id: piece.aposDocId,
           title: piece.title,
           description: piece.description,
+          moreInfoUrl: piece.moreInfoUrl || '',
           place: piece.place,
           startsAt: piece.start.toISOString(),
           endsAt: piece.end.toISOString(),
@@ -836,6 +877,9 @@ module.exports = {
       },
       movedFromText(piece, locale) {
         return self.movedFromText(piece, locale);
+      },
+      moreInfoLink(piece, origin) {
+        return self.moreInfoLink(piece, origin);
       },
       isRoutineService(piece) {
         return self.isRoutineService(piece);

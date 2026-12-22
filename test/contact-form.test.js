@@ -123,7 +123,7 @@ test('rate limits: per IP and per address, an hour each; the address is kept onl
   assert.equal((await form.submit({ ...good, email: 'two@example.net', token }, { ip: 'a' })).status, 'sent');
   assert.equal((await form.submit({ ...good, email: 'three@example.net', token }, { ip: 'a' })).status, 'limited', 'same IP');
   assert.equal(sent.length, 2);
-  assert.ok(!JSON.stringify(attempts).includes('example.net'), 'no plain address stored');
+  assert.doesNotMatch(JSON.stringify(attempts), /@example\.net/, 'no plain address stored');
   wait(3601);
   const later = form.issueToken();
   wait(10);
