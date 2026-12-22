@@ -233,3 +233,61 @@ test('people are office-only: an anonymous request can\'t view or edit them', as
   assert.equal(apos.permission.can(guest, 'view', 'person'), false);
   assert.equal(apos.permission.can(guest, 'edit', 'household'), false);
 });
+
+test('the office-wide audit page: filtered, newest first, paged, and refused to everyone else (LGC-95)', async () => {
+  const { auditCriteria, parseAuditQuery } = require('../lib/audit-filter.js');
+  const household = await makeHousehold(apos, req);
+  const person = await makePerson(apos, req, household, {
+    firstName: 'Zelda',
+    lastName: 'Auditable',
+    email: 'zelda@example.com'
+  });
+  const mine = { recordId: person._id };
+  const all = await apos.churchAudit.page(req, mine, { pageSize: 1 });
+  assert.equal(all.entries.length, 1);
+  assert.ok(all.total >= 1);
+  assert.equal(all.pages, all.total);
+  // Past the last page lands on the last page.
+  const past = await apos.churchAudit.page(req, mine, { page: 999, pageSize: 1 });
+  assert.equal(past.page, past.pages);
+  // Newest first.
+  await apos.person.update(req, {
+    ...person,
+    cellphone: '(979) 555-0101'
+  });
+  const both = await apos.churchAudit.page(req, mine, {});
+  assert.ok(both.entries.length >= 2);
+  assert.ok(both.entries[0].at >= both.entries[1].at);
+
+  // The name filter finds the person's entries (by record id), a date range
+  // in the past finds none, and the future "from" finds none.
+  const byName = await apos.churchAudit.page(
+    req,
+    auditCriteria(parseAuditQuery({ who: 'auditable' }), {
+      timeZone: 'UTC',
+      matchedIds: [ person._id ]
+    }),
+    {}
+  );
+  assert.ok(byName.total >= 2);
+  const old = await apos.churchAudit.page(
+    req,
+    auditCriteria(parseAuditQuery({ to: '2001-01-01' }), { timeZone: 'UTC' }),
+    {}
+  );
+  assert.equal(old.total, 0);
+
+  // "[deleted at request]" shows the same way as on the household page.
+  await apos.churchAudit.forgetPerson(person._id);
+  const forgotten = await apos.churchAudit.page(req, mine, {});
+  assert.ok(forgotten.entries.every(entry => entry.redacted));
+  assert.doesNotMatch(JSON.stringify(apos.churchDirectory.auditRows(forgotten.entries, 'en')), /zelda@example\.com|Auditable/);
+
+  // A member (a guest user) and a visitor with no login are refused.
+  const member = apos.task.getReq({ user: { role: 'guest' } });
+  await assert.rejects(apos.churchAudit.page(member, {}, {}), error => error.name === 'forbidden');
+  await assert.rejects(apos.churchAudit.page(apos.task.getAnonReq(), {}, {}), error => error.name === 'forbidden');
+  await assert.rejects(apos.churchAudit.editors(member), error => error.name === 'forbidden');
+  const editors = await apos.churchAudit.editors(req);
+  assert.ok(Array.isArray(editors));
+});

@@ -28,6 +28,9 @@
           {% for row in week.rows %}
             <tr><th scope="row">{{ row.name }}</th><td>{% for person in row.people %}{{ person or __t('church:rosterUnfilled') }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
           {% endfor %}
+          {% for item in week.fillIns %}
+            <tr><th scope="row">{{ item.name }} ({{ __t('church:rosterFillInLabel') }})</th><td>{{ item.person }}</td></tr>
+          {% endfor %}
         </tbody>
       </table>
     {% endfor %}

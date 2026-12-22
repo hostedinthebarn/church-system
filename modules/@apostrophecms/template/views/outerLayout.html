@@ -7,6 +7,8 @@
   <style>{{ apos.modules['church-site'].fontFaceCss() }}</style>
   {# JSON-LD (LGC-101): only the pages that own a type fill this in. #}
   {% block structuredData %}{% endblock %}
+  {# Per-page robots and canonical lines (LGC-121). #}
+  {% block pageHead %}{% endblock %}
 {% endblock %}
 
 {% block beforeMain %}
@@ -72,7 +74,7 @@
           <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/our-mission" rel="noopener">{{ __t('church:navAbout') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
           <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/contact" rel="noopener">{{ __t('church:navContact') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
         {% endif %}
-        <li class="nav-give"><a href="{{ info.giveUrl }}">{{ __t('church:give') }}</a></li>
+        {% if info.giveUrl %}<li class="nav-give"><a href="{{ info.giveUrl }}">{{ __t('church:give') }}</a></li>{% endif %}
         {# On desktop the sign-in button sits in the header row, so this one is the phone menu's. #}
         {% if not data.user %}{{ tab(here, '/sign-in', __t('church:memberSignIn'), false, 'nav-signin') }}{% endif %}
       </ul>
@@ -98,10 +100,19 @@
             {{ tab(here, '/bulletin', __t('church:officeNavBulletins'), true) }}
             {{ tab(here, '/tasks', __t('church:tasksTitle')) }}
             {{ tab(here, '/roster', __t('church:rosterTitle')) }}
+            {{ tab(here, '/members/audit', __t('church:officeNavAudit')) }}
           </ul>
         </div>
       {% endif %}
     </nav>
+  {% endif %}
+  {{ super() }}
+{% endblock %}
+
+{# Every page but the home page (it has its own) ends with the site footer. #}
+{% block extraBody %}
+  {% if not (data.page and data.page.type == '@apostrophecms/home-page') %}
+    {% include "church-site:_site-footer.html" %}
   {% endif %}
   {{ super() }}
 {% endblock %}

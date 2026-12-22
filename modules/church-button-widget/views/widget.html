@@ -1,0 +1,5 @@
+{% set w = data.widget %}
+{% if w.label and w.link %}
+  {% set external = r/^https?:/i.test(w.link) %}
+  <p class="church-button"><a class="btn{% if w.style === 'secondary' %} ghost{% endif %}" href="{{ w.link }}"{% if external %} rel="noopener" target="_blank"{% endif %}>{{ w.label }}{% if external %} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span>{% endif %}</a></p>
+{% endif %}

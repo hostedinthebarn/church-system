@@ -13,26 +13,92 @@ const rules = require('../../lib/rules.js');
 const directory = require('../../lib/directory.js');
 const { canSignIn } = require('../../lib/signin.js');
 const { renderPdf } = require('../../lib/directory-pdf.js');
+const auditFilter = require('../../lib/audit-filter.js');
 const demo = require('../../lib/demo-data.js');
+const photos = require('../../lib/photos.js');
+const multer = require('multer');
 
 const BASE = '/members';
+
+// A stored photo's bytes as a Buffer (MongoDB hands them back as Binary).
+function binary(data) {
+  return Buffer.isBuffer(data) ? data : Buffer.from(data.buffer.subarray(0, data.position));
+}
 const LAYOUTS = [ 'a', 'b' ];
 const FORM_FIELDS = [ 'firstName', 'lastName', 'preferredName', 'dateOfBirth', 'cellphone', 'email' ];
+
+// The edit screen's photo picker: shows the chosen picture before it is sent.
+// Nothing is sent until the person taps Upload photo. Without this script the
+// form still works, just with no preview.
+const PHOTO_CLIENT = `
+document.querySelectorAll('[data-photo-slot]').forEach(function (slot) {
+  var input = slot.querySelector('.photo-input');
+  var preview = slot.querySelector('.photo-preview');
+  var save = slot.querySelector('.photo-save');
+  if (!input) { return; }
+  slot.classList.add('js');
+  input.addEventListener('change', function () {
+    var file = input.files && input.files[0];
+    if (!file) { slot.classList.remove('chosen'); return; }
+    slot.classList.add('chosen');
+    if (preview && /^image\\/(jpeg|png|gif|webp)$/.test(file.type)) {
+      preview.src = URL.createObjectURL(file);
+      preview.hidden = false;
+    } else if (preview) {
+      preview.hidden = true;
+    }
+    if (save) { save.focus(); }
+  });
+});
+`;
 
 module.exports = {
   options: {
     alias: 'churchDirectory',
     // The edit and sign-out forms are plain HTML forms, so they carry their
     // own token (see checkToken) instead of Apostrophe's header.
-    csrfExceptions: [ `${BASE}/household/*/edit`, `${BASE}/sign-out`, `${BASE}/privacy` ],
+    csrfExceptions: [ `${BASE}/household/*/edit`, `${BASE}/household/*/photo`, `${BASE}/sign-out`, `${BASE}/privacy` ],
     // Layout A shows family photos, B is a phone book. B is the default until
     // a household has a photo; then A is.
     defaultLayout: null,
     // Adults' birthdays in the PDF: the church has not said (Brynna, 11-12).
     adultBirthdaysInPdf: null
   },
+  init(self) {
+    // Uploaded directory photos (LGC-127). Kept in a collection of their own,
+    // not as CMS images, because CMS media files are public to anyone with
+    // the link; these are served only through the signed-in photo route.
+    self.photoCollection = self.apos.db.collection('churchPhoto');
+  },
   handlers(self) {
     return {
+      'apostrophe:modulesRegistered': {
+        async createPhotoIndexes() {
+          await self.photoCollection.createIndex({ householdId: 1 });
+        }
+      },
+      // A person who changes household takes their own photo along: the photo
+      // is found, shown and deleted by the household stored with it.
+      '@apostrophecms/doc-type:afterSave': {
+        async movePhoto(req, doc) {
+          if (doc.type === 'person') {
+            await self.photoCollection.updateOne(
+              { _id: photos.personKey(doc._id) },
+              { $set: { householdId: directory.householdIdOf(doc) } }
+            );
+          }
+        }
+      },
+      // A deleted person or household takes its photos with it.
+      '@apostrophecms/doc-type:afterDelete': {
+        async deletePhotos(req, doc) {
+          if (doc.type === 'person') {
+            await self.photoCollection.deleteOne({ _id: photos.personKey(doc._id) });
+          } else if (doc.type === 'household') {
+            await self.photoCollection.deleteMany({ householdId: doc._id });
+          }
+        }
+      },
       // Who is signed in, for the members' toolbar on every page: the name,
       // their household and the token the Sign out form posts.
       '@apostrophecms/page:beforeSend': {
@@ -95,6 +161,27 @@ module.exports = {
           }
           return self.editPage(req, viewer, req.params.id);
         },
+        [`${BASE}/photo-client.js`]: (req, res) => {
+          res.type('application/javascript').send(PHOTO_CLIENT);
+        },
+        [`${BASE}/photo/:kind/:id`]: async (req, res) => {
+          const viewer = await self.requireViewer(req, res);
+          if (!viewer) {
+            return null;
+          }
+          return self.sendPhoto(req, res, viewer, req.params.kind, req.params.id);
+        },
+        // The office-wide audit page (LGC-95). Members are refused.
+        [`${BASE}/audit`]: async (req, res) => {
+          const viewer = await self.requireViewer(req, res);
+          if (!viewer) {
+            return null;
+          }
+          if (viewer.role !== 'admin') {
+            return self.page(req, viewer, 'notAllowed', {}, 403);
+          }
+          return self.auditPage(req, viewer);
+        },
         [`${BASE}/privacy`]: async (req, res) => {
           const viewer = await self.requireViewer(req, res, { privacyPage: true });
           if (!viewer) {
@@ -108,6 +195,22 @@ module.exports = {
         }
       },
       post: {
+        // A photo is added, changed or removed on its own small form, so the
+        // phone's camera roll picker is the whole step. Only signed-in people
+        // reach the upload parser.
+        [`${BASE}/household/:id/photo`]: [
+          (req, res, next) => (req.user ? self.parseUpload(req, res, next) : res.redirect('/sign-in')),
+          async (req, res) => {
+            const viewer = await self.requireViewer(req, res);
+            if (!viewer) {
+              return null;
+            }
+            if (!self.checkToken(req)) {
+              return self.page(req, viewer, 'notAllowed', {}, 403);
+            }
+            return self.savePhoto(req, viewer, req.params.id);
+          }
+        ],
         [`${BASE}/household/:id/edit`]: async (req, res) => {
           const viewer = await self.requireViewer(req, res);
           if (!viewer) {
@@ -285,7 +388,66 @@ module.exports = {
           groups
         };
       },
-      async photoUrls(households) {
+      // ---------- photos (LGC-127) ----------
+
+      // Every stored photo as key -> version (its saved time), for the
+      // households asked about, or all of them.
+      async photoVersions(householdIds) {
+        const found = await self.photoCollection
+          .find(householdIds ? { householdId: { $in: householdIds } } : {})
+          .project({
+            _id: 1,
+            version: 1
+          })
+          .toArray();
+        return new Map(found.map(item => [ item._id, item.version ]));
+      },
+      photoSettings() {
+        return photos.settings(self.site());
+      },
+      // household id -> the address of the photo to show for it, for this
+      // viewer. The group photo; else the first listed adult's; else none. A
+      // household the viewer may not see shows nothing.
+      async photoUrls(households, snapshot, viewer) {
+        const urls = new Map();
+        if (!households.length) {
+          return urls;
+        }
+        const versions = await self.photoVersions(households.map(household => household._id));
+        const has = new Set(versions.keys());
+        const byHousehold = new Map();
+        for (const person of snapshot.people) {
+          const id = directory.householdIdOf(person);
+          byHousehold.set(id, [ ...(byHousehold.get(id) || []), person ]);
+        }
+        const legacy = [];
+        for (const household of households) {
+          const people = byHousehold.get(household._id) || [];
+          if (!photos.canSeeHouseholdPhoto(viewer, household, people)) {
+            continue;
+          }
+          const shown = photos.householdPhoto({
+            household,
+            people,
+            has
+          });
+          if (!shown) {
+            continue;
+          }
+          if (shown.kind === 'legacy') {
+            legacy.push(household);
+          } else {
+            const key = shown.kind === 'group' ? photos.groupKey(shown.id) : photos.personKey(shown.id);
+            urls.set(household._id, `${self.apos.prefix || ''}${BASE}/photo/${shown.kind}/${shown.id}?v=${versions.get(key)}`);
+          }
+        }
+        for (const [ id, url ] of await self.legacyPhotoUrls(legacy)) {
+          urls.set(id, url);
+        }
+        return urls;
+      },
+      // The photo the office chose in the CMS admin (the household's `_photo`).
+      async legacyPhotoUrls(households) {
         const ids = households.flatMap(household => household.photoIds || []);
         const urls = new Map();
         if (!ids.length) {
@@ -303,6 +465,168 @@ module.exports = {
           }
         }
         return urls;
+      },
+      // Whether any household shows a photo to this viewer: layout A by default.
+      async anyPhoto(snapshot, viewer) {
+        return (await self.photoUrls(snapshot.households, snapshot, viewer)).size > 0;
+      },
+      // GET /members/photo/group/<householdId> or /person/<personId>.
+      async sendPhoto(req, res, viewer, kind, id) {
+        const notFound = () => {
+          res.status(404);
+          return res.send('');
+        };
+        if (kind !== 'group' && kind !== 'person') {
+          return notFound();
+        }
+        const key = kind === 'group' ? photos.groupKey(id) : photos.personKey(id);
+        const stored = await self.photoCollection.findOne({ _id: key });
+        if (!stored) {
+          return notFound();
+        }
+        const household = await self.apos.doc.db.findOne({
+          _id: stored.householdId,
+          type: 'household',
+          archived: { $ne: true }
+        });
+        const people = household
+          ? await self.apos.doc.db.find({
+            type: 'person',
+            householdIds: household._id,
+            archived: { $ne: true }
+          }).toArray()
+          : [];
+        let allowed;
+        if (kind === 'group') {
+          allowed = Boolean(household) && photos.canSeeHouseholdPhoto(viewer, household, people);
+        } else {
+          const person = people.find(item => item._id === id);
+          const versions = await self.photoVersions([ household && household._id ]);
+          allowed = Boolean(person) && photos.mayFetchPersonPhoto({
+            viewer,
+            person,
+            household,
+            people,
+            has: new Set(versions.keys())
+          });
+        }
+        if (!allowed) {
+          return notFound();
+        }
+        const etag = `"${stored.version}"`;
+        res.set({
+          'Cache-Control': 'private, no-cache',
+          ETag: etag,
+          'X-Content-Type-Options': 'nosniff'
+        });
+        if (req.headers['if-none-match'] === etag) {
+          return res.status(304).end();
+        }
+        res.set('Content-Type', stored.contentType || 'image/jpeg');
+        return res.send(binary(stored.data));
+      },
+      // Middleware: reads the one uploaded file into memory, within the size
+      // cap. A failure is left on the request for savePhoto to show.
+      parseUpload(req, res, next) {
+        const { maxUploadBytes } = self.photoSettings();
+        multer({
+          storage: multer.memoryStorage(),
+          limits: {
+            fileSize: maxUploadBytes,
+            files: 1,
+            fields: 10,
+            parts: 12
+          }
+        }).single('photo')(req, res, error => {
+          req.uploadError = error || null;
+          next();
+        });
+      },
+      // POST /members/household/<id>/photo: slot=group or a person's id,
+      // action=save or remove. Allowed to the household's adults and the office.
+      async savePhoto(req, viewer, id) {
+        const context = await self.editContext(viewer, id);
+        if (!context) {
+          return self.page(req, viewer, 'notAllowed', { householdId: id }, 403);
+        }
+        const body = req.body || {};
+        const slot = typeof body.slot === 'string' ? body.slot : '';
+        const person = slot === 'group' ? null : context.people.find(item => item._id === slot);
+        if (slot !== 'group' && !person) {
+          return self.editPage(req, viewer, id, {
+            photoError: {
+              slot,
+              key: 'photoErrorSlot'
+            },
+            status: 422
+          });
+        }
+        const key = person ? photos.personKey(person._id) : photos.groupKey(id);
+        const before = await self.photoCollection.findOne({
+          _id: key
+        }, { projection: { _id: 1 } });
+        const remove = body.action === 'remove';
+        const system = self.apos.task.getReq();
+        system.actingUser = req.user;
+        // The record the history entry hangs on: the person, or the household.
+        const doc = person
+          ? await self.apos.doc.db.findOne({
+            _id: person._id,
+            type: 'person'
+          })
+          : context.household;
+        let message;
+        if (remove) {
+          if (!before) {
+            return req.res.redirect(`${BASE}/household/${encodeURIComponent(id)}/edit`);
+          }
+          await self.photoCollection.deleteOne({ _id: key });
+          await self.apos.churchAudit.record(system, 'update', doc, [ {
+            field: 'photo',
+            old: 'a photo',
+            new: 'no photo'
+          } ]);
+          message = 'removed';
+        } else {
+          let clean;
+          try {
+            if (req.uploadError) {
+              throw new photos.PhotoError(req.uploadError.code === 'LIMIT_FILE_SIZE' ? 'tooBig' : 'unreadable');
+            }
+            clean = await photos.cleanImage(req.file && req.file.buffer, self.photoSettings());
+          } catch (error) {
+            if (!(error instanceof photos.PhotoError)) {
+              throw error;
+            }
+            return self.editPage(req, viewer, id, {
+              photoError: {
+                slot,
+                key: {
+                  empty: 'photoErrorEmpty',
+                  tooBig: 'photoErrorTooBig',
+                  type: 'photoErrorType',
+                  unreadable: 'photoErrorUnreadable'
+                }[error.code]
+              },
+              status: error.code === 'tooBig' ? 413 : 422
+            });
+          }
+          await self.photoCollection.replaceOne({ _id: key }, {
+            _id: key,
+            householdId: id,
+            contentType: clean.contentType,
+            data: clean.data,
+            bytes: clean.data.length,
+            version: Date.now()
+          }, { upsert: true });
+          await self.apos.churchAudit.record(system, 'update', doc, [ {
+            field: 'photo',
+            old: before ? 'a photo' : 'no photo',
+            new: before ? 'a different photo' : 'a photo'
+          } ]);
+          message = before ? 'changed' : 'added';
+        }
+        return req.res.redirect(`${BASE}/household/${encodeURIComponent(id)}/edit?photo=${message}`);
       },
 
       // ---------- wording and dates ----------
@@ -373,15 +697,15 @@ module.exports = {
           t
         });
       },
-      defaultLayoutFor(households) {
+      async defaultLayoutFor(snapshot, viewer) {
         return self.options.defaultLayout ||
-          (households.some(household => (household.photoIds || []).length) ? 'a' : 'b');
+          (await self.anyPhoto(snapshot, viewer) ? 'a' : 'b');
       },
       async browsePage(req, viewer) {
         const snapshot = await self.snapshot();
         const query = typeof req.query.q === 'string' ? req.query.q.slice(0, 100) : '';
         const asked = typeof req.query.layout === 'string' ? req.query.layout : '';
-        const layout = LAYOUTS.includes(asked) ? asked : self.defaultLayoutFor(snapshot.households);
+        const layout = LAYOUTS.includes(asked) ? asked : await self.defaultLayoutFor(snapshot, viewer);
         const office = viewer.role === 'admin';
         const include = office
           ? {
@@ -396,9 +720,9 @@ module.exports = {
           query,
           include
         });
-        const photos = layout === 'a' ? await self.photoUrls(snapshot.households) : new Map();
+        const urls = layout === 'a' ? await self.photoUrls(snapshot.households, snapshot, viewer) : new Map();
         for (const row of rows) {
-          row.photoUrl = photos.get(row.id) || '';
+          row.photoUrl = urls.get(row.id) || '';
           row.initials = row.surname.slice(0, 2);
         }
         const letters = directory.groupByLetter(rows);
@@ -443,10 +767,11 @@ module.exports = {
         const stamp = await self.lastUpdate(view);
         const history = viewer.role === 'admin' ? await self.history(view, locale) : [];
         const saved = self.apos.launder.integer(req.query.saved, -1, -1, 1000);
-        const photos = await self.photoUrls([ household ]);
+        const urls = await self.photoUrls([ household ], snapshot, viewer);
+        await self.addPersonPhotos(viewer, household, view);
         return self.page(req, viewer, 'household', {
           household: view,
-          photoUrl: photos.get(household._id) || '',
+          photoUrl: urls.get(household._id) || '',
           updated: stamp && (view.own || view.office)
             ? {
               by: stamp.by && stamp.by.title,
@@ -457,6 +782,19 @@ module.exports = {
           saved: saved >= 0 ? saved : null
         });
       },
+      // A person's own photo on the household page: only the household's own
+      // adults and the office see it (their photo may also stand in for the
+      // household, which the household photo above covers).
+      async addPersonPhotos(viewer, household, view) {
+        if (!photos.canSeeOwnPhoto(viewer, null, household)) {
+          return;
+        }
+        const versions = await self.photoVersions([ household._id ]);
+        for (const person of view.people) {
+          const version = versions.get(photos.personKey(person.id));
+          person.photoUrl = version ? `${self.apos.prefix || ''}${BASE}/photo/person/${person.id}?v=${version}` : '';
+        }
+      },
       // The newest entry made by a person, for "last updated by".
       async lastUpdate(view) {
         const ids = [ view.id, ...view.people.map(person => person.id) ];
@@ -465,16 +803,9 @@ module.exports = {
           by: { $ne: null }
         }).sort({ at: -1 }).limit(1).next();
       },
-      // The change history for the office: every entry about the household or
-      // its people, newest first.
-      async history(view, locale) {
-        const people = await self.apos.doc.db.find({
-          type: 'person',
-          householdIds: view.id
-        }).project({ _id: 1 }).toArray();
-        const rows = await self.apos.churchAudit.collection.find({
-          recordId: { $in: [ view.id, ...people.map(person => person._id) ] }
-        }).sort({ at: -1 }).limit(100).toArray();
+      // Audit entries as the pages show them. A redacted entry's values are
+      // already "[deleted at request]" in the trail, and its title is gone.
+      auditRows(rows, locale) {
         return rows.map(entry => ({
           when: self.dateTime(entry.at, locale),
           by: entry.by ? entry.by.title : '',
@@ -487,6 +818,71 @@ module.exports = {
             new: directory.formatChangeValue(change.new)
           }))
         }));
+      },
+      // The office-wide audit page: filters in the query string, newest first.
+      async auditContext(req) {
+        const filters = auditFilter.parseAuditQuery(req.query);
+        const timeZone = self.timeZone();
+        let matchedIds = [];
+        if (filters.who) {
+          const matched = await self.apos.doc.db.find({
+            type: { $in: [ 'person', 'household' ] },
+            title: {
+              $regex: auditFilter.escapeRegExp(filters.who),
+              $options: 'i'
+            }
+          }).project({ _id: 1 }).limit(500).toArray();
+          matchedIds = matched.map(doc => doc._id);
+        }
+        const result = await self.apos.churchAudit.page(
+          req,
+          auditFilter.auditCriteria(filters, {
+            timeZone,
+            matchedIds
+          }),
+          {
+            page: filters.page,
+            pageSize: auditFilter.PAGE_SIZE
+          }
+        );
+        const editors = await self.apos.churchAudit.editors(req);
+        const params = new URLSearchParams();
+        for (const key of [ 'who', 'by', 'from', 'to' ]) {
+          if (filters[key]) {
+            params.set(key, filters[key]);
+          }
+        }
+        const link = page => {
+          const copy = new URLSearchParams(params);
+          copy.set('page', String(page));
+          return `${BASE}/audit?${copy.toString()}`;
+        };
+        return {
+          filters,
+          editors,
+          rows: self.auditRows(result.entries, req.locale),
+          total: result.total,
+          page: result.page,
+          pages: result.pages,
+          filtered: [ ...params ].length > 0,
+          prevUrl: result.page > 1 ? link(result.page - 1) : '',
+          nextUrl: result.page < result.pages ? link(result.page + 1) : ''
+        };
+      },
+      async auditPage(req, viewer) {
+        return self.page(req, viewer, 'audit', await self.auditContext(req));
+      },
+      // The change history for the office: every entry about the household or
+      // its people, newest first.
+      async history(view, locale) {
+        const people = await self.apos.doc.db.find({
+          type: 'person',
+          householdIds: view.id
+        }).project({ _id: 1 }).toArray();
+        const rows = await self.apos.churchAudit.collection.find({
+          recordId: { $in: [ view.id, ...people.map(person => person._id) ] }
+        }).sort({ at: -1 }).limit(100).toArray();
+        return self.auditRows(rows, locale);
       },
 
       // ---------- the edit form ----------
@@ -602,7 +998,7 @@ module.exports = {
         };
       },
       async editPage(req, viewer, id, {
-        body = null, errors = [], status = 200
+        body = null, errors = [], status = 200, photoError = null
       } = {}) {
         const context = await self.editContext(viewer, id);
         if (!context) {
@@ -613,11 +1009,35 @@ module.exports = {
         for (const person of form.people) {
           person.self = person.id === viewer.personId;
         }
+        const versions = await self.photoVersions([ id ]);
+        const url = (kind, key, ownerId) => (versions.has(key)
+          ? `${self.apos.prefix || ''}${BASE}/photo/${kind}/${ownerId}?v=${versions.get(key)}`
+          : '');
+        const legacy = await self.legacyPhotoUrls(versions.has(photos.groupKey(id)) ? [] : [ context.household ]);
+        form.groupPhoto = {
+          slot: 'group',
+          url: url('group', photos.groupKey(id), id) || legacy.get(id) || '',
+          removable: versions.has(photos.groupKey(id))
+        };
+        for (const person of form.people) {
+          person.photo = {
+            slot: person.id,
+            url: url('person', photos.personKey(person.id), person.id),
+            removable: versions.has(photos.personKey(person.id))
+          };
+        }
+        const photoMessage = [ 'added', 'changed', 'removed' ].includes(req.query.photo) ? req.query.photo : '';
         return self.page(req, viewer, 'edit', {
           householdId: id,
           householdName: context.household.title,
           form,
-          hasErrors: errors.length > 0
+          photoError: photoError && {
+            slot: photoError.slot,
+            text: t(photoError.key, { mb: Math.round(self.photoSettings().maxUploadBytes / (1024 * 1024)) })
+          },
+          photoMessage,
+          photoMax: Math.round(self.photoSettings().maxUploadBytes / (1024 * 1024)),
+          hasErrors: errors.length > 0 || Boolean(photoError)
         }, status);
       },
       async saveEdit(req, viewer, id) {
@@ -819,6 +1239,7 @@ module.exports = {
           snapshot,
           adultBirthdays
         });
+        await self.addPdfPhotos(entries, snapshot);
         const month = new Date().toLocaleDateString(locale, {
           month: 'long',
           year: 'numeric',
@@ -845,6 +1266,33 @@ module.exports = {
           'Cache-Control': 'no-store'
         });
         return res.send(buffer);
+      },
+
+      // Layout A of the PDF: each household's photo (the same one the
+      // directory shows) as a small thumbnail. A photo set only in the CMS
+      // admin is not drawn.
+      async addPdfPhotos(entries, snapshot) {
+        const versions = await self.photoVersions();
+        const has = new Set(versions.keys());
+        const households = new Map(snapshot.households.map(household => [ household._id, household ]));
+        for (const entry of entries) {
+          const household = households.get(entry.householdId);
+          const shown = household && photos.householdPhoto({
+            household: {
+              ...household,
+              photoIds: []
+            },
+            people: snapshot.people.filter(person => directory.householdIdOf(person) === household._id),
+            has
+          });
+          if (!shown || shown.kind === 'legacy') {
+            continue;
+          }
+          const stored = await self.photoCollection.findOne({ _id: shown.kind === 'group' ? photos.groupKey(shown.id) : photos.personKey(shown.id) });
+          if (stored) {
+            entry.photo = await photos.thumbnail(binary(stored.data));
+          }
+        }
       },
 
       // ---------- demo data ----------

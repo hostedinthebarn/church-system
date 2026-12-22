@@ -17,7 +17,7 @@
 // date the repeat rule gave an occurrence, kept when one is moved so the
 // top-up doesn't create it again.
 const {
-  firstOccurrences, ruleFor, instants, clock
+  firstOccurrences, ruleFor, instants, clock, dateProblem, endProblem
 } = require('../../../lib/event-series.js');
 const { googleCalendarUrl } = require('../../../lib/ical.js');
 const {
@@ -268,6 +268,26 @@ module.exports = {
             piece.ruleDate = piece.startDate;
           }
         },
+        // An event can't end before it starts, however it is saved: the admin
+        // editor, REST, MCP or code (LGC-192). The office screen has its own
+        // form check, from the same rule. An event already stored with a bad
+        // end can still be saved while its dates and times stay as they are,
+        // so an unrelated edit doesn't get stuck.
+        async refuseEndBeforeStart(req, piece) {
+          const problem = endProblem(piece);
+          if (!problem) {
+            return;
+          }
+          const stored = piece._id && await self.apos.doc.db.findOne({ _id: piece._id });
+          const same = stored && [ 'startDate', 'endDate', 'dateType', 'allDay', 'startTime', 'endTime' ]
+            .every(key => (stored[key] ?? '') === (piece[key] ?? ''));
+          if (!same) {
+            throw self.apos.error('invalid', problem.message, {
+              field: problem.field,
+              path: problem.field
+            });
+          }
+        },
         // A direct save of a series occurrence is a one-off unless the editor
         // said "this and all after" (the admin prompt sends _seriesScope).
         // Saves from editSeries, the top-up, publishing and localizing don't
@@ -317,6 +337,8 @@ module.exports = {
       beforeInsert: {
         // Replaces the stock handler: also records the rule on the parent.
         setGroupId(req, piece) {
+          // Runs before beforeSave, and ruleFor would throw a bare RangeError.
+          self.checkDates(piece);
           if (piece.dateType === 'repeat' && !piece.eventGroupId && piece.aposMode === 'draft') {
             piece.eventGroupId = self.apos.util.generateId();
             piece.seriesRule = JSON.stringify(ruleFor(piece));
@@ -420,7 +442,25 @@ module.exports = {
         return self.apos.launder.select(raw, [ 'this', 'following' ], null);
       },
       // Chicago wall-clock to UTC instants (replaces the stock method).
+      // Refuses, as `invalid` naming the field, a start (or, for several
+      // days, an end) that isn't a real YYYY-MM-DD date (LGC-191). Every way of
+      // saving ends here, so the admin, REST and both MCPs get the same answer
+      // and nothing is saved. A date is never guessed.
+      checkDates(piece) {
+        const fields = piece.dateType === 'consecutive' ? [ 'startDate', 'endDate' ] : [ 'startDate' ];
+        for (const field of fields) {
+          const problem = dateProblem(piece[field]);
+          if (problem) {
+            const label = field === 'startDate' ? 'The event\'s date' : 'The last day';
+            throw self.apos.error('invalid', `${label} ${problem}. Give it as YYYY-MM-DD, for example 2027-01-16.`, {
+              field,
+              path: field
+            });
+          }
+        }
+      },
       denormalizeDatesAndTimes(piece) {
+        self.checkDates(piece);
         if (piece.dateType !== 'consecutive') {
           piece.endDate = piece.startDate;
         }
@@ -579,6 +619,14 @@ module.exports = {
       // "Tue, Dec 15" (and the time, when the event is still on that day), for
       // the newest earlier start; '' when the event hasn't moved or is a
       // cancelled one. Chicago time, like whenText.
+      // A regular service on its usual footing (LGC-121): about 150 a year,
+      // each with its own page, so search engines are told to skip them and
+      // visitors are sent to the service times instead. A cancelled or changed
+      // one is news, so it keeps its page, as its JSON-LD does (lib/jsonld.js).
+      isRoutineService(piece) {
+        return Boolean(piece && piece.regularService) &&
+          ![ 'cancelled', 'changed' ].includes(piece.status);
+      },
       movedFromText(piece, locale = 'en') {
         const list = piece.previousStartDates || [];
         const last = list[list.length - 1];
@@ -788,6 +836,9 @@ module.exports = {
       },
       movedFromText(piece, locale) {
         return self.movedFromText(piece, locale);
+      },
+      isRoutineService(piece) {
+        return self.isRoutineService(piece);
       }
     };
   }

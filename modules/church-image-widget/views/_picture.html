@@ -1,0 +1,8 @@
+{# The picture, shared by the image block and the image-and-text block. Alt is
+   the editor's own text (required unless "decorative"), never the file's. #}
+{% macro picture(w) %}
+  {% set att = apos.image.first(w._image) %}
+  {% if att %}
+    <img class="church-picture" src="{{ apos.attachment.url(att, { size: 'full' }) }}" srcset="{{ apos.image.srcset(att) }}" sizes="(min-width: 48rem) 50vw, 100vw" alt="{{ '' if w.decorative else w.alt }}" loading="lazy">
+  {% endif %}
+{% endmacro %}

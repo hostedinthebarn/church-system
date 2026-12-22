@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const { chromium } = require('@playwright/test');
 const { e2eMongoUri } = require('./mongo-uri');
+const { reportVersions } = require('./versions');
 
 const AUTH_DIR = path.join(__dirname, '.auth');
 const PEOPLE = {
@@ -52,6 +53,7 @@ module.exports = async config => {
   const baseURL = config.projects[0].use.baseURL;
   const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || 'chrome' });
   try {
+    await reportVersions({ chromeVersion: browser.version(), mongoUri: e2eMongoUri() });
     for (const [ name, email ] of Object.entries(PEOPLE)) {
       await signIn(browser, baseURL, email, path.join(AUTH_DIR, `${name}.json`));
     }
