@@ -1,3 +1,4 @@
+import './clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBulletin, viewFor, previousSunday, withSwitches, SERVING_ROLES } from '../src/index.js';

@@ -13,6 +13,7 @@ const { canSignIn } = require('../../lib/signin.js');
 const rules = require('../../lib/rules.js');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
 const blocks = require('../../lib/events-block.js');
+const { timeZone } = require('../../lib/time-zone.js');
 const {
   buildMonth, monthBounds, monthFromQuery, monthKey, shiftMonth
 } = require('@church-system/calendar-logic/src/month.js');
@@ -173,9 +174,9 @@ module.exports = {
           membersOnly: piece.publicEvent === false
         }));
       },
-      // The church's time zone, from the site config.
+      // The church's time zone, from the site config (lib/time-zone.js).
       zone() {
-        return self.apos.modules['church-site'].options.site.timeZone;
+        return timeZone();
       },
       // The standard Events block (LGC-141), used by the Events widget and the
       // home page alike. Public events only, even for a signed-in member: the

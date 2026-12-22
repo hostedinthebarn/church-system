@@ -9,7 +9,7 @@
 //   ending after a count, on a date, or never (the nightly top-up keeps an
 //   open series filled 12 months ahead).
 // - Times. The stock module builds start and end in the server's time zone.
-//   Ours are America/Chicago wall-clock times turned into UTC instants.
+//   Ours are the church's wall-clock times (site timeZone) turned into UTC instants.
 // - The series link. `eventGroupId` and `isClone` weren't schema fields, so
 //   publishing lost them (SW-127). They are now, hidden and read-only.
 //
@@ -24,6 +24,7 @@ const {
   occurrencesToChange, topUp
 } = require('@church-system/calendar-logic');
 const { instantToLocal, localToInstant } = require('@church-system/calendar-logic');
+const { timeZone } = require('../../../lib/time-zone.js');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
 const rules = require('../../../lib/rules.js');
 const { normalizeMoreInfoUrl, isOwnSite } = require('../../../lib/more-info.js');
@@ -673,7 +674,7 @@ module.exports = {
         if (!last || !last.at || piece.status === 'cancelled') {
           return '';
         }
-        const zone = { timeZone: 'America/Chicago' };
+        const zone = { timeZone: timeZone() };
         const day = new Intl.DateTimeFormat(locale, {
           ...zone,
           weekday: 'short',
@@ -759,9 +760,9 @@ module.exports = {
         }
         return wanted.length;
       },
-      // "Sunday, December 6, 2026, 10:00 AM to 11:00 AM", in Chicago time.
+      // "Sunday, December 6, 2026, 10:00 AM to 11:00 AM", in the church's time.
       whenText(piece, locale = 'en') {
-        const zone = { timeZone: 'America/Chicago' };
+        const zone = { timeZone: timeZone() };
         const day = new Intl.DateTimeFormat(locale, {
           ...zone,
           dateStyle: 'full'

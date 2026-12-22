@@ -1,5 +1,10 @@
 const { defineConfig } = require('@playwright/test');
 const { e2eMongoUri } = require('./e2e/mongo-uri');
+const { setTimeZone } = require('./lib/time-zone.js');
+
+// The specs work out "today" and "this Sunday" on the church's clock, as the
+// app does; the config is loaded in every worker, so set it here (LGC-103).
+setTimeZone(require(`./sites/${process.env.CHURCH_SITE || 'la-grange'}/config.js`).timeZone);
 
 const port = process.env.E2E_PORT || '3100';
 

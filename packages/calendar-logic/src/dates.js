@@ -1,21 +1,28 @@
-// Calendar-date and America/Chicago helpers. Dates are 'YYYY-MM-DD' strings,
+// Calendar-date and church-clock helpers. Dates are 'YYYY-MM-DD' strings,
 // times are 'HH:MM', instants are ISO strings in UTC. No dependencies: the
-// time zone rules come from Node's built-in Intl.
-export const TZ = 'America/Chicago';
+// time zone rules come from Node's built-in Intl. The zone is the configured
+// one (zone.js) unless a caller passes another.
+import { timeZone } from './zone.js';
 
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
-const zoneFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: TZ,
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-  second: 'numeric'
-});
+const formats = new Map();
+function zoneFormat(zone) {
+  if (!formats.has(zone)) {
+    formats.set(zone, new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric'
+    }));
+  }
+  return formats.get(zone);
+}
 
 export function parseDate(s) {
   const m = DATE_RE.exec(s);
@@ -62,38 +69,38 @@ export function weekdayOf(date) {
   return new Date(Date.UTC(y, mo - 1, d)).getUTCDay();
 }
 
-// Offset of America/Chicago from UTC, in minutes, at a UTC instant (ms).
-export function offsetMinutes(ms) {
+// Offset of the church's zone from UTC, in minutes, at a UTC instant (ms).
+export function offsetMinutes(ms, zone = timeZone()) {
   const whole = Math.floor(ms / 1000) * 1000;
   const p = {};
-  for (const { type, value } of zoneFormat.formatToParts(whole)) {
+  for (const { type, value } of zoneFormat(zone).formatToParts(whole)) {
     p[type] = Number(value);
   }
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
   return Math.round((asUtc - whole) / 60000);
 }
 
-// Chicago wall-clock date + time to a UTC instant (ms). A time that doesn't
+// Church wall-clock date + time to a UTC instant (ms). A time that doesn't
 // exist (the spring-forward gap) lands an hour later; an ambiguous one (the
 // autumn repeat) takes the first, daylight-time occurrence.
-export function localToInstant(date, time) {
+export function localToInstant(date, time, zone = timeZone()) {
   const { y, mo, d } = parseDate(date);
   const { h, mi } = parseTime(time);
   const guess = Date.UTC(y, mo - 1, d, h, mi);
-  const first = offsetMinutes(guess);
+  const first = offsetMinutes(guess, zone);
   const t = guess - first * 60000;
-  const second = offsetMinutes(t);
+  const second = offsetMinutes(t, zone);
   if (second === first) {
     return t;
   }
   const alt = guess - second * 60000;
-  return offsetMinutes(alt) === second ? alt : t;
+  return offsetMinutes(alt, zone) === second ? alt : t;
 }
 
-// UTC instant (ms or ISO string) to Chicago { date, time }.
-export function instantToLocal(instant) {
+// UTC instant (ms or ISO string) to church-clock { date, time }.
+export function instantToLocal(instant, zone = timeZone()) {
   const ms = toMs(instant);
-  const shifted = new Date(ms + offsetMinutes(ms) * 60000).toISOString();
+  const shifted = new Date(ms + offsetMinutes(ms, zone) * 60000).toISOString();
   return { date: shifted.slice(0, 10), time: shifted.slice(11, 16) };
 }
 

@@ -1,3 +1,4 @@
+import './clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SECTIONS, handFields, standingIds, withSwitches, PAGES, SHEET, checkLayout, panelIds } from '../src/index.js';

@@ -1,6 +1,6 @@
 // Fills the bulletin from the church's records. Pure: the caller passes in
 // plain data and gets plain data back.
-import { bulletinEvents, TZ } from '@church-system/calendar-logic';
+import { bulletinEvents, timeZone } from '@church-system/calendar-logic';
 import { SERVING_ROLES } from './sections.js';
 
 // ---- Dates -----------------------------------------------------------------
@@ -40,7 +40,7 @@ export function longDate(date) {
 // "Sun, Nov 22 at 6:30 pm" in the church's time zone.
 export function whenText(instant) {
   const f = new Intl.DateTimeFormat('en-US', {
-    timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
+    timeZone: timeZone(), weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true
   });
   const p = Object.fromEntries(f.formatToParts(new Date(instant)).map(x => [ x.type, x.value ]));
   const time = p.minute === '00' ? `${p.hour} ${p.dayPeriod.toLowerCase()}` : `${p.hour}:${p.minute} ${p.dayPeriod.toLowerCase()}`;
