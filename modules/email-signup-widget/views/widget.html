@@ -1,0 +1,7 @@
+{% if data.widget._signupUrl %}
+  {% set headingId = 'signup-widget-' + data.widget._id %}
+  <section class="signup-block" aria-labelledby="{{ headingId }}">
+    <h2 id="{{ headingId }}">{{ data.widget.heading or __t('church:homeSignupTitle') }}</h2>
+    <a class="btn" href="{{ data.widget._signupUrl }}" rel="noopener" target="_blank">{{ data.widget.buttonLabel or __t('church:homeSignupButton') }} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span></a>
+  </section>
+{% endif %}
