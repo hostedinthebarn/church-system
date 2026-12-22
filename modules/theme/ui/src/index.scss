@@ -1718,6 +1718,16 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 .site-footer li { margin: 0.4rem 0; }
 .site-footer .social-icons a { color: var(--church-brand); background: #fff; }
 
+// The email list sign-up block (LGC-193), placed by an editor in a content area.
+.signup-block {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 3rem 1rem;
+  text-align: center;
+}
+
+.signup-block h2 { margin-top: 0; }
+
 // The contact form (LGC-190): full-width fields, a visible error per field,
 // and the bot trap moved off screen (never display:none, which some bots skip).
 .contact-form form { max-width: 40rem; }

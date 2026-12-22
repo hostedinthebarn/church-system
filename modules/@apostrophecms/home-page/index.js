@@ -84,6 +84,18 @@ module.exports = {
         label: 'church:homeSignupImageLabel',
         help: 'church:homeSignupImageHelp'
       },
+      // Blocks an editor can place above the footer, such as the email list
+      // sign-up (LGC-193). Empty by default.
+      moreContent: {
+        type: 'area',
+        label: 'church:homeMoreContentLabel',
+        help: 'church:homeMoreContentHelp',
+        options: {
+          widgets: {
+            'email-signup': {}
+          }
+        }
+      },
       // The building strip above the footer: an upload, like the others.
       // Without one there is no strip.
       buildingImage: {
@@ -139,7 +151,7 @@ module.exports = {
       },
       latest: {
         label: 'church:homeGroupLatest',
-        fields: [ 'latestTitle', 'latestUrl', 'latestBlurb', 'latestImage', 'latestQuote', 'signupImage', 'buildingImage', 'buildingAlt' ]
+        fields: [ 'moreContent', 'latestTitle', 'latestUrl', 'latestBlurb', 'latestImage', 'latestQuote', 'signupImage', 'buildingImage', 'buildingAlt' ]
       }
     }
   },

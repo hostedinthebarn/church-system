@@ -801,5 +801,12 @@
   "slideTitleTop": "[es] This week's",
   "slideTitleMain": "[es] Birthdays & Anniversaries",
   "slideEmpty": "[es] No birthdays or anniversaries this week",
-  "slideDownload": "[es] Birthdays slide (image)"
+  "slideDownload": "[es] Birthdays slide (image)",
+  "signupWidgetLabel": "[es] Email list sign-up",
+  "signupWidgetHeadingLabel": "[es] Heading",
+  "signupWidgetHeadingHelp": "[es] Leave empty for \"Join our email list and receive weekly updates\".",
+  "signupWidgetButtonLabel": "[es] Button words",
+  "signupWidgetButtonHelp": "[es] Leave empty for \"Sign up for the email list\". The link is the Email list sign-up link in the site settings; with none set, this block does not show.",
+  "homeMoreContentLabel": "[es] More content",
+  "homeMoreContentHelp": "[es] Blocks shown above the footer, such as the email list sign-up."
 }

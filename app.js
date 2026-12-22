@@ -87,6 +87,7 @@ require('apostrophe')({
     'church-image-text-widget': {},
     'church-button-widget': {},
     'church-divider-widget': {},
+    'email-signup-widget': {},
     'church-signin': {},
     'church-contact': {},
     'church-contact-form-widget': {},
