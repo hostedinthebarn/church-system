@@ -32,6 +32,13 @@ async function start(extra = {}) {
       bulletin: {},
       'church-directory': {},
       tasks: {},
+      'content-page': {},
+      'church-section-widget': {},
+      'church-columns-widget': {},
+      'church-image-widget': {},
+      'church-image-text-widget': {},
+      'church-button-widget': {},
+      'church-divider-widget': {},
       ...extra
     }
   });
