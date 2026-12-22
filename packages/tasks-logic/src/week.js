@@ -1,16 +1,16 @@
-import { WEEKDAYS, addDays, chicagoDate, parseDate, startOfChicagoDay, toInstant } from './dates.js';
+import { WEEKDAYS, addDays, localDate, parseDate, startOfLocalDay, toInstant } from './dates.js';
 
-// The week (Monday 00:00 to Sunday 23:59:59.999, America/Chicago) containing an instant.
+// The week (Monday 00:00 to Sunday 23:59:59.999, church time) containing an instant.
 // `weekStart` is the Monday's date and identifies the week everywhere else.
 export function weekOf(instant) {
-  const date = chicagoDate(toInstant(instant));
+  const date = localDate(toInstant(instant));
   const dayIndex = (new Date(parseDate(date)).getUTCDay() + 6) % 7;
   return weekFromStart(addDays(date, -dayIndex));
 }
 
 // The week that begins on a given Monday date.
 export function weekFromStart(weekStart) {
-  const startsAt = startOfChicagoDay(weekStart);
+  const startsAt = startOfLocalDay(weekStart);
   if (new Date(parseDate(weekStart)).getUTCDay() !== 1) {
     throw new RangeError(`Not a Monday: ${weekStart}`);
   }
@@ -18,7 +18,7 @@ export function weekFromStart(weekStart) {
     weekStart,
     weekEnd: addDays(weekStart, 6),
     startsAt,
-    endsAt: new Date(startOfChicagoDay(addDays(weekStart, 7)).getTime() - 1)
+    endsAt: new Date(startOfLocalDay(addDays(weekStart, 7)).getTime() - 1)
   };
 }
 
