@@ -21,7 +21,7 @@ test('anything that isn\'t a full web address is refused, naming the field', () 
     'javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)',
     'data:text/html,hi', 'mailto:office@example.com', '//example.com/page',
     'example.com/page', 'ftp://example.com/file', 'https://', 'https://user:pass@example.com/',
-    'https://user@example.com/', 42, {}
+    'https://user@example.com/', 'https://a:b@example.com/', 'https://:x@example.com/', 42, {}
   ];
   for (const value of bad) {
     assert.throws(() => normalizeMoreInfoUrl(value), err => err.name === 'invalid' && err.field === 'moreInfoUrl', String(value));
