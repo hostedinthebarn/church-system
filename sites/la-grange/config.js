@@ -41,7 +41,7 @@ module.exports = {
   currentSiteUrl: 'https://www.lagrangecoc.com',
   // Old addresses on that site, sent on with a 301 once this site replaces it
   // (LGC-195; LGC-142 adds the rest of the old pages). /directory was a
-  // password-protected page; the members directory replaces it, and signed-out
+  // page behind a sign-in; the members directory replaces it, and signed-out
   // visitors are sent from there to sign in. Paths on this site only.
   legacyRedirects: [
     {
