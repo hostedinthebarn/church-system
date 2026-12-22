@@ -112,3 +112,29 @@ test('the Google Calendar link carries the time, place and details', () => {
   assert.equal(allDay.searchParams.has('location'), false);
   assert.equal(allDay.searchParams.has('details'), false);
 });
+
+test('the more-information link goes in the description and the Google details, not the URL line (LGC-135)', () => {
+  const event = {
+    ...service,
+    moreInfoUrl: 'https://example.com/retreat'
+  };
+  const ics = buildFeed({
+    name: 'Events',
+    host: 'church.test',
+    events: [ event ]
+  });
+  const unfolded = ics.replace(/\r\n /g, '');
+  assert.match(unfolded, /DESCRIPTION:Line one\\nLine two\\n\\nhttps:\/\/example.com\/retreat/);
+  assert.ok(lines(unfolded).includes('URL:https://church.test/events/worship'));
+  const details = new URL(googleCalendarUrl(event)).searchParams.get('details');
+  assert.equal(details, 'Line one\nLine two\n\nhttps://example.com/retreat\n\nhttps://church.test/events/worship');
+  const linkOnly = buildFeed({
+    name: 'Events',
+    host: 'church.test',
+    events: [ {
+      ...event,
+      description: ''
+    } ]
+  });
+  assert.match(linkOnly.replace(/\r\n /g, ''), /DESCRIPTION:https:\/\/example.com\/retreat/);
+});

@@ -1,0 +1,12 @@
+{% import "church-image-widget:_picture.html" as pic %}
+{% set w = data.widget %}
+{% if w._image and w._image.length %}
+  <figure class="church-figure church-figure--{{ w.size or 'full' }}">
+    {% if w.linkUrl %}
+      <a href="{{ w.linkUrl }}"{% if r/^https?:/i.test(w.linkUrl) %} rel="noopener" target="_blank"{% endif %}>{{ pic.picture(w) }}{% if r/^https?:/i.test(w.linkUrl) %}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span>{% endif %}</a>
+    {% else %}
+      {{ pic.picture(w) }}
+    {% endif %}
+    {% if w.caption %}<figcaption>{{ w.caption }}</figcaption>{% endif %}
+  </figure>
+{% endif %}

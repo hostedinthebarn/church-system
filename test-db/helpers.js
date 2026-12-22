@@ -25,6 +25,7 @@ async function start(extra = {}) {
       '@apostrophecms/event': {},
       '@apostrophecms/event-page': {},
       'church-calendar': {},
+      'church-events-widget': {},
       'serving-role': {},
       'serve-together': {},
       roster: {},
@@ -32,6 +33,13 @@ async function start(extra = {}) {
       bulletin: {},
       'church-directory': {},
       tasks: {},
+      'content-page': {},
+      'church-section-widget': {},
+      'church-columns-widget': {},
+      'church-image-widget': {},
+      'church-image-text-widget': {},
+      'church-button-widget': {},
+      'church-divider-widget': {},
       ...extra
     }
   });
