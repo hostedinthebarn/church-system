@@ -67,6 +67,24 @@ module.exports = {
   // default, for example { birthdays: { print: true } }; the defaults are in
   // packages/bulletin-logic/src/sections.js. `sources` supplies events and the
   // servers roster until those pieces exist (made-up demo data for now).
+  // The week's birthdays and anniversaries as a slide for the announcement
+  // loop (LGC-136), matching the office's own Canva slide. Minors are left
+  // out unless includeMinors is switched on (Gary, 2026-12-10; LGC-137 is
+  // the consent question). Hex colours: purple and gold are the theme's
+  // brand and focus colours; the lilac is matched by eye to the office's
+  // slide, not taken from it.
+  announcements: {
+    includeMinors: false,
+    slide: {
+      background: '#59256d',
+      titleTop: '#f2b134',
+      titleMain: '#c8a2d9',
+      datePill: '#f2b134',
+      dateInk: '#1b1b1b',
+      namePill: '#ffffff',
+      nameInk: '#000000'
+    }
+  },
   bulletin: {
     tagline: 'Loving God. Loving Others',
     switches: {},

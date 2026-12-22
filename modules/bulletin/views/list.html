@@ -21,6 +21,7 @@
             <td data-status="{{ week.status }}">{% if week.status == 'signedOff' %}{{ __t('church:bulletinStatus_signedOff') }}{% elif week.status == 'printed' %}{{ __t('church:bulletinStatus_printed') }}{% elif week.status == 'draft' %}{{ __t('church:bulletinStatus_draft') }}{% else %}{{ __t('church:bulletinStatus_none') }}{% endif %}</td>
             <td>
               <a class="btn" href="{{ data.prefix }}/bulletin/{{ week.date }}/edit">{% if week.status == 'none' %}{{ __t('church:bulletinStart') }}{% else %}{{ __t('church:bulletinOpen') }}{% endif %}</a>
+              <a href="{{ data.prefix }}/bulletin/{{ week.date }}/birthdays.png" download>{{ __t('church:slideDownload') }}<span class="visually-hidden"> ({{ week.date | churchDate('long', data.locale) }})</span></a>
             </td>
           </tr>
         {% endfor %}

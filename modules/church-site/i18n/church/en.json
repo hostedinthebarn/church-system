@@ -678,5 +678,9 @@
   "rosterFillInRemove": "Remove fill-in",
   "rosterFillInNone": "no prayer-leader is free that Sunday.",
   "rosterSetsHeading": "Serve together",
-  "rosterSetsHelp": "These people asked to serve together. It is kept when it can be, and a warning shows when it can't. The office sets this; it is not in the email or the printed list."
+  "rosterSetsHelp": "These people asked to serve together. It is kept when it can be, and a warning shows when it can't. The office sets this; it is not in the email or the printed list.",
+  "slideTitleTop": "This week's",
+  "slideTitleMain": "Birthdays & Anniversaries",
+  "slideEmpty": "No birthdays or anniversaries this week",
+  "slideDownload": "Birthdays slide (image)"
 }

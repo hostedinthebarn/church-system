@@ -678,5 +678,9 @@
   "rosterFillInRemove": "Quitar suplente",
   "rosterFillInNone": "ningún hombre que dirija oración está libre ese domingo.",
   "rosterSetsHeading": "Servir juntos",
-  "rosterSetsHelp": "Estas personas pidieron servir juntas. Se respeta cuando se puede y aparece un aviso cuando no. Lo define la oficina; no va en el correo ni en la lista impresa."
+  "rosterSetsHelp": "Estas personas pidieron servir juntas. Se respeta cuando se puede y aparece un aviso cuando no. Lo define la oficina; no va en el correo ni en la lista impresa.",
+  "slideTitleTop": "[es] This week's",
+  "slideTitleMain": "[es] Birthdays & Anniversaries",
+  "slideEmpty": "[es] No birthdays or anniversaries this week",
+  "slideDownload": "[es] Birthdays slide (image)"
 }
