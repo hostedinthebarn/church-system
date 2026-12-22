@@ -11,12 +11,23 @@ services:
       - 127.0.0.1:27018:27017
     volumes:
       - mongo-data:/data/db
+  # A fake of the Mailchimp API (LGC-181): campaigns and test sends are kept in
+  # memory and shown at http://localhost:8025/__mock/state. No real account.
+  mailchimp-mock:
+    image: node:22
+    working_dir: /app
+    command: node test/support/mailchimp-mock/server.js
+    volumes:
+      - ..:/app:ro
+    ports:
+      - 127.0.0.1:8025:8025
   app:
     build:
       context: ..
       dockerfile: dev/Dockerfile
     depends_on:
       - mongo
+      - mailchimp-mock
     ports:
       - 127.0.0.1:3000:3000
     volumes:
@@ -32,6 +43,10 @@ services:
       # (sign-in links land in /dev/outbox).
       CHURCH_DEMO_MODE: '1'
       CHURCH_MAIL: fake
+      CHURCH_MAILCHIMP: mock
+      MAILCHIMP_API_BASE: http://mailchimp-mock:8025/3.0
+      MAILCHIMP_CREDENTIAL: mock-credential-0000-us0
+      MAILCHIMP_LIST_ID: mocklist01
       BULLETIN_PDF_CHANNEL: chromium
       DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:-dev-only-password}
 volumes:
