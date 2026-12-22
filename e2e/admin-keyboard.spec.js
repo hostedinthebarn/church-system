@@ -130,6 +130,25 @@ test('focus returns to the Events button after the manager closes (Apostrophe co
   expect(after && after.label).toContain('Events');
 });
 
+// The focused element's text once focus has held still for two animation frames.
+async function settledFocusLabel(page) {
+  return page.evaluate(() => new Promise(resolve => {
+    let last = document.activeElement;
+    let still = 0;
+    const tick = () => {
+      const now = document.activeElement;
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 2) {
+        resolve(now ? now.textContent.trim() : '');
+      } else {
+        window.requestAnimationFrame(tick);
+      }
+    };
+    window.requestAnimationFrame(tick);
+  }));
+}
+
 // Opens the first event's editor from the keyboard, then tabs through it.
 // `dirty` types into Place first, which enables Update and its menu arrow (the
 // icon-only primary button Apostrophe names 'Provide a Button Label').
@@ -140,10 +159,14 @@ async function walkEditor(page, { dirty = false } = {}) {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Manage Events' })).toBeVisible();
   // A row's title is a button or link in the table: reach it with Tab.
+  // LGC-202: the manager moves focus itself as its rows render, so a Tab sent
+  // straight after the last one can be undone, and the loop runs out (1 run in
+  // 10). Read focus only once it has stopped moving: the same element on two
+  // successive animation frames.
   let opened = false;
   for (let i = 0; i < 60 && !opened; i++) {
     await page.keyboard.press('Tab');
-    const label = await page.evaluate(() => document.activeElement && document.activeElement.textContent.trim());
+    const label = await settledFocusLabel(page);
     if (/Sunday worship|Gospel|Fellowship/i.test(label || '')) {
       await page.keyboard.press('Enter');
       opened = true;
