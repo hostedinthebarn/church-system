@@ -15,7 +15,7 @@ const WIDTHS = [
   { name: '320 px', width: 320, height: 800 }
 ];
 
-const PUBLIC = [ '/', '/calendar', '/events/sunday-worship', '/sign-in', '/sign-in/verify?token=not-a-real-token', '/definitely-missing' ];
+const PUBLIC = [ '/', '/calendar', '/events/sunday-worship', '/contact', '/sign-in', '/sign-in/verify?token=not-a-real-token', '/definitely-missing' ];
 const MEMBER = [ '/members/directory?layout=a', '/members/directory?layout=b', '/calendar/subscribe', '/away', '/calendar' ];
 const OFFICE = [
   '/roster', '/bulletin', '/tasks', '/tasks/template', '/away', '/members/directory'
@@ -77,6 +77,20 @@ suite('member pages', MEMBER, 'member');
 suite('office pages', OFFICE, 'office');
 
 test.describe('states', () => {
+  // LGC-190: the contact form with its errors showing. Submitting empty is
+  // refused before any rate limit or send, so it can be repeated freely.
+  test('the contact form after a refused send, with its errors', async ({ page }) => {
+    for (const size of WIDTHS) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto('/contact');
+      await page.getByRole('button', { name: 'Send message' }).click();
+      await expect(page.getByRole('alert')).toBeVisible();
+      await expect(page.getByLabel('Your email')).toHaveAttribute('aria-invalid', 'true');
+      const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+      expect(results.violations, `contact errors at ${size.name}`).toEqual([]);
+    }
+  });
+
   test('the sign-in page after asking for a link, with its code box', async ({ page }) => {
     // One link request only: the sign-in limit is ten per address across the
     // whole e2e run, so the page is resized rather than asked again.

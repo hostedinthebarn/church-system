@@ -85,6 +85,14 @@ module.exports = {
       nameInk: '#000000'
     }
   },
+  // The public contact form (LGC-190) emails this address, with the visitor
+  // as Reply-To. A made-up address until the church confirms which inbox
+  // the office reads; the real one is set at deploy time. Empty switches
+  // the form off. `limits` can override lib/contact-form.js's DEFAULTS.
+  contactForm: {
+    to: 'contact-form-inbox@example.com',
+    limits: {}
+  },
   bulletin: {
     tagline: 'Loving God. Loving Others',
     switches: {},
