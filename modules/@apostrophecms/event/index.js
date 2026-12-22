@@ -28,12 +28,13 @@ const { timeZone } = require('../../../lib/time-zone.js');
 const { addDays } = require('@church-system/calendar-logic/src/dates.js');
 const rules = require('../../../lib/rules.js');
 const { normalizeMoreInfoUrl, isOwnSite } = require('../../../lib/more-info.js');
+const { slotKey, changeKind } = require('../../../lib/event-slots.js');
 
 // What an editor may change on one or many occurrences. The date is only for
 // "this one only": moving every later occurrence is a different rule.
 const SERIES_FIELDS = [
   'title', 'description', 'moreInfoUrl', 'place', 'startTime', 'endTime', 'status',
-  'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup', 'rsvp'
+  'publicEvent', 'regularService', 'notifyFacebook', 'announceFrom', 'forGroup', 'rsvp', 'slots'
 ];
 const ONE_ONLY_FIELDS = [ 'startDate', 'endDate', 'allDay' ];
 const RELATIONSHIPS = [ '_image', '_contact' ];
@@ -79,6 +80,32 @@ module.exports = {
           label: 'church:eventRsvp',
           help: 'church:eventRsvpHelp',
           def: false
+        },
+        // Sign-up slots (LGC-174): "Greeter" × 2, "Desserts" × 6. Each
+        // occurrence has its own, copied from the series when it is made, so a
+        // sign-up on one date never carries to another. Slots turn RSVP on.
+        slots: {
+          type: 'array',
+          label: 'church:eventSlots',
+          help: 'church:eventSlotsHelp',
+          titleField: 'name',
+          fields: {
+            add: {
+              name: {
+                type: 'string',
+                label: 'church:eventSlotName',
+                required: true
+              },
+              count: {
+                type: 'integer',
+                label: 'church:eventSlotCount',
+                min: 1,
+                max: 50,
+                def: 1,
+                required: true
+              }
+            }
+          }
         },
         regularService: {
           type: 'boolean',
@@ -250,7 +277,7 @@ module.exports = {
         basics: {
           fields: [
             'description', 'moreInfoUrl', 'startDate', 'allDay', 'startTime', 'endTime', 'place',
-            'forGroup', 'rsvp', 'status', 'publicEvent', 'regularService'
+            'forGroup', 'rsvp', 'slots', 'status', 'publicEvent', 'regularService'
           ]
         },
         announce: {
@@ -278,6 +305,13 @@ module.exports = {
               field: 'moreInfoUrl',
               path: 'moreInfoUrl'
             });
+          }
+        },
+        // Slots are answered on the RSVP page, so an event with slots asks
+        // for RSVPs, however it is saved (LGC-174, decision 3).
+        slotsNeedRsvp(req, piece) {
+          if (Array.isArray(piece.slots) && piece.slots.length) {
+            piece.rsvp = true;
           }
         },
         syncVisibility(req, piece) {
@@ -325,6 +359,9 @@ module.exports = {
             return;
           }
           const changed = [ ...SERIES_FIELDS, ...ONE_ONLY_FIELDS ].some(key => {
+            if (key === 'slots') {
+              return slotKey(stored.slots) !== slotKey(piece.slots);
+            }
             const before = stored[key] === undefined || stored[key] === null ? '' : stored[key];
             const after = piece[key] === undefined || piece[key] === null ? '' : piece[key];
             return before !== after;
@@ -407,9 +444,32 @@ module.exports = {
           }
           const stored = await self.apos.doc.db.findOne({ _id: data.published._id });
           data.published.previousStartDates = self.recordMove(stored, data.draft);
+          // LGC-174 (decision 8b): a new date, time or place, or a
+          // cancellation, goes to everyone who answered the RSVP once it is
+          // public. Noted here, where the old copy can still be read; sent
+          // after the publish.
+          const kind = changeKind(stored, data.draft);
+          if (kind) {
+            req.rsvpChanges = req.rsvpChanges || new Map();
+            req.rsvpChanges.set(data.published._id, kind);
+          }
         }
       },
       afterPublish: {
+        // The email noted in beforePublish. A mail failure is logged, never
+        // undoes the publish.
+        async tellAnswerers(req, data) {
+          const kind = req.rsvpChanges && req.rsvpChanges.get(data.published._id);
+          if (!kind || !self.apos.eventOffice) {
+            return;
+          }
+          req.rsvpChanges.delete(data.published._id);
+          try {
+            await self.apos.eventOffice.tellAnswerers(req, data.published, kind);
+          } catch (error) {
+            self.apos.util.error(error);
+          }
+        },
         // Replaces the stock handler, which looked children up through a query
         // that couldn't see the group id after publishing.
         async publishChildren(req, data) {

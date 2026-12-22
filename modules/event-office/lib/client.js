@@ -519,6 +519,9 @@
     try {
       const r = await call(`/rsvps?id=${encodeURIComponent(e.id)}`);
       panel.textContent = '';
+      if (r.slots && r.slots.length) {
+        panel.append(slotsSection(e, r, panel));
+      }
       if (!r.list.length) {
         panel.append(el('p', { text: t('evoRsvpNone') }));
         return;
@@ -566,6 +569,141 @@
     } catch (error) {
       panel.textContent = `${t('evoFailed')} ${error.message}`;
     }
+  }
+
+  // LGC-174: each slot with its names, the offers when it was full, and the
+  // organiser's buttons: remove, move to a slot, a paper sign-up (office), and
+  // the printable sheet.
+  function slotsSection(e, r, panel) {
+    const reload = () => loadRsvps(e, panel);
+    const slotAct = async payload => {
+      try {
+        await call('/slot', {
+          id: e.id,
+          ...payload
+        });
+        say(t('evoSaved'));
+        reload();
+      } catch (error) {
+        say(`${t('evoFailed')} ${error.message}`, { sticky: true });
+      }
+    };
+    const person = (entry, slot) => {
+      const others = r.slots.filter(other => other.id !== slot.id);
+      const move = others.length
+        ? el('select', { 'aria-label': t('evoSlotMoveTo', { name: entry.name }) },
+          ...others.map(other => el('option', {
+            value: other.id,
+            text: other.name
+          })))
+        : null;
+      return el('li', { class: 'evo-slot-person' },
+        el('span', { text: entry.name }),
+        move,
+        move
+          ? el('button', {
+            type: 'button',
+            class: 'btn ghost',
+            text: t('evoSlotMove'),
+            onclick: () => slotAct({
+              action: 'move',
+              signupId: entry.id,
+              slotId: move.value
+            })
+          })
+          : null,
+        el('button', {
+          type: 'button',
+          class: 'btn ghost',
+          text: t('evoSlotRemovePerson', { name: entry.name }),
+          onclick: () => slotAct({
+            action: 'remove',
+            signupId: entry.id
+          })
+        }));
+    };
+    const offer = (entry, slot) => el('li', { class: 'evo-slot-person' },
+      el('span', { text: entry.name }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoSlotPromote', { name: entry.name }),
+        disabled: slot.open < 1,
+        onclick: () => slotAct({
+          action: 'move',
+          signupId: entry.id,
+          slotId: slot.id
+        })
+      }),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoSlotRemovePerson', { name: entry.name }),
+        onclick: () => slotAct({
+          action: 'remove',
+          signupId: entry.id
+        })
+      }));
+    const blocks = r.slots.map(slot => el('div', { class: 'evo-slot-block' },
+      el('h3', { text: `${slot.name}: ${t('evoSlotFilled', {
+        filled: slot.count - slot.open,
+        count: slot.count
+      })}` }),
+      slot.filled.length
+        ? el('ul', null, ...slot.filled.map(entry => person(entry, slot)))
+        : el('p', { text: t('evoSlotNobody') }),
+      slot.offered.length ? el('p', { text: t('evoSlotOffered') }) : null,
+      slot.offered.length ? el('ul', null, ...slot.offered.map(entry => offer(entry, slot))) : null));
+    let paper = null;
+    if (r.paper) {
+      const who = el('select', { name: 'paperPerson' });
+      const where = el('select', { name: 'paperSlot' }, ...r.slots.map(slot => el('option', {
+        value: slot.id,
+        text: slot.name
+      })));
+      who.id = 'evo-paper-person';
+      where.id = 'evo-paper-slot';
+      call('/people').then(j => j.people.forEach(p => who.append(el('option', {
+        value: p.id,
+        text: p.name
+      })))).catch(() => {});
+      paper = el('form', {
+        class: 'evo-slot-paper',
+        onsubmit: ev => {
+          ev.preventDefault();
+          slotAct({
+            action: 'paper',
+            personId: who.value,
+            slotId: where.value
+          });
+        }
+      },
+      el('h3', { text: t('evoSlotPaper') }),
+      el('div', { class: 'evo-row' },
+        el('div', { class: 'evo-field' }, el('label', {
+          for: who.id,
+          text: t('evoSlotPaperPerson')
+        }), who),
+        el('div', { class: 'evo-field' }, el('label', {
+          for: where.id,
+          text: t('evoSlotPaperSlot')
+        }), where)),
+      el('button', {
+        type: 'submit',
+        class: 'btn',
+        text: t('evoSlotPaperAdd')
+      }));
+    }
+    return el('div', { class: 'evo-slots' },
+      el('h3', { text: t('evoSlots') }),
+      ...blocks,
+      paper,
+      el('p', null, el('a', {
+        href: `${base}/sheet?id=${encodeURIComponent(e.id)}`,
+        target: '_blank',
+        rel: 'noopener',
+        text: t('evoSlotSheet')
+      })));
   }
 
   // "Dec 8, 9:40 AM by Casey Office: 12 emailed"
@@ -801,6 +939,7 @@
       regularService: false,
       forGroup: '',
       rsvp: false,
+      slots: [],
       announceFrom: ''
     };
     let uid = 0;
@@ -869,6 +1008,64 @@
       class: 'evo-hint',
       text: t('evoRsvpHelp')
     }));
+    // LGC-174: sign-up slots, a name and how many places each. Adding one
+    // turns RSVP on (the server insists too).
+    const slotList = el('div', { class: 'evo-slots' });
+    const slotRow = slot => {
+      uid++;
+      const name = input('slotName', 'text', slot.name, { maxlength: '80' });
+      const count = input('slotCount', 'number', String(slot.count || 1), {
+        min: '1',
+        max: '50'
+      });
+      name.id = `evo-sn${uid}`;
+      count.id = `evo-sc${uid}`;
+      const row = el('div', {
+        class: 'evo-slot-row',
+        'data-slot-id': slot.id || ''
+      },
+      el('div', { class: 'evo-field' }, el('label', {
+        for: name.id,
+        text: t('evoSlotName')
+      }), name),
+      el('div', { class: 'evo-field' }, el('label', {
+        for: count.id,
+        text: t('evoSlotCount')
+      }), count),
+      el('button', {
+        type: 'button',
+        class: 'btn ghost',
+        text: t('evoSlotRemove'),
+        onclick: () => {
+          row.remove();
+          addSlot.focus();
+        }
+      }));
+      return row;
+    };
+    (v.slots || []).forEach(slot => slotList.append(slotRow(slot)));
+    const addSlot = el('button', {
+      type: 'button',
+      class: 'btn ghost',
+      text: t('evoSlotAdd'),
+      onclick: () => {
+        const row = slotRow({
+          name: '',
+          count: 1
+        });
+        slotList.append(row);
+        rsvp.checked = true;
+        row.querySelector('input').focus();
+      }
+    });
+    const slotsBox = el('fieldset', { class: 'evo-radios evo-slots-box' },
+      el('legend', { text: t('evoSlots') }),
+      el('span', {
+        class: 'evo-hint',
+        text: t('evoSlotsHelp')
+      }),
+      slotList,
+      addSlot);
     const visibility = el('fieldset', { class: 'evo-radios' },
       el('legend', { text: t('evoWhoSees') }),
       el('label', null, el('input', {
@@ -1014,6 +1211,11 @@
           regularService: regular.checked,
           forGroup: forGroup.value,
           rsvp: rsvp.checked,
+          slots: [ ...slotList.querySelectorAll('.evo-slot-row') ].map(row => ({
+            id: row.getAttribute('data-slot-id') || undefined,
+            name: row.querySelector('[name="slotName"]').value,
+            count: Number(row.querySelector('[name="slotCount"]').value)
+          })),
           announceFrom: announce.value
         };
         if (e) {
@@ -1041,6 +1243,7 @@
     field(t('evoPlace'), place),
     field(t('evoForGroup'), forGroup, t('evoForGroupHelp')),
     rsvpBox,
+    slotsBox,
     visibility,
     repeatBox,
     toggle,

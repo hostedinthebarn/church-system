@@ -16,7 +16,11 @@
       {% set moreInfo = data.event.moreInfo %}
       {% include "church-site:_more-info.html" %}
       {% if data.saved %}
-        <p class="rsvp-saved" role="status">{{ __t('church:rsvpThanksYes') if data.saved == 'yes' else __t('church:rsvpThanksNo') }}</p>
+        <div class="rsvp-saved" role="status">
+          <p>{{ __t('church:rsvpThanksYes') if data.saved == 'yes' else __t('church:rsvpThanksNo') }}</p>
+          {% if data.result and data.result.taken.length %}<p>{{ __t('church:rsvpSavedTaken') }} {{ data.result.taken | join(', ') }}</p>{% endif %}
+          {% if data.result and data.result.offered.length %}<p>{{ __t('church:rsvpSavedOffered') }} {{ data.result.offered | join(', ') }}</p>{% endif %}
+        </div>
       {% endif %}
       {% if data.event.cancelled %}
         <p role="alert">{{ __t('church:rsvpCancelled') }}</p>
@@ -41,11 +45,42 @@
             <span class="rsvp-hint" id="rsvp-count-hint">{{ __t('church:rsvpCountHint') }}</span>
             <input id="rsvp-count" name="count" type="number" min="1" max="{{ data.partyMax }}" value="{{ current.count or 1 }}" aria-describedby="rsvp-count-hint{% if data.field == 'count' %} rsvp-error{% endif %}"{% if data.field == 'count' %} aria-invalid="true"{% endif %}>
           </div>
+          {% if data.slots and data.slots.length %}
+            {# LGC-174: sign-up slots. Names only, never contact details. #}
+            <fieldset class="rsvp-slots" aria-describedby="rsvp-slots-hint">
+              <legend>{{ __t('church:rsvpSlotsLegend') }}</legend>
+              <p class="rsvp-hint" id="rsvp-slots-hint">{{ __t('church:rsvpSlotsHint') }}</p>
+              <ul class="rsvp-slot-list">
+                {% for slot in data.slots %}
+                  <li>
+                    <input type="checkbox" id="rsvp-slot-{{ loop.index }}" name="slot" value="{{ slot.id }}"{% if slot.checked %} checked{% endif %} aria-describedby="rsvp-slot-{{ loop.index }}-state">
+                    <label for="rsvp-slot-{{ loop.index }}">{{ slot.name }}</label>
+                    <span class="rsvp-slot-state" id="rsvp-slot-{{ loop.index }}-state">
+                      {%- if slot.mine == 'filled' -%}{{ __t('church:rsvpSlotYours') }}
+                      {%- elif slot.mine == 'offered' -%}{{ __t('church:rsvpSlotOffered') }}
+                      {%- elif slot.open -%}{{ __t('church:rsvpSlotOpen', { open: slot.open, count: slot.count }) }}
+                      {%- else -%}{{ __t('church:rsvpSlotFull') }}{%- endif -%}
+                    </span>
+                    {% if slot.names.length %}<span class="rsvp-slot-names">{{ __t('church:rsvpSlotNames') }} {{ slot.names | join(', ') }}</span>{% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </fieldset>
+          {% endif %}
           <div class="rsvp-field">
             <label for="rsvp-note">{{ __t('church:rsvpNote') }}</label>
             <textarea id="rsvp-note" name="note" rows="3" maxlength="{{ data.noteMax }}">{{ current.note }}</textarea>
           </div>
-          <button type="submit" class="btn">{{ __t('church:rsvpSend') }}</button>
+          {% if data.confirmDrop %}
+            <div class="rsvp-confirm" role="alert">
+              <p>{{ __t('church:rsvpConfirmNo') }}</p>
+              <ul>{% for name in data.confirmDrop %}<li>{{ name }}</li>{% endfor %}</ul>
+            </div>
+            <input type="hidden" name="confirmNo" value="yes">
+            <button type="submit" class="btn">{{ __t('church:rsvpConfirmNoButton') }}</button>
+          {% else %}
+            <button type="submit" class="btn">{{ __t('church:rsvpSend') }}</button>
+          {% endif %}
         </form>
       {% endif %}
     {% endif %}
