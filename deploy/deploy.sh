@@ -11,7 +11,8 @@
 set -euo pipefail
 host=${1:?usage: deploy/deploy.sh <ssh-host> [git-ref]}
 ref=${2:-origin/main}
-APP_PATHS=(app.js package.json package-lock.json lib modules packages sites LICENSE THIRD-PARTY-NOTICES.md)
+APP_PATHS=(app.js package.json package-lock.json lib modules packages sites LICENSE THIRD-PARTY-NOTICES.md
+  deploy/backup.sh deploy/restore.sh)
 # Reviewed false positives: path<TAB>exact phrase. A row exempts only that phrase on that file.
 ALLOW=$'lib/mail.js\tauthorization: `Bearer ${apiKey}`
 lib/mail.js\tapiKey, from, fetchImpl
@@ -67,7 +68,7 @@ for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:3000/ 2>/dev/nu
 code() { curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$1"; }
 echo "on the server: / $(code /)  /calendar $(code /calendar)  /sign-in $(code /sign-in)"
 [ "$(code /)" = 200 ] || { echo "ABORT CHECK: / did not answer 200; see journalctl -u church-system"; exit 1; }
-for p in /package.json /package-lock.json /app.js /release-id /.env /.git/config /data/ /data/temp /lib/mail.js /modules/church-signin/index.js /sites/la-grange/config.js /node_modules/apostrophe/package.json /dev/outbox; do
+for p in /package.json /package-lock.json /app.js /release-id /.env /.git/config /data/ /data/temp /lib/mail.js /modules/church-signin/index.js /sites/la-grange/config.js /node_modules/apostrophe/package.json /dev/outbox /deploy/backup.sh; do
   # Follow redirects: Apostrophe sends /x/ to /x, and what counts is the final answer.
   c=$(curl -sL -o /dev/null -w '%{http_code}' "http://127.0.0.1:3000$p"); case $c in 404|403) ;; *) echo "ABORT CHECK: $p answered $c"; exit 1 ;; esac
 done
