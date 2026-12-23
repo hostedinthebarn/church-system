@@ -12,10 +12,17 @@
 //   POST /bulletin/<date>/preview  the sheet and the warnings for the editor's
 //                                unsaved boxes and ticks; stores nothing (LGC-129)
 //   POST /bulletin/<date>/status draft | signedOff | printed
+//
+// Claude's help (LGC-160): the MCP tool `bulletin_prefill_week` (lib/prefill.js)
+// starts a week from last week's announcements and reports what the records
+// fill; it never writes a hand section, the intro or anything a person typed,
+// and it flags what it wrote in `drafted` until a person edits that box. The
+// status route refuses sign-off while a hand section is empty.
 const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
 const { renderEditor, renderPreview } = require('./lib/editor.js');
 const { lastWeekText } = require('./lib/last-week.js');
+const { registerPrefillTool } = require('./lib/prefill.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = [ 'draft', 'signedOff', 'printed' ];
@@ -84,6 +91,32 @@ module.exports = {
           label: field.label,
           textarea: true
         } ])),
+      // Boxes the prefill tool filled (LGC-160) that no person has edited
+      // since: the box's key, the carried items as JSON, and when. A save that
+      // changes the box's text removes its entry.
+      drafted: {
+        type: 'array',
+        label: 'Drafted by Claude',
+        readOnly: true,
+        fields: {
+          add: {
+            field: {
+              type: 'string',
+              label: 'Box',
+              required: true
+            },
+            carried: {
+              type: 'string',
+              label: 'Carried over (JSON)',
+              textarea: true
+            },
+            draftedAt: {
+              type: 'string',
+              label: 'When'
+            }
+          }
+        }
+      },
       // The office's ticks. A public event not listed here keeps its default.
       eventChoices: {
         type: 'array',
@@ -111,7 +144,7 @@ module.exports = {
     group: {
       basics: {
         label: 'Bulletin',
-        fields: [ 'weekOf', 'status', 'overflowOverride', 'eventChoices' ]
+        fields: [ 'weekOf', 'status', 'overflowOverride', 'drafted', 'eventChoices' ]
       },
       typed: {
         label: 'Typed boxes',
@@ -121,6 +154,15 @@ module.exports = {
   },
   handlers(self) {
     return {
+      'apostrophe:modulesRegistered': {
+        // Claude's helper for the weekly build, when the site has the MCP.
+        addPrefillTool() {
+          const mcp = self.apos.modules['@hostedinthebarn/apostrophe-mcp'];
+          if (mcp) {
+            registerPrefillTool(mcp, self);
+          }
+        }
+      },
       beforeSave: {
         titleAndDate(req, doc) {
           if (!DATE_RE.test(doc.weekOf || '')) {
@@ -246,11 +288,38 @@ module.exports = {
           names: rosterData.names,
           events: realEvents || (sources.events ? sources.events(date) : []),
           eventChoices,
+          drafted: self.draftedList(doc),
+          optionalSections: config().optionalSections || [],
           includeBirthdays: wantDirectory,
           people: directory.people,
           relationships: directory.relationships,
           sections
         });
+      },
+      // The boxes still flagged "drafted by Claude": [{ field, carried }].
+      draftedList(doc) {
+        return ((doc && doc.drafted) || []).map(item => {
+          let carried = [];
+          try {
+            carried = JSON.parse(item.carried || '[]');
+          } catch (error) {
+            carried = [];
+          }
+          return {
+            field: item.field,
+            carried: Array.isArray(carried) ? carried : []
+          };
+        });
+      },
+      // The hand sections with nothing typed, for sign-off (and the tool's
+      // report). The church can list sections it may leave empty in
+      // `bulletin.optionalSections`.
+      emptyHand(doc) {
+        const hand = {};
+        for (const [ key ] of handSchema) {
+          hand[key] = (doc && doc[key]) || '';
+        }
+        return logic.emptyHandSections(hand, self.sections(), config().optionalSections || []);
       },
       // What the office typed and ticked, onto a bulletin doc. The one place
       // that decides which values count, so the live preview can never show
@@ -260,7 +329,12 @@ module.exports = {
         const ticks = eventChoices && typeof eventChoices === 'object' && !Array.isArray(eventChoices) ? eventChoices : {};
         for (const [ key, field ] of handSchema) {
           if (typeof typed[key] === 'string') {
-            doc[key] = field.type === 'date' && !DATE_RE.test(typed[key]) ? '' : typed[key];
+            const next = field.type === 'date' && !DATE_RE.test(typed[key]) ? '' : typed[key];
+            // A person changing a box that Claude drafted takes it over.
+            if (next !== (doc[key] || '')) {
+              doc.drafted = (doc.drafted || []).filter(item => item.field !== key);
+            }
+            doc[key] = next;
           }
         }
         doc.eventChoices = Object.entries(ticks)
@@ -312,6 +386,12 @@ module.exports = {
           throw self.apos.error('notfound', 'Save the bulletin first.');
         }
         if (status === 'signedOff') {
+          // A person writes the prayer list, the devotional, the announcements
+          // and the figures (LGC-160); Claude never does.
+          const empty = self.emptyHand(doc);
+          if (empty.length) {
+            throw self.apos.error('invalid', `Still empty: ${empty.map(section => section.title).join(', ')}. A person has to write ${empty.length === 1 ? 'it' : 'them'} before the bulletin can be signed off.`);
+          }
           if (!Array.isArray(overflow) || !overflow.length) {
             throw self.apos.error('invalid', 'The preview has not measured the panels yet.');
           }
@@ -482,6 +562,7 @@ module.exports = {
           res.set('Cache-Control', 'no-store');
           return res.send(renderEditor({
             lastWeek: lastWeekText(earlier, date, textKeys),
+            drafted: self.draftedList(doc),
             logo,
             fontCss,
             model,

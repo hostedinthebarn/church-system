@@ -43,11 +43,20 @@ async function act(page, name, path) {
   ]);
 }
 
+// Sign-off waits while a hand section is empty (LGC-160), so a test that signs
+// off types made-up text in the other three sections first.
+async function fillHandSections(page) {
+  await page.locator('#hand-prayerRequests').fill('Made-up prayer request');
+  await page.locator('#hand-devotional').fill('Made-up devotional');
+  await page.locator('#hand-figures').fill('Made-up figures');
+}
+
 async function save(page, date, text) {
   if (!page.url().endsWith(`/bulletin/${date}/edit`)) {
     await page.goto(`/bulletin/${date}/edit`);
   }
   await page.locator('#hand-announcements').fill(text);
+  await fillHandSections(page);
   // The reload is the fresh load: the box then shows what the server stored, not
   // what was typed. (Navigating here instead raced that reload: net::ERR_ABORTED.)
   await act(page, 'Save', `bulletin/${date}/save`);
@@ -116,6 +125,30 @@ test('edit screen: fill, save, overflow signal, sign-off rule', async ({ page })
   await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
   await act(page, 'Mark as printed', 'status');
   await expect(page.locator('[data-bulletin-status]')).toHaveText('Printed');
+});
+
+test('Sign off is refused while a hand section is empty, and the list says which (LGC-160)', async ({ page }) => {
+  await signIn(page);
+  const week = iso(sundayAfterNext(), 28);
+  await page.goto(`/bulletin/${week}/edit`);
+  // A reused database may hold text from an earlier run: start the three boxes empty.
+  for (const box of [ 'prayerRequests', 'devotional', 'figures' ]) {
+    await page.locator(`#hand-${box}`).fill('');
+  }
+  await page.locator('#hand-announcements').fill('Made-up announcement');
+  await act(page, 'Save', `bulletin/${week}/save`);
+  await expect(page.locator('[data-warning="empty-hand"]')).toContainText('Prayer List, Welcome!, Last Sunday');
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/status') && r.status() === 400),
+    page.getByRole('button', { name: 'Sign off', exact: true }).click()
+  ]);
+  await expect(page.locator('[data-message]')).toContainText('Still empty: Prayer List, Welcome!, Last Sunday');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Draft');
+  await fillHandSections(page);
+  await act(page, 'Save', `bulletin/${week}/save`);
+  await expect(page.locator('[data-warning="empty-hand"]')).toHaveCount(0);
+  await act(page, 'Sign off', 'status');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
 });
 
 test('edit screen has no axe violations', async ({ page }) => {
@@ -300,6 +333,9 @@ test('there is no web version: /bulletin/<date> is 404 to everyone, and the offi
   await signIn(page);
   await page.goto(`/bulletin/${DATE}/edit`);
   await page.locator('#hand-prayerRequests').fill('Zed Prayer in hospital');
+  await page.locator('#hand-devotional').fill('Made-up devotional');
+  await page.locator('#hand-announcements').fill('Made-up announcement');
+  await page.locator('#hand-figures').fill('Made-up figures');
   await act(page, 'Save', 'save');
   await expect(page.locator('#hand-prayerRequests')).toHaveValue('Zed Prayer in hospital');
   await act(page, 'Sign off', 'status');

@@ -85,3 +85,16 @@ test('the editor has no Website switch or link (LGC-143)', () => {
   const src = require('node:fs').readFileSync(require.resolve('../modules/bulletin/lib/editor.js'), 'utf8');
   assert.ok(!/website/i.test(src));
 });
+
+test('a box drafted by Claude is flagged under the box, with the carried items escaped (LGC-160)', () => {
+  const html = handForm({ announcements: 'Hello' }, '2026-12-06', {}, [
+    { field: 'announcements', carried: [ 'Potluck <b>Dec 20</b>', '- Choir' ] }
+  ]);
+  assert.match(html, /data-drafted="announcements"/);
+  assert.match(html, /Drafted by Claude, not yet checked by a person/);
+  assert.match(html, /<li>Potluck &lt;b&gt;Dec 20&lt;\/b&gt;<\/li><li>- Choir<\/li>/);
+  assert.equal((html.match(/data-drafted=/g) || []).length, 1);
+  assert.ok(!handForm({}, '2026-12-06').includes('data-drafted'));
+  // A flag with nothing carried says only that it was drafted.
+  assert.ok(!handForm({}, '2026-12-06', {}, [ { field: 'devotional', carried: [] } ]).includes('<ul>'));
+});
