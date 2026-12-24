@@ -11,4 +11,4 @@ TimeoutStartSec=15min
 # The live site shares this server and comes first.
 Nice=15
 CPUWeight=20
-MemoryMax=1500M
+MemoryMax=2G
