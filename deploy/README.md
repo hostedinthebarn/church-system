@@ -38,11 +38,12 @@ Once the site is public, check the same paths again from the internet.
 
 ### Staging
 
-Every merge to `main` goes to staging first; `deploy.sh` then promotes a commit to the live site when it's been looked at. Staging is a second copy on the same server with its own user, folders, settings, database and port (`instances/staging.conf`), so merged code can't reach the live site.
+Every merge to `main` goes to staging first; `deploy.sh` then promotes a commit to the live site when it's been looked at. Staging is a second copy on the same server with its own user, folders, settings, database and port (`instances/staging.conf`).
 
-- **How it updates:** `church-system-staging-update.timer` runs `staging-update.sh`, which fetches `main` from the public repo and installs it if it's new. Nothing outside the server needs a key to it. A commit that fails to install is tried once (`/var/lib/church-system-staging-update/failed`).
-- **The scripts it runs are a copy** in `/usr/local/lib/church-system/` (`pack.sh`, `install-release.sh`, `staging-update.sh`, `staging.conf`), placed by hand and owned by root. A merge never changes what runs as root; copy them again after reviewing a change to them.
-- **Settings** in `/etc/lgc-staging/env`: the same names as the live site, with its own database user and session secret, `PORT=3001`, `CHURCH_DEMO_MODE=1`, and no `CHURCH_MAIL` or `RESEND_API_KEY`, so mail goes to the fake outbox and none is sent. Fill the database with `node app church-demo:seed` (made-up people).
+- **How it updates:** `church-system-staging-update.timer` runs `staging-update.sh`, which fetches `main` from the public repo and installs it if it's new. Nothing outside the server needs a key to it. A commit gets three tries; after that, the next merge, or deleting `/var/lib/lgc-staging/tries`, starts again. If the new version doesn't answer, the previous one goes back.
+- **It never runs as root.** The updater is the staging user, and `/etc/sudoers.d/church-system-staging` lets that user do one thing: restart the staging service. The scripts it runs are a root-owned copy in `/usr/local/lib/church-system/` (`pack.sh`, `install-release.sh`, `staging-update.sh`, `staging.conf`), placed by hand. Copy them again after reviewing a change to them.
+- **What still is shared:** the server's memory, and the local ports. Staging can open the live database's port, so the separation there is the database logins. A live deploy stops staging until it's finished, because two builds don't fit in memory.
+- **Settings** in `/etc/lgc-staging/env`: the same names as the live site, with its own database user and session secret, `PORT=3001` and `CHURCH_DEMO_MODE=1`. Leave out every mail setting, so mail goes to the fake outbox and none is sent. Fill the database with `node app church-demo:seed` (made-up people).
 - **Keep it behind a login** (Cloudflare Access) before adding its DNS route.
 
 Units: `church-system.service` (the app, as the `lgc` user, with `EnvironmentFile=/etc/lgc/env`), `church-system-topup.timer` (keeps repeating events filled 12 months ahead, nightly) and `church-system-backup.timer` (the nightly encrypted backup of the database and uploads; see `deploy/RESTORE.md`). The bulletin PDF needs Google Chrome on the server (`google-chrome-stable` from Google's apt repository).

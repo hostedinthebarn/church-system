@@ -1,29 +1,25 @@
 #!/usr/bin/env bash
-# Bring staging up to the newest commit on main. Run as root by church-system-staging-update.timer.
-# This script and its helpers run from LIB, a copy made by hand (deploy/README.md, Staging), never from the commit
-# being installed: merged code runs only as the staging user. Main needs its checks green to merge.
-# A commit that fails to install is tried once: the next merge, or deleting the "failed" file, tries again.
+# Bring staging up to the newest commit on main. Run by church-system-staging-update.timer as the staging user, never
+# as root. This script and its helpers run from LIB, a root-owned copy made by hand (deploy/README.md, Staging).
+# A commit gets MAX_TRIES tries, counted before each one, so a build that hangs or is killed can't repeat forever.
+# To try again after that: delete STATE_DIR/tries.
 set -euo pipefail
 LIB=${LIB:-/usr/local/lib/church-system}
+MAX_TRIES=${MAX_TRIES:-3}
 conf=$LIB/staging.conf
 # shellcheck source=/dev/null
 . "$conf"
 repo=$STATE_DIR/repo.git
-failed=${STATE_DIRECTORY:?run me from the systemd unit}/failed      # root's own folder, not the site's
-as_app() { runuser -u "$RUN_USER" -- env HOME="$APP_ROOT" "$@"; }
-[ -d "$repo" ] || as_app git clone -q --bare --single-branch --branch "$BRANCH" "$REPO_URL" "$repo"
-as_app git -C "$repo" fetch -q "$REPO_URL" "+refs/heads/$BRANCH:refs/heads/$BRANCH"
-sha=$(as_app git -C "$repo" rev-parse --short=12 "refs/heads/$BRANCH")
-live=$(basename "$(readlink "$APP_ROOT/current" 2>/dev/null || echo none)")
-[ "$sha" != "$live" ] || exit 0
-[ "$(cat "$failed" 2>/dev/null || true)" != "$sha" ] || exit 0
-echo "staging: $live -> $sha"
+[ -d "$repo" ] || git clone -q --bare --single-branch --branch "$BRANCH" "$REPO_URL" "$repo"
+git -C "$repo" fetch -q "$REPO_URL" "+refs/heads/$BRANCH:refs/heads/$BRANCH"
+sha=$(git -C "$repo" rev-parse --short=12 "refs/heads/$BRANCH")
+[ "$sha" != "$(cat "$STATE_DIR/good" 2>/dev/null || true)" ] || exit 0
+read -r tried n <"$STATE_DIR/tries" 2>/dev/null || true
+[ "${tried:-}" = "$sha" ] || n=0
+[ "${n:-0}" -lt "$MAX_TRIES" ] || exit 0
+n=$((${n:-0} + 1)); echo "$sha $n" >"$STATE_DIR/tries"
+echo "staging: installing $sha (try $n of $MAX_TRIES)"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
-chown "$RUN_USER" "$work"
-as_app bash "$LIB/pack.sh" "$repo" "$sha" "$work/app.tar"
-# Only a commit that really fails is remembered. One cut short (the nightly updates restart services) runs again.
-if ! bash "$LIB/install-release.sh" "$conf" "$sha" "$work/app.tar"; then
-  echo "$sha" >"$failed"
-  exit 1
-fi
-rm -f "$failed"
+bash "$LIB/pack.sh" "$repo" "$sha" "$work/app.tar"
+bash "$LIB/install-release.sh" "$conf" "$sha" "$work/app.tar"
+echo "$sha" >"$STATE_DIR/good"

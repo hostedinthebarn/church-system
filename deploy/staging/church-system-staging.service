@@ -16,6 +16,7 @@ RestartSec=5s
 # The live site shares this server and comes first.
 MemoryMax=1G
 CPUWeight=20
+OOMScoreAdjust=500
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full

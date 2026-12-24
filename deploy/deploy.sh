@@ -15,5 +15,6 @@ sha=$(git rev-parse --short=12 "$ref^{commit}")
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 bash "$here/pack.sh" "$(git rev-parse --show-toplevel)" "$sha" "$work/app.tar"
 dir=$(ssh "$host" mktemp -d /tmp/church-deploy.XXXXXX)
+trap 'rm -rf "$work"; ssh "$host" rm -rf "$dir"' EXIT
 scp -q "$work/app.tar" "$here/install-release.sh" "$here/instances/live.conf" "$host:$dir/"
-ssh "$host" "bash $dir/install-release.sh $dir/live.conf $sha $dir/app.tar; rc=\$?; rm -rf $dir; exit \$rc"
+ssh "$host" "bash $dir/install-release.sh $dir/live.conf $sha $dir/app.tar"

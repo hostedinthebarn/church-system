@@ -1,0 +1,2 @@
+# /etc/sudoers.d/church-system-staging (mode 440): the one thing staging may do as root.
+lgc-staging ALL=(root) NOPASSWD: /usr/bin/systemctl restart church-system-staging.service
