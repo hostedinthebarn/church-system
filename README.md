@@ -46,6 +46,17 @@ The browser tests (`npm run test:e2e`) start the app on port 3100 and need Mongo
 - In production, set `CHURCH_SESSION_SECRET`; the app refuses to start without it.
 - Mail settings (environment, no secrets in the repo): `CHURCH_MAIL` (`fake`, the default, or `resend`), `CHURCH_MAIL_ALLOWLIST` (exact addresses and `@domain` entries, separated by commas or spaces; defaults to `@example.com` for the fake sender and to nothing, so everything refused, for Resend), `RESEND_API_KEY` and `CHURCH_MAIL_FROM` (Resend only). Links are built from `APOS_BASE_URL`; in production no link is sent without it. Behind a proxy or tunnel, set `CHURCH_TRUST_PROXY=1` so the rate limit sees real client IPs, and `CHURCH_ADDRESS=127.0.0.1` so the app listens on loopback only.
 
+### The bulletin and Claude's help (LGC-160)
+
+The office builds the weekly bulletin at `/bulletin/<date>/edit`; a person signs it off. When the office's computer is connected to Claude (the Apostrophe MCP), the `bulletin_prefill_week` tool starts the week. It is a helper, not an agent, and it has hard limits:
+
+- **What it does.** It makes the week's draft if there isn't one, and fills the Announcements box from last week's, but only while that box is empty. An item is carried while the date it names (`Dec 19`, `12/19`, `Dec 19-21`) hasn't passed; an item with no date is carried too. Each carried item is copied exactly as typed, listed under the box as "drafted by Claude", and flagged until a person changes the box and saves. It then reports what the records already fill (the serving roster, the events in the window, the set-once blocks, and birthdays if the church has switched them on) and which sections only a person can write.
+- **What it never does.** It never writes the prayer list, the devotional (the intro) or the attendance and giving figures; never changes a box that has text; never touches a signed-off or printed week (it refuses); and it can't sign off, print or publish (it has no such input, and the edit role stays with the office). Run twice, it changes nothing the second time. Only office admins can use it.
+- **Sign-off waits for a person.** The status route refuses "Sign off" while any printed hand section (Prayer List, Welcome!, Announcements, Last Sunday) has no text in any of its boxes, and the edit screen lists the empty ones under "Check before signing off". A church that is happy to leave one empty lists its id in `bulletin.optionalSections` in its site config.
+- **Privacy.** The tool's reply holds counts and public event wording only: no member names, no contact details, no dates of birth. Birthdays and anniversaries are off unless the church sets `bulletin.switches.birthdays.print`; when on, they are adults only, never someone who has hidden the date, never an age or a year.
+- **Values come from config.** The coming Sunday is worked out in the site's time zone (`timeZone` in the site config); nothing about the church is in the code.
+- **Tests use made-up names, dates and text only.** `packages/bulletin-logic/test/carry.test.js`, `test-db/bulletin-prefill.test.js` and `test-db/bulletin-prefill-mcp.test.js` cover the carry-over, the "never touch existing content" rule, the flags, the refusals and the sign-off rule.
+
 ### Events and calendar feeds (LGC-41)
 
 Events are `@apostrophecms/event` 1.0.2, extended in `modules/@apostrophecms/event` with `improve`.

@@ -118,3 +118,28 @@ export function withSwitches(overrides = {}, sections = SECTIONS) {
     };
   });
 }
+
+// The hand sections with nothing typed in any of their boxes (a date box
+// doesn't count). `hand` is the typed values by field key. `optional` is the
+// church's list of section ids it is happy to leave empty (the site config's
+// bulletin.optionalSections). Sign-off waits while this list isn't empty
+// (LGC-160); the tool that prefills a draft never fills these.
+export function emptyHandSections(hand = {}, sections = SECTIONS, optional = []) {
+  return sections
+    .filter(section => section.source === 'hand' && section.print && !optional.includes(section.id))
+    .filter(section => section.fields
+      .filter(field => field.type !== 'date')
+      .every(field => !String(hand[field.key] || '').trim()))
+    .map(section => ({ id: section.id, title: section.title }));
+}
+
+// The printed hand sections whose text Claude wrote and no person has read or
+// edited since (LGC-160). `draftedFields` are the flagged boxes' keys. Sign-off
+// waits while this list isn't empty, whatever `optional` says: an optional
+// section that Claude filled is still Claude's text on the printed sheet.
+export function draftedHandSections(draftedFields = [], sections = SECTIONS) {
+  return sections
+    .filter(section => section.source === 'hand' && section.print)
+    .filter(section => section.fields.some(field => draftedFields.includes(field.key)))
+    .map(section => ({ id: section.id, title: section.title }));
+}

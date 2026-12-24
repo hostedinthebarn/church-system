@@ -58,14 +58,22 @@ const S = {
   actions: 'Bulletin actions',
   more: 'Print and share',
   addLast: 'Add last week\'s text',
-  noLast: 'No earlier week has text for this box.'
+  noLast: 'No earlier week has text for this box.',
+  drafted: 'Drafted by Claude, not yet checked by a person. The bulletin can\'t be signed off until you change this box and save, or confirm you have read it.',
+  confirm: 'I have read this and it stays as it is',
+  carried: 'Carried over from last week. Delete any that no longer apply:'
 };
 
 function label(id, text, extra = '') {
   return `<label for="${id}">${esc(text)}</label>${extra}`;
 }
 
-function handForm(hand, figuresDefault, lastWeek = {}) {
+function draftedNote(item) {
+  const items = (item.carried || []).map(text => `<li>${esc(text)}</li>`).join('');
+  return `<div class="drafted" data-drafted="${esc(item.field)}" role="note"><strong>${esc(S.drafted)}</strong>${items ? `<p>${esc(S.carried)}</p><ul>${items}</ul>` : ''}<p><button type="button" class="linkish" data-confirm="${esc(item.field)}">${esc(S.confirm)}</button></p></div>`;
+}
+
+function handForm(hand, figuresDefault, lastWeek = {}, drafted = []) {
   const bySection = new Map();
   for (const field of handFields()) {
     bySection.set(field.section, [ ...(bySection.get(field.section) || []), field ]);
@@ -83,7 +91,7 @@ function handForm(hand, figuresDefault, lastWeek = {}) {
       const add = last
         ? `<button type="button" class="linkish" data-add-last="${field.key}" data-last-text="${esc(last)}" aria-describedby="${id}">${esc(S.addLast)}<span class="sr-only"> to ${esc(field.label)}</span></button>`
         : `<button type="button" class="linkish" disabled title="${esc(S.noLast)}" aria-describedby="${id}">${esc(S.addLast)}<span class="sr-only"> to ${esc(field.label)}. ${esc(S.noLast)}</span></button>`;
-      return `<p>${label(id, field.label)}<br><textarea id="${id}" data-hand="${field.key}" rows="4">${esc(hand[field.key] || '')}</textarea><br>${add}</p>`;
+      return `<p>${label(id, field.label)}<br><textarea id="${id}" data-hand="${field.key}" rows="4">${esc(hand[field.key] || '')}</textarea><br>${add}</p>${drafted.filter(item => item.field === field.key).map(draftedNote).join('')}`;
     }).join('');
     // A section with one box keeps the same framed group as the others but no
     // group title: the box's own label says it, in bold like a group title, so
@@ -178,6 +186,14 @@ const CLIENT = csrfName => `
       // Setting .value fires no event, so tell the preview and the unsaved check.
       box.dispatchEvent(new Event('input', { bubbles: true }));
       box.focus();
+    });
+  });
+  document.querySelectorAll('[data-confirm]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      // Save what is typed first, so nothing is lost, then confirm and reload.
+      post('save', collect()).then(function () {
+        return post('confirm', { field: btn.getAttribute('data-confirm') });
+      }).then(function () { window.location.reload(); }).catch(failed);
     });
   });
   function collect() {
@@ -298,7 +314,7 @@ const CLIENT = csrfName => `
 
 // model: buildBulletin(...) result; doc: the saved bulletin or null.
 function renderEditor({
-  model, doc, site, date, csrfName, demoBanner, figuresDefault, logo = null, fontCss = '', lastWeek = {}
+  model, doc, site, date, csrfName, demoBanner, figuresDefault, logo = null, fontCss = '', lastWeek = {}, drafted = []
 }) {
   const status = (doc && doc.status) || 'draft';
   // save() stores each typed box as a field on the doc itself (doc.devotional,
@@ -336,7 +352,7 @@ function renderEditor({
 <section class="checks${model.warnings.length ? ' has-warnings' : ''}" aria-labelledby="warn"><h2 id="warn">${esc(S.warnings)}</h2><div data-warnings-body>${warningsHtml(model, date)}</div></section>
 <div class="editor-grid">
 <div class="editor-form">
-<section aria-labelledby="typed"><h2 id="typed">${esc(S.typed)}</h2>${handForm(hand, figuresDefault, lastWeek)}</section>
+<section aria-labelledby="typed"><h2 id="typed">${esc(S.typed)}</h2>${handForm(hand, figuresDefault, lastWeek, drafted)}</section>
 <section aria-labelledby="ev"><h2 id="ev">${esc(S.events)}</h2><p>${esc(S.eventsHelp)}</p>${eventsForm(model.eventCandidates, choices)}</section>
 <details class="settings"><summary>${esc(S.switches)}</summary><p>${esc(S.switchesHelp)}</p>${switchesTable(model.sections)}</details>
 </div>
@@ -396,6 +412,8 @@ textarea, input[type="date"] { box-sizing: border-box; width: 100%; padding: .5r
 textarea { min-height: 6rem; field-sizing: content; resize: vertical; }
 input[type="date"] { width: auto; min-height: 44px; }
 .editor button.linkish { min-height: 44px; margin-top: .25rem; padding: 0 .25rem; border: 0; background: none; color: #59256d; font-weight: 600; text-decoration: underline; }
+.editor .drafted { margin: .25rem 0 1rem; padding: .5rem .75rem; border-left: 6px solid #59256d; background: #f3ecf6; color: #1b1b1b; }
+.editor .drafted p, .editor .drafted ul { margin: .25rem 0; }
 .editor button.linkish:disabled { color: #595959; text-decoration: none; cursor: default; filter: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .event-ticks { padding-left: 1.25rem; }

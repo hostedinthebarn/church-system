@@ -95,6 +95,24 @@ test('saving keeps the typed text and the office ticks; a members-only event sta
   assert.throws(() => require('@church-system/bulletin-logic').viewFor(model, 'website'), /Unknown target/);
 });
 
+test('sign-off is refused while a hand section is empty, and the church can allow an empty one (LGC-160)', async () => {
+  // Only Announcements has text, from the first test: the others are empty.
+  await assert.rejects(
+    () => apos.bulletin.setStatus(req, DATE, { status: 'signedOff', overflow: FITS }),
+    /Still empty: Prayer List, Welcome!, Last Sunday\./
+  );
+  const site = apos.modules['church-site'].options.site;
+  const before = site.bulletin.optionalSections;
+  site.bulletin.optionalSections = [ 'prayer', 'cover', 'figures' ];
+  try {
+    assert.deepEqual(apos.bulletin.emptyHand(await apos.bulletin.findWeek(req, DATE)), []);
+  } finally {
+    site.bulletin.optionalSections = before;
+  }
+  assert.equal((await apos.bulletin.findWeek(req, DATE)).status, 'draft');
+  await apos.bulletin.save(req, DATE, { hand: { prayerRequests: 'Made-up request', devotional: 'Made-up thought', figures: 'Made-up figures' } });
+});
+
 test('sign-off needs a measurement, refuses a full panel, and the override is recorded', async () => {
   await assert.rejects(() => apos.bulletin.setStatus(req, DATE, { status: 'signedOff' }), /not measured/);
   await assert.rejects(() => apos.bulletin.setStatus(req, DATE, {

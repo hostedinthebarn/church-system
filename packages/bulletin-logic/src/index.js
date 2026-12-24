@@ -1,4 +1,4 @@
-export { SECTIONS, SERVING_ROLES, handFields, standingIds, withSwitches } from './sections.js';
+export { SECTIONS, SERVING_ROLES, handFields, standingIds, withSwitches, emptyHandSections, draftedHandSections } from './sections.js';
 export { SHEET, PAGES, panelIds, checkLayout } from './layout.js';
 export {
   addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays,
@@ -9,3 +9,4 @@ export { buildBulletin, viewFor, previousSunday } from './model.js';
 export {
   esc, READING_ORDER, blockHtml, renderSheet, sheetCss, OVERFLOW_SCRIPT, renderDocument, logoHtml, FONT_HEADING, FONT_BODY
 } from './render.js';
+export { datesIn, announcementItems, carryOver } from './carry.js';
