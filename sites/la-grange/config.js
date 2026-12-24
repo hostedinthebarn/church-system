@@ -96,6 +96,9 @@ module.exports = {
   bulletin: {
     tagline: 'Loving God. Loving Others',
     switches: {},
+    // Hand sections the church is happy to sign off empty (LGC-160), by id:
+    // prayer, cover, announcements, figures. Empty: a person must write all four.
+    optionalSections: [],
     sources: require('./bulletin-demo.js')
   },
   // The weekly tasks list (LGC-43). Reminders for tasks with no owner go to

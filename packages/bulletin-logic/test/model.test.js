@@ -68,8 +68,8 @@ test('contact and service times fall back to the site config; typed text wins', 
 
 test('the figures date is checked against last Sunday', () => {
   const stale = buildBulletin({ ...base, hand: { figuresDate: '2025-06-21' } });
-  assert.deepEqual(stale.warnings.map(w => w.code), [ 'unfilled', 'figures-date' ]);
-  assert.match(stale.warnings[1].message, /June 21, 2025.*November 8, 2026/);
+  assert.deepEqual(stale.warnings.map(w => w.code).filter(code => code !== 'empty-hand'), [ 'unfilled', 'figures-date' ]);
+  assert.match(stale.warnings.find(w => w.code === 'figures-date').message, /June 21, 2025.*November 8, 2026/);
   assert.equal(get(stale, 'figures').blocks[0].text, 'Saturday, June 21, 2025');
   const right = buildBulletin({ ...base, hand: { figuresDate: '2026-11-08' } });
   assert.ok(!right.warnings.some(w => w.code === 'figures-date'));

@@ -1,6 +1,6 @@
 // Puts the sections together for one week: what each one says, which switches
 // are on, and what the office should look at before signing off.
-import { SECTIONS, SERVING_ROLES, standingIds } from './sections.js';
+import { SECTIONS, SERVING_ROLES, standingIds, emptyHandSections, handFields } from './sections.js';
 import {
   addDaysIso, fillBirthdays, fillEvents, fillServing, isSunday, longDate, textToBlocks
 } from './fill.js';
@@ -54,10 +54,14 @@ function handBlocks(section, hand) {
 //   events         calendar events; eventChoices the office's ticks
 //   people, relationships   directory data, used only when includeBirthdays
 //   switches       the church's print overrides (already applied)
+//   drafted        [{ field, carried }] boxes the prefill tool filled that no
+//                  person has edited since (LGC-160)
+//   optionalSections  hand section ids the church may leave empty
 export function buildBulletin({
   weekOf, hand = {}, standing = {}, site = {}, assignments = [], names = {},
   events = [], eventChoices = {}, people = [], relationships = [],
-  includeBirthdays = false, sections = SECTIONS, roles = SERVING_ROLES
+  includeBirthdays = false, sections = SECTIONS, roles = SERVING_ROLES,
+  drafted = [], optionalSections = []
 }) {
   const warnings = [];
   if (!isSunday(weekOf)) {
@@ -75,6 +79,26 @@ export function buildBulletin({
       dates,
       message: `${serving.unfilled} serving slot(s) are still unfilled: ${dates
         .map(date => `${serving.unfilledByDate[date]} on ${longDate(date)}`).join(', ')}.`
+    });
+  }
+  const stillEmpty = emptyHandSections(hand, sections, optionalSections);
+  if (stillEmpty.length) {
+    warnings.push({
+      code: 'empty-hand',
+      sections: stillEmpty.map(section => section.id),
+      message: `Still to be written by a person: ${stillEmpty.map(section => section.title).join(', ')}. Sign-off waits until each has text.`
+    });
+  }
+  if (drafted.length) {
+    const labels = drafted.map(item => {
+      const field = handFields(sections).find(f => f.key === item.field);
+      const count = (item.carried || []).length;
+      return `${field ? field.label : item.field}${count ? ` (${count} item${count === 1 ? '' : 's'} carried over from last week)` : ''}`;
+    });
+    warnings.push({
+      code: 'drafted',
+      fields: drafted.map(item => item.field),
+      message: `Drafted by Claude, not yet checked by a person: ${labels.join('; ')}. Sign-off waits until a person has changed the box or confirmed it as read.`
     });
   }
   const eventList = fillEvents({ events, printDate: weekOf, choices: eventChoices });

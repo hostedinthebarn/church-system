@@ -12,10 +12,17 @@
 //   POST /bulletin/<date>/preview  the sheet and the warnings for the editor's
 //                                unsaved boxes and ticks; stores nothing (LGC-129)
 //   POST /bulletin/<date>/status draft | signedOff | printed
+//
+// Claude's help (LGC-160): the MCP tool `bulletin_prefill_week` (lib/prefill.js)
+// starts a week from last week's announcements and reports what the records
+// fill; it never writes a hand section, the intro or anything a person typed,
+// and it flags what it wrote in `drafted` until a person edits that box. The
+// status route refuses sign-off while a hand section is empty.
 const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
 const { renderEditor, renderPreview } = require('./lib/editor.js');
 const { lastWeekText } = require('./lib/last-week.js');
+const { registerPrefillTool } = require('./lib/prefill.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = [ 'draft', 'signedOff', 'printed' ];
@@ -84,6 +91,32 @@ module.exports = {
           label: field.label,
           textarea: true
         } ])),
+      // Boxes the prefill tool filled (LGC-160) that no person has edited
+      // since: the box's key, the carried items as JSON, and when. A save that
+      // changes the box's text removes its entry.
+      drafted: {
+        type: 'array',
+        label: 'Drafted by Claude',
+        readOnly: true,
+        fields: {
+          add: {
+            field: {
+              type: 'string',
+              label: 'Box',
+              required: true
+            },
+            carried: {
+              type: 'string',
+              label: 'Carried over (JSON)',
+              textarea: true
+            },
+            draftedAt: {
+              type: 'string',
+              label: 'When'
+            }
+          }
+        }
+      },
       // The office's ticks. A public event not listed here keeps its default.
       eventChoices: {
         type: 'array',
@@ -111,7 +144,7 @@ module.exports = {
     group: {
       basics: {
         label: 'Bulletin',
-        fields: [ 'weekOf', 'status', 'overflowOverride', 'eventChoices' ]
+        fields: [ 'weekOf', 'status', 'overflowOverride', 'drafted', 'eventChoices' ]
       },
       typed: {
         label: 'Typed boxes',
@@ -121,6 +154,15 @@ module.exports = {
   },
   handlers(self) {
     return {
+      'apostrophe:modulesRegistered': {
+        // Claude's helper for the weekly build, when the site has the MCP.
+        addPrefillTool() {
+          const mcp = self.apos.modules['@hostedinthebarn/apostrophe-mcp'];
+          if (mcp) {
+            registerPrefillTool(mcp, self);
+          }
+        }
+      },
       beforeSave: {
         titleAndDate(req, doc) {
           if (!DATE_RE.test(doc.weekOf || '')) {
@@ -133,6 +175,45 @@ module.exports = {
             throw self.apos.error('invalid', 'A bulletin is for a Sunday. Pick the Sunday it is for.', { field: 'weekOf' });
           }
           doc.title = `Bulletin ${doc.weekOf}`;
+        },
+        // Whatever Claude writes is flagged, and a Claude edit never clears a
+        // flag; only a person's edit or confirmation does (LGC-160). Claude's
+        // requests carry `aposAi` (the MCP's actingReq).
+        async flagClaudeText(req, doc) {
+          if (!req.aposAi) {
+            return;
+          }
+          const stored = doc._id ? await self.apos.doc.db.findOne({ _id: doc._id }) : null;
+          const flags = (doc.drafted || []).slice();
+          for (const [ key, field ] of handSchema) {
+            if (field.type === 'date') {
+              continue;
+            }
+            const text = doc[key] || '';
+            if (text === ((stored && stored[key]) || '')) {
+              continue;
+            }
+            const at = flags.findIndex(item => item.field === key);
+            if (text.trim() === '') {
+              if (at !== -1) {
+                flags.splice(at, 1);
+              }
+              continue;
+            }
+            const carried = (req.bulletinCarried && req.bulletinCarried[key]) || '[]';
+            const entry = {
+              _id: at === -1 ? self.apos.util.generateId() : flags[at]._id,
+              field: key,
+              carried,
+              draftedAt: new Date().toISOString()
+            };
+            if (at === -1) {
+              flags.push(entry);
+            } else {
+              flags[at] = entry;
+            }
+          }
+          doc.drafted = flags;
         }
       },
       beforeInsert: {
@@ -246,11 +327,43 @@ module.exports = {
           names: rosterData.names,
           events: realEvents || (sources.events ? sources.events(date) : []),
           eventChoices,
+          drafted: self.draftedList(doc),
+          optionalSections: config().optionalSections || [],
           includeBirthdays: wantDirectory,
           people: directory.people,
           relationships: directory.relationships,
           sections
         });
+      },
+      // The boxes still flagged "drafted by Claude": [{ field, carried }].
+      draftedList(doc) {
+        return ((doc && doc.drafted) || []).map(item => {
+          let carried = [];
+          try {
+            carried = JSON.parse(item.carried || '[]');
+          } catch (error) {
+            carried = [];
+          }
+          return {
+            field: item.field,
+            carried: Array.isArray(carried) ? carried : []
+          };
+        });
+      },
+      // The hand sections with nothing typed, for sign-off (and the tool's
+      // report). The church can list sections it may leave empty in
+      // `bulletin.optionalSections`.
+      emptyHand(doc) {
+        const hand = {};
+        for (const [ key ] of handSchema) {
+          hand[key] = (doc && doc[key]) || '';
+        }
+        return logic.emptyHandSections(hand, self.sections(), config().optionalSections || []);
+      },
+      // The printed hand sections whose text Claude wrote and no person has read
+      // yet, for sign-off (and the tool's report).
+      unreadHand(doc) {
+        return logic.draftedHandSections(self.draftedList(doc).map(item => item.field), self.sections());
       },
       // What the office typed and ticked, onto a bulletin doc. The one place
       // that decides which values count, so the live preview can never show
@@ -260,7 +373,12 @@ module.exports = {
         const ticks = eventChoices && typeof eventChoices === 'object' && !Array.isArray(eventChoices) ? eventChoices : {};
         for (const [ key, field ] of handSchema) {
           if (typeof typed[key] === 'string') {
-            doc[key] = field.type === 'date' && !DATE_RE.test(typed[key]) ? '' : typed[key];
+            const next = field.type === 'date' && !DATE_RE.test(typed[key]) ? '' : typed[key];
+            // A person changing a box that Claude drafted takes it over.
+            if (next !== (doc[key] || '')) {
+              doc.drafted = (doc.drafted || []).filter(item => item.field !== key);
+            }
+            doc[key] = next;
           }
         }
         doc.eventChoices = Object.entries(ticks)
@@ -273,6 +391,23 @@ module.exports = {
             membersOk: choice.membersOk === true
           }));
         return doc;
+      },
+      // A person says they have read Claude's text in a box and want it as it
+      // is. Never from Claude's own requests.
+      async confirmDrafted(req, date, field) {
+        if (req.aposAi) {
+          throw self.apos.error('forbidden', 'Only a person can confirm text Claude wrote.');
+        }
+        const doc = await self.findWeek(req, date);
+        if (!doc) {
+          throw self.apos.error('notfound', 'Save the bulletin first.');
+        }
+        if (!(doc.drafted || []).some(item => item.field === field)) {
+          // Editing the box already cleared its flag (the editor saves first).
+          return doc;
+        }
+        doc.drafted = doc.drafted.filter(item => item.field !== field);
+        return self.update(req, doc);
       },
       async save(req, date, body = {}) {
         const doc = await self.findWeek(req, date) || {
@@ -312,6 +447,16 @@ module.exports = {
           throw self.apos.error('notfound', 'Save the bulletin first.');
         }
         if (status === 'signedOff') {
+          // A person writes the prayer list, the devotional, the announcements
+          // and the figures (LGC-160); Claude never does.
+          const empty = self.emptyHand(doc);
+          if (empty.length) {
+            throw self.apos.error('invalid', `Still empty: ${empty.map(section => section.title).join(', ')}. A person has to write ${empty.length === 1 ? 'it' : 'them'} before the bulletin can be signed off.`);
+          }
+          const unread = self.unreadHand(doc);
+          if (unread.length) {
+            throw self.apos.error('invalid', `Claude wrote text in: ${unread.map(section => section.title).join(', ')}. A person has to read ${unread.length === 1 ? 'it' : 'them'} and change it or confirm it before the bulletin can be signed off.`);
+          }
           if (!Array.isArray(overflow) || !overflow.length) {
             throw self.apos.error('invalid', 'The preview has not measured the panels yet.');
           }
@@ -482,6 +627,7 @@ module.exports = {
           res.set('Cache-Control', 'no-store');
           return res.send(renderEditor({
             lastWeek: lastWeekText(earlier, date, textKeys),
+            drafted: self.draftedList(doc),
             logo,
             fontCss,
             model,
@@ -558,6 +704,17 @@ module.exports = {
           const result = await self.preview(req, date, req.body || {});
           res.set('Cache-Control', 'no-store');
           return res.json(result);
+        }),
+        '/bulletin/:date/confirm': safe(async (req, res) => {
+          const date = self.validDate(req, res);
+          if (!date || !self.adminOnly(req, res)) {
+            return;
+          }
+          const doc = await self.confirmDrafted(req, date, String((req.body || {}).field || ''));
+          return res.json({
+            ok: true,
+            drafted: self.draftedList(doc).map(item => item.field)
+          });
         }),
         '/bulletin/:date/status': safe(async (req, res) => {
           const date = self.validDate(req, res);
