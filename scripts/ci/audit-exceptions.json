@@ -1,0 +1,14 @@
+[
+  {
+    "id": "GHSA-42h4-gpjh-8xhf",
+    "package": "domutils",
+    "expires": "2027-01-23",
+    "reason": "Slow on deeply nested HTML. Fixed only in domutils 4.1, which cheerio 1.2 (Apostrophe's HTML parser) can't load yet: cheeriojs/cheerio#5852. Approved by Gary 2026-12-24."
+  },
+  {
+    "id": "GHSA-67qx-9g9r-35qr",
+    "package": "domutils",
+    "expires": "2027-01-23",
+    "reason": "Affects getFeed(), for RSS and Atom feeds. Fixed only in domutils 4.1, which cheerio 1.2 can't load yet: cheeriojs/cheerio#5852. Approved by Gary 2026-12-24."
+  }
+]
