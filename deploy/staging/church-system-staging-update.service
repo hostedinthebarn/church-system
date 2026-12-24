@@ -1,0 +1,20 @@
+# /etc/systemd/system/church-system-staging-update.service
+[Unit]
+Description=church-system staging: install the newest commit on main
+After=network-online.target mongod.service
+
+[Service]
+Type=oneshot
+User=lgc-staging
+Group=lgc-staging
+Environment=HOME=/opt/lgc-staging
+ExecStart=/bin/bash /usr/local/lib/church-system/staging-update.sh
+TimeoutStartSec=15min
+# The live site shares this server and comes first.
+Nice=15
+CPUWeight=20
+MemoryMax=2G
+OOMScoreAdjust=500
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
