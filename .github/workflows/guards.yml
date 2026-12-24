@@ -188,7 +188,7 @@ jobs:
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: 22 }
       - if: steps.cfg.outputs.run == 'true' && env.STACK == 'node'
-        run: npm audit --audit-level=high   # reads the lockfile, no npm ci. Covers dev deps too.
+        run: node scripts/ci/audit.js   # npm audit at high and critical, dev deps too, minus the dated exceptions in audit-exceptions.json
       - if: steps.cfg.outputs.run == 'true' && env.STACK == 'python'
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       # The lockfile, exported with hashes, checked by pip-audit without installing anything (dev deps included).
