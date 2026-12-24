@@ -26,22 +26,31 @@ code() { curl -s --max-time 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:
 point_at() { as_user ln -sfn "$1" "$APP_ROOT/current.new"; as_user mv -T "$APP_ROOT/current.new" "$APP_ROOT/current"; }
 
 rel=$APP_ROOT/releases/$sha
-before=$(as_user readlink "$APP_ROOT/current" || true)
-switched=no; done=no; paused=()
+current() { as_user readlink "$APP_ROOT/current" || true; }
+before=$(current)
+# Go back to the last release that passed the checks below, not just the one in use: after an install that was cut off
+# (a reboot, a kill), the one in use can be the broken one.
+good=$(as_user cat "$STATE_DIR/last-good-release" 2>/dev/null || true)
+back=$before
+if [[ $good =~ ^[0-9a-f]{12}$ ]] && as_user test -d "$APP_ROOT/releases/$good"; then back=$APP_ROOT/releases/$good; fi
+done=no; paused=()
 finish() {
+  # Nothing may cut the way back short: not a failed step, a dropped ssh connection or systemd's timeout.
+  set +e; trap '' PIPE TERM INT HUP
   if [ "$done" = no ]; then
-    if [ "$switched" = yes ] && [ -n "$before" ] && [ "$before" != "$rel" ]; then
-      echo "going back to $before"; point_at "$before"; restart || true
+    if [ "$(current)" = "$rel" ] && [ -n "$back" ] && [ "$back" != "$rel" ]; then
+      echo "going back to $back"; point_at "$back"; restart
     fi
     # Keep the folder if it's the one in use.
-    [ "$(as_user readlink "$APP_ROOT/current" || true)" = "$rel" ] || as_user rm -rf "$rel"
+    [ "$(current)" = "$rel" ] || as_user rm -rf "$rel"
   fi
   [ ${#paused[@]} = 0 ] || systemctl start --no-block "${paused[@]}" || true
 }
 trap finish EXIT
 # Two builds at once don't fit in this server's memory, so a live deploy stops staging until it's finished.
 for unit in ${PAUSE:-}; do
-  if systemctl is-active -q "$unit"; then paused+=("$unit"); systemctl stop "$unit"; fi
+  # A running build is "activating", which is-active -q counts as not active.
+  if [[ $(systemctl is-active "$unit") =~ ^(active|activating|reloading)$ ]]; then paused+=("$unit"); systemctl stop "$unit"; fi
 done
 
 if [ "$before" = "$rel" ]; then echo "$sha is already installed; checking it"; else
@@ -57,10 +66,11 @@ if [ "$before" = "$rel" ]; then echo "$sha is already installed; checking it"; e
   bad=$(as_user find -L "$rel/public" -path "$rel/public/uploads" -prune -o -type f -print \
     | grep -viE '\.(html|css|js|map|mjs|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|txt|xml|pdf)$' || true)
   [ -z "$bad" ] || { echo "ABORT: non-web files in public/:"; echo "$bad" | sed "s|$rel/||" | head; exit 1; }
-  switched=yes; point_at "$rel"
+  point_at "$rel"
 fi
 restart
-for _ in $(seq 1 60); do [ "$(code /)" = 200 ] && break; sleep 2; done
+deadline=$((SECONDS + ${START_SECONDS:-120}))
+until [ "$(code /)" = 200 ] || [ $SECONDS -ge $deadline ]; do sleep 2; done
 echo "on the server: / $(code /)  /calendar $(code /calendar)  /sign-in $(code /sign-in)"
 [ "$(code /)" = 200 ] || { echo "ABORT CHECK: / did not answer 200; see journalctl -u $SERVICE"; exit 1; }
 for p in /package.json /package-lock.json /app.js /release-id /.env /.git/config /data/ /data/temp /lib/mail.js /modules/church-signin/index.js /sites/la-grange/config.js /node_modules/apostrophe/package.json /dev/outbox /deploy/backup.sh; do
@@ -69,6 +79,7 @@ for p in /package.json /package-lock.json /app.js /release-id /.env /.git/config
   case $c in 404|403) ;; *) echo "ABORT CHECK: $p answered $c"; exit 1 ;; esac
 done
 echo "sensitive paths: 404/403"
+as_user bash -c 'echo "$1" >"$2/last-good-release"' _ "$sha" "$STATE_DIR"
 done=yes
 # Keep the three newest releases. As the site's user, and only names that are commits.
 as_user bash -c 'cd "$1/releases" && ls -1t | grep -xE "[0-9a-f]{12}" | tail -n +4 | xargs -r rm -rf --' _ "$APP_ROOT"

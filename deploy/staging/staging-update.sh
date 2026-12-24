@@ -14,9 +14,9 @@ repo=$STATE_DIR/repo.git
 git -C "$repo" fetch -q "$REPO_URL" "+refs/heads/$BRANCH:refs/heads/$BRANCH"
 sha=$(git -C "$repo" rev-parse --short=12 "refs/heads/$BRANCH")
 [ "$sha" != "$(cat "$STATE_DIR/good" 2>/dev/null || true)" ] || exit 0
-read -r tried n <"$STATE_DIR/tries" 2>/dev/null || true
+read -r tried n 2>/dev/null <"$STATE_DIR/tries" || true
 [ "${tried:-}" = "$sha" ] || n=0
-[ "${n:-0}" -lt "$MAX_TRIES" ] || exit 0
+[ "${n:-0}" -lt "$MAX_TRIES" ] || { echo "staging: gave up on $sha after $MAX_TRIES tries"; exit 0; }
 n=$((${n:-0} + 1)); echo "$sha $n" >"$STATE_DIR/tries"
 echo "staging: installing $sha (try $n of $MAX_TRIES)"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
