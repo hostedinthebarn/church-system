@@ -34,15 +34,7 @@ test('the real MCP lists bulletin_prefill_week beside the bulletin tools, and th
   for (const name of tools.keys()) {
     assert.ok(!/sign|publish|print|status/i.test(name), `${name} must not be able to sign off or publish`);
   }
-  const admin = await apos.user.find(apos.task.getReq(), { username: 'prefill-office' }).toObject() ||
-    await apos.user.insert(apos.task.getReq(), {
-      ...apos.user.newInstance(),
-      title: 'Prefill Office',
-      username: 'prefill-office',
-      password: require('node:crypto').randomBytes(16).toString('hex'),
-      email: 'prefill-office@example.com',
-      role: 'admin'
-    });
+  const admin = { _id: 'prefill-office', title: 'Prefill Office', role: 'admin' };
   const result = await tools.get('bulletin_prefill_week').handler(null, { weekOf: '2027-03-07' }, {
     user: admin,
     audit() {}

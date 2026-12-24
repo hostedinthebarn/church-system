@@ -38,6 +38,24 @@ function ordinaryWord(word) {
   return /^(may|march)$/i.test(word) && word !== word[0].toUpperCase() + word.slice(1).toLowerCase() && word !== word.toUpperCase();
 }
 
+// More days written after a date in the same month: "Jan 4, 11, 18 and 25",
+// "12/19 & 26", "12/19-21". Each has to be later than the one before, and a
+// clock time ("Dec 5, 6 pm", "Dec 5, 6:30") isn't a day. An item with several
+// days is kept until the last one, not dropped after the first (LGC-160).
+const MORE_DAYS = /^\s*(?:,\s*(?:and|or)\b|,|&|and\b|or\b|-|–|—|to\b|through\b|thru\b)\s*(\d{1,2})(?:st|nd|rd|th)?(?![\w:/])(?!\s*(?:[ap]\.?m\b|o'clock))/i;
+
+function laterDays(text, end, day) {
+  const days = [];
+  let rest = text.slice(end);
+  let last = day;
+  for (let match = rest.match(MORE_DAYS); match && Number(match[1]) > last; match = rest.match(MORE_DAYS)) {
+    last = Number(match[1]);
+    days.push(last);
+    rest = rest.slice(match[0].length);
+  }
+  return days;
+}
+
 function monthNumber(word) {
   const lower = word.toLowerCase();
   return MONTH_WORDS.findIndex(name => name.startsWith(lower.slice(0, 3))) + 1;
@@ -82,9 +100,12 @@ export function datesIn(text, written) {
     const m = monthNumber(match[1]);
     const year = match[4] ? Number(match[4]) : null;
     add(year, m, Number(match[2]));
-    if (match[3] && Number(match[3]) > Number(match[2])) {
-      add(year, m, Number(match[3]));
+    let last = Number(match[2]);
+    if (match[3] && Number(match[3]) > last) {
+      last = Number(match[3]);
+      add(year, m, last);
     }
+    laterDays(all, match.index + match[0].length, last).forEach(day => add(year, m, day));
   }
   for (const match of all.matchAll(NUMERIC)) {
     if (!endsLikeADate(all, match.index + match[0].length)) {
@@ -95,6 +116,7 @@ export function datesIn(text, written) {
       year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
     }
     add(year, Number(match[1]), Number(match[2]));
+    laterDays(all, match.index + match[0].length, Number(match[2])).forEach(day => add(year, Number(match[1]), day));
   }
   return found.sort();
 }

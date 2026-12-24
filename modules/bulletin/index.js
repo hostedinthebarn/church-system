@@ -360,6 +360,11 @@ module.exports = {
         }
         return logic.emptyHandSections(hand, self.sections(), config().optionalSections || []);
       },
+      // The printed hand sections whose text Claude wrote and no person has read
+      // yet, for sign-off (and the tool's report).
+      unreadHand(doc) {
+        return logic.draftedHandSections(self.draftedList(doc).map(item => item.field), self.sections());
+      },
       // What the office typed and ticked, onto a bulletin doc. The one place
       // that decides which values count, so the live preview can never show
       // something Save would store differently (LGC-129).
@@ -398,7 +403,8 @@ module.exports = {
           throw self.apos.error('notfound', 'Save the bulletin first.');
         }
         if (!(doc.drafted || []).some(item => item.field === field)) {
-          throw self.apos.error('invalid', 'That box is not flagged.');
+          // Editing the box already cleared its flag (the editor saves first).
+          return doc;
         }
         doc.drafted = doc.drafted.filter(item => item.field !== field);
         return self.update(req, doc);
@@ -447,7 +453,7 @@ module.exports = {
           if (empty.length) {
             throw self.apos.error('invalid', `Still empty: ${empty.map(section => section.title).join(', ')}. A person has to write ${empty.length === 1 ? 'it' : 'them'} before the bulletin can be signed off.`);
           }
-          const unread = logic.draftedHandSections(self.draftedList(doc).map(item => item.field), self.sections());
+          const unread = self.unreadHand(doc);
           if (unread.length) {
             throw self.apos.error('invalid', `Claude wrote text in: ${unread.map(section => section.title).join(', ')}. A person has to read ${unread.length === 1 ? 'it' : 'them'} and change it or confirm it before the bulletin can be signed off.`);
           }

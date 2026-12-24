@@ -128,3 +128,20 @@ test('draftedHandSections names the printed hand sections Claude wrote in', () =
   assert.deepEqual(draftedHandSections([ 'nonsense' ]), []);
   assert.deepEqual(draftedHandSections(), []);
 });
+
+test('an item with several days in one month is kept until the last of them (LGC-160)', () => {
+  assert.deepEqual(datesIn('Class Jan 4, 11, 18 and 25', LAST), [ '2027-01-04', '2027-01-11', '2027-01-18', '2027-01-25' ]);
+  assert.deepEqual(datesIn('Bake sale Dec 19 & 26', LAST), [ '2026-12-19', '2026-12-26' ]);
+  assert.deepEqual(datesIn('Retreat 12/19-21', LAST), [ '2026-12-19', '2026-12-21' ]);
+  assert.deepEqual(datesIn('Retreat Dec 19-21 and 28th', LAST), [ '2026-12-19', '2026-12-21', '2026-12-28' ]);
+  assert.deepEqual(datesIn('Choir 12/12 and 12/19', LAST), [ '2026-12-12', '2026-12-19' ]);
+  // A time is not another day, and neither is a smaller number.
+  assert.deepEqual(datesIn('Supper Dec 5, 6 pm', LAST), [ '2026-12-05' ]);
+  assert.deepEqual(datesIn('Supper Dec 5, 6:30', LAST), [ '2026-12-05' ]);
+  assert.deepEqual(datesIn('Supper Dec 5 and 6 p.m. singing', LAST), [ '2026-12-05' ]);
+  assert.deepEqual(datesIn('Supper Dec 19, 4 tables', LAST), [ '2026-12-19' ]);
+  const week = carryOver({ previousText: 'Class Dec 9, 16 and 23', previousWeek: LAST, weekOf: THIS });
+  assert.deepEqual(week.carried, [ 'Class Dec 9, 16 and 23' ]);
+  const after = carryOver({ previousText: 'Class Dec 9, 16 and 23', previousWeek: LAST, weekOf: '2026-12-27' });
+  assert.deepEqual(after.dropped, [ 'Class Dec 9, 16 and 23' ]);
+});

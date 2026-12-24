@@ -1,6 +1,8 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
+const { MongoClient } = require('mongodb');
 const rules = require('../lib/rules.js');
+const { e2eMongoUri } = require('./mongo-uri');
 
 const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 
@@ -147,6 +149,59 @@ test('Sign off is refused while a hand section is empty, and the list says which
   await fillHandSections(page);
   await act(page, 'Save', `bulletin/${week}/save`);
   await expect(page.locator('[data-warning="empty-hand"]')).toHaveCount(0);
+  await act(page, 'Sign off', 'status');
+  await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
+});
+
+// Flags a saved week's box as text Claude wrote, as the prefill tool leaves it.
+async function flagAsClaudes(week, field) {
+  const client = await new MongoClient(e2eMongoUri()).connect();
+  try {
+    const result = await client.db().collection('aposDocs').updateOne({
+      type: 'bulletin',
+      weekOf: week
+    }, {
+      $set: {
+        drafted: [ {
+          _id: `e2e-${field}`,
+          metaType: 'arrayItem',
+          field,
+          carried: '["Made-up announcement"]',
+          draftedAt: new Date().toISOString()
+        } ]
+      }
+    });
+    expect(result.matchedCount).toBe(1);
+  } finally {
+    await client.close();
+  }
+}
+
+test('text Claude wrote: Sign off waits until a person confirms or edits it (LGC-160)', async ({ page }) => {
+  await signIn(page);
+  const week = iso(sundayAfterNext(), 35);
+  await save(page, week, 'Made-up announcement');
+  await flagAsClaudes(week, 'announcements');
+  await page.reload();
+  await expect(page.locator('[data-drafted="announcements"]')).toContainText('not yet checked by a person');
+  const { violations } = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
+  expect(violations.map(v => v.id)).toEqual([]);
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/status') && r.status() === 400),
+    page.getByRole('button', { name: 'Sign off', exact: true }).click()
+  ]);
+  await expect(page.locator('[data-message]')).toContainText('Claude wrote text in: Announcements');
+  await act(page, 'I have read this and it stays as it is', 'confirm');
+  await expect(page.locator('[data-drafted]')).toHaveCount(0);
+  await expect(page.locator('#hand-announcements')).toHaveValue('Made-up announcement');
+
+  // Editing the box and then pressing the button works too, and keeps the edit.
+  await flagAsClaudes(week, 'announcements');
+  await page.reload();
+  await page.locator('#hand-announcements').fill('Made-up announcement, edited');
+  await act(page, 'I have read this and it stays as it is', 'confirm');
+  await expect(page.locator('[data-drafted]')).toHaveCount(0);
+  await expect(page.locator('#hand-announcements')).toHaveValue('Made-up announcement, edited');
   await act(page, 'Sign off', 'status');
   await expect(page.locator('[data-bulletin-status]')).toHaveText('Signed off');
 });

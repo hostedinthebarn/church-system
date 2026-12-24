@@ -207,7 +207,8 @@ test('everything Claude writes is flagged, a Claude edit never clears a flag, an
   // A person edits one box and confirms the others.
   await bulletin().save(req, week, { hand: { devotional: 'Her own words' } });
   await assert.rejects(() => bulletin().confirmDrafted(ai, week, 'prayerRequests'), /Only a person/);
-  await assert.rejects(() => bulletin().confirmDrafted(req, week, 'devotional'), /not flagged/);
+  // Her edit already cleared that flag, so confirming it too changes nothing.
+  assert.equal((await bulletin().confirmDrafted(req, week, 'devotional')).devotional, 'Her own words');
   await bulletin().confirmDrafted(req, week, 'prayerRequests');
   await bulletin().confirmDrafted(req, week, 'announcements');
   await assert.rejects(
@@ -226,9 +227,14 @@ test('the prefill tool reports the items it dropped, and a person\'s confirm lea
   const report = await prefillWeek(bulletin(), req, next);
   assert.deepEqual(report.announcements.dropped, [ 'Supper Apr 4' ]);
   assert.equal(report.announcements.carried.length, 2);
+  // With every box filled, the tool still says no until a person has read its text.
+  await bulletin().save(req, next, { hand: { prayerRequests: 'a', devotional: 'b', figures: 'c' } });
+  const unread = await prefillWeek(bulletin(), req, next);
+  assert.deepEqual([ unread.forAPersonToWrite, unread.forAPersonToRead, unread.readyToSignOff ], [ [], [ 'Announcements' ], false ]);
   const before = (await bulletin().findWeek(req, next)).announcements;
   await bulletin().confirmDrafted(req, next, 'announcements');
   const after = await bulletin().findWeek(req, next);
   assert.equal(after.announcements, before);
   assert.deepEqual(draftedOf(after), []);
+  assert.equal((await prefillWeek(bulletin(), req, next)).readyToSignOff, true);
 });

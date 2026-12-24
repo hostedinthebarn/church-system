@@ -129,6 +129,7 @@ async function prefillWeek(self, req, date) {
   }
   const model = await self.model(req, date, doc);
   const empty = self.emptyHand(doc);
+  const unread = self.unreadHand(doc);
   return {
     weekOf: date,
     created,
@@ -136,7 +137,8 @@ async function prefillWeek(self, req, date) {
     announcements,
     ...recordsReport(model),
     forAPersonToWrite: empty.map(section => section.title),
-    readyToSignOff: empty.length === 0,
+    forAPersonToRead: unread.map(section => section.title),
+    readyToSignOff: empty.length === 0 && unread.length === 0,
     note: 'Claude has not written the prayer list, devotional or figures, and cannot sign off. A person builds those and signs off on the site.'
   };
 }
