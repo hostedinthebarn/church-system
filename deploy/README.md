@@ -32,7 +32,18 @@ How the proof-of-concept server is built. It is written for any church running t
 4. **Checks the web root** holds only web asset types, then switches `/opt/lgc/current` and restarts `church-system.service`.
 5. **Checks the result on the server:** `/`, `/calendar` and `/sign-in` answer 200, and source and config paths (`/package.json`, `/app.js`, `/release-id`, `/.env`, `/.git/config`, `/data/`, `/lib/…`, `/modules/…`, `/sites/…`, `/node_modules/…`, `/dev/outbox`) answer 404 or 403 after redirects. It keeps the three newest releases, so a rollback is pointing `current` at the previous one and restarting.
 
+The steps are shared with staging: `pack.sh` does 1 and 2, `install-release.sh` does 3 to 5, and `instances/live.conf` holds this copy's user, folders, service and port. Everything inside a release folder is done as the site's own user, not root.
+
 Once the site is public, check the same paths again from the internet.
+
+### Staging
+
+Every merge to `main` goes to staging first; `deploy.sh` then promotes a commit to the live site when it's been looked at. Staging is a second copy on the same server with its own user, folders, settings, database and port (`instances/staging.conf`), so merged code can't reach the live site.
+
+- **How it updates:** `church-system-staging-update.timer` runs `staging-update.sh`, which fetches `main` from the public repo and installs it if it's new. Nothing outside the server needs a key to it. A commit that fails to install is tried once (`/var/lib/church-system-staging-update/failed`).
+- **The scripts it runs are a copy** in `/usr/local/lib/church-system/` (`pack.sh`, `install-release.sh`, `staging-update.sh`, `staging.conf`), placed by hand and owned by root. A merge never changes what runs as root; copy them again after reviewing a change to them.
+- **Settings** in `/etc/lgc-staging/env`: the same names as the live site, with its own database user and session secret, `PORT=3001`, `CHURCH_DEMO_MODE=1`, and no `CHURCH_MAIL` or `RESEND_API_KEY`, so mail goes to the fake outbox and none is sent. Fill the database with `node app church-demo:seed` (made-up people).
+- **Keep it behind a login** (Cloudflare Access) before adding its DNS route.
 
 Units: `church-system.service` (the app, as the `lgc` user, with `EnvironmentFile=/etc/lgc/env`), `church-system-topup.timer` (keeps repeating events filled 12 months ahead, nightly) and `church-system-backup.timer` (the nightly encrypted backup of the database and uploads; see `deploy/RESTORE.md`). The bulletin PDF needs Google Chrome on the server (`google-chrome-stable` from Google's apt repository).
 

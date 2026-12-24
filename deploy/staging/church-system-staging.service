@@ -1,0 +1,27 @@
+# /etc/systemd/system/church-system-staging.service
+[Unit]
+Description=church-system staging (ApostropheCMS)
+After=network-online.target mongod.service
+Wants=network-online.target
+
+[Service]
+User=lgc-staging
+Group=lgc-staging
+WorkingDirectory=/opt/lgc-staging/current
+EnvironmentFile=/etc/lgc-staging/env
+Environment=HOME=/opt/lgc-staging
+ExecStart=/usr/bin/node app.js
+Restart=on-failure
+RestartSec=5s
+# The live site shares this server and comes first.
+MemoryMax=1G
+CPUWeight=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

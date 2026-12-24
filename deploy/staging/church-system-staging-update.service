@@ -1,0 +1,14 @@
+# /etc/systemd/system/church-system-staging-update.service
+[Unit]
+Description=church-system staging: install the newest commit on main
+After=network-online.target mongod.service
+
+[Service]
+Type=oneshot
+StateDirectory=church-system-staging-update
+ExecStart=/bin/bash /usr/local/lib/church-system/staging-update.sh
+TimeoutStartSec=15min
+# The live site shares this server and comes first.
+Nice=15
+CPUWeight=20
+MemoryMax=1500M
