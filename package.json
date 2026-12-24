@@ -31,7 +31,7 @@
     "@church-system/tasks-logic": "*",
     "@fontsource/inter": "^5.3.0",
     "@fontsource/jost": "^5.3.0",
-    "@hostedinthebarn/apostrophe-mcp": "git+https://github.com/hostedinthebarn/apostrophe-mcp.git#eed2b0e813bcaf62202081632aabd01e8b9b8afd",
+    "@hostedinthebarn/apostrophe-mcp": "git+https://github.com/hostedinthebarn/apostrophe-mcp.git#17e2a4a4cf732b7d3fb1a0f5b4c2e560eb8d548a",
     "apostrophe": "~4.35.0",
     "heic-convert": "^2.1.0",
     "multer": "^2.5.0",
