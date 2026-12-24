@@ -13,8 +13,30 @@ const MONTH_WORDS = [
   'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'
 ];
 const MONTH_RE = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-const NAMED = new RegExp(`\\b${MONTH_RE}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:\\s*(?:-|–|—|to)\\s*(\\d{1,2})(?:st|nd|rd|th)?\\b)?(?:,?\\s+(\\d{4}))?`, 'gi');
-const NUMERIC = /(?<![\d/])(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?(?![\d/])/g;
+const NAMED = new RegExp(`\\b${MONTH_RE}\\.?\\s+(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?(?:\\s*(?:-|–|—|to)\\s*(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?\\b)?(?:,?\\s+(\\d{4}))?`, 'gi');
+const NUMERIC = /(?<![\w/])(\d{1,2})\/(\d{1,2})(?:\/(\d{2}|\d{4}))?(?![\d/])/g;
+
+// "may" and "march" are also ordinary words, and 1/2 or 5/6 are also
+// fractions and grades. A date in those forms only counts when what follows it
+// reads like the end of a date: nothing, punctuation, a number, a capital
+// letter, or a small linking word. "May 3 people" and "5/6 grade" don't count.
+// When unsure the item is kept, so a person decides (LGC-160).
+const LINKING = new Set([
+  'at', 'from', 'through', 'thru', 'until', 'till', 'to', 'and', 'for', 'is', 'will', 'begins', 'starts', 'ends', 'deadline'
+]);
+
+function endsLikeADate(text, end) {
+  const token = (text.slice(end).match(/^\s*(\S+)/) || [])[1];
+  if (!token || /^[^A-Za-z0-9]/.test(token) || /^[0-9A-Z]/.test(token)) {
+    return true;
+  }
+  return LINKING.has(token.toLowerCase().replace(/[^a-z]/g, ''));
+}
+
+// "may" and "march" count only when written with a capital.
+function ordinaryWord(word) {
+  return /^(may|march)$/i.test(word) && word !== word[0].toUpperCase() + word.slice(1).toLowerCase() && word !== word.toUpperCase();
+}
 
 function monthNumber(word) {
   const lower = word.toLowerCase();
@@ -51,7 +73,12 @@ export function datesIn(text, written) {
       found.push(date);
     }
   };
-  for (const match of String(text).matchAll(NAMED)) {
+  const all = String(text);
+  for (const match of all.matchAll(NAMED)) {
+    const ambiguous = /^(may|march)$/i.test(match[1]);
+    if (ordinaryWord(match[1]) || (ambiguous && !endsLikeADate(all, match.index + match[0].length))) {
+      continue;
+    }
     const m = monthNumber(match[1]);
     const year = match[4] ? Number(match[4]) : null;
     add(year, m, Number(match[2]));
@@ -59,7 +86,10 @@ export function datesIn(text, written) {
       add(year, m, Number(match[3]));
     }
   }
-  for (const match of String(text).matchAll(NUMERIC)) {
+  for (const match of all.matchAll(NUMERIC)) {
+    if (!endsLikeADate(all, match.index + match[0].length)) {
+      continue;
+    }
     let year = null;
     if (match[3]) {
       year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);

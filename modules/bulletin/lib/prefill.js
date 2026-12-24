@@ -58,6 +58,14 @@ async function prefillWeek(self, req, date) {
   if (new Date(`${date}T12:00:00Z`).getUTCDay() !== 0) {
     throw self.apos.error('invalid', 'A bulletin is for a Sunday. Pick the Sunday it is for.');
   }
+  // Everything this writes is Claude's, whoever's request called it: the
+  // module flags text written under an `aposAi` request.
+  const person = req;
+  req = self.apos.task.getReq({
+    ...(person.user ? { user: person.user } : {}),
+    mode: person.mode,
+    aposAi: true
+  });
   let doc = await self.findWeek(req, date);
   if (doc && doc.status !== 'draft') {
     throw self.apos.error('invalid', 'That week\'s bulletin is already signed off or printed. Ask the office to reopen it before changing it.');
@@ -89,12 +97,12 @@ async function prefillWeek(self, req, date) {
         action: 'filled',
         from: source.weekOf,
         carried: carry.carried,
-        dropped: carry.dropped.length,
-        note: 'Carried over from last week and flagged as drafted by Claude. The person building the bulletin checks each item and deletes any that no longer apply.'
+        dropped: carry.dropped,
+        note: 'Carried over from last week and flagged as drafted by Claude. The person building the bulletin checks each item and deletes any that no longer apply. Items left out because their date has passed are in `dropped`; tell the person so they can check none were wrongly left out.'
       }
       : {
         action: 'nothing',
-        dropped: carry.dropped.length,
+        dropped: carry.dropped,
         note: 'Everything in last week\'s announcements has a date that has passed.'
       };
     if (announcements.action === 'filled') {
@@ -105,15 +113,8 @@ async function prefillWeek(self, req, date) {
         status: 'draft'
       };
       doc[BOX] = carry.text;
-      doc.drafted = [
-        ...(doc.drafted || []).filter(item => item.field !== BOX),
-        {
-          _id: self.apos.util.generateId(),
-          field: BOX,
-          carried: JSON.stringify(carry.carried),
-          draftedAt: new Date().toISOString()
-        }
-      ];
+      // The module flags the box when it saves (it flags everything Claude writes).
+      req.bulletinCarried = { [BOX]: JSON.stringify(carry.carried) };
     }
   }
   if (announcements.action === 'filled') {

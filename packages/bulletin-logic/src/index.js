@@ -1,4 +1,4 @@
-export { SECTIONS, SERVING_ROLES, handFields, standingIds, withSwitches, emptyHandSections } from './sections.js';
+export { SECTIONS, SERVING_ROLES, handFields, standingIds, withSwitches, emptyHandSections, draftedHandSections } from './sections.js';
 export { SHEET, PAGES, panelIds, checkLayout } from './layout.js';
 export {
   addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays,

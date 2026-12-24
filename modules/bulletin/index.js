@@ -175,6 +175,45 @@ module.exports = {
             throw self.apos.error('invalid', 'A bulletin is for a Sunday. Pick the Sunday it is for.', { field: 'weekOf' });
           }
           doc.title = `Bulletin ${doc.weekOf}`;
+        },
+        // Whatever Claude writes is flagged, and a Claude edit never clears a
+        // flag; only a person's edit or confirmation does (LGC-160). Claude's
+        // requests carry `aposAi` (the MCP's actingReq).
+        async flagClaudeText(req, doc) {
+          if (!req.aposAi) {
+            return;
+          }
+          const stored = doc._id ? await self.apos.doc.db.findOne({ _id: doc._id }) : null;
+          const flags = (doc.drafted || []).slice();
+          for (const [ key, field ] of handSchema) {
+            if (field.type === 'date') {
+              continue;
+            }
+            const text = doc[key] || '';
+            if (text === ((stored && stored[key]) || '')) {
+              continue;
+            }
+            const at = flags.findIndex(item => item.field === key);
+            if (text.trim() === '') {
+              if (at !== -1) {
+                flags.splice(at, 1);
+              }
+              continue;
+            }
+            const carried = (req.bulletinCarried && req.bulletinCarried[key]) || '[]';
+            const entry = {
+              _id: at === -1 ? self.apos.util.generateId() : flags[at]._id,
+              field: key,
+              carried,
+              draftedAt: new Date().toISOString()
+            };
+            if (at === -1) {
+              flags.push(entry);
+            } else {
+              flags[at] = entry;
+            }
+          }
+          doc.drafted = flags;
         }
       },
       beforeInsert: {
@@ -348,6 +387,22 @@ module.exports = {
           }));
         return doc;
       },
+      // A person says they have read Claude's text in a box and want it as it
+      // is. Never from Claude's own requests.
+      async confirmDrafted(req, date, field) {
+        if (req.aposAi) {
+          throw self.apos.error('forbidden', 'Only a person can confirm text Claude wrote.');
+        }
+        const doc = await self.findWeek(req, date);
+        if (!doc) {
+          throw self.apos.error('notfound', 'Save the bulletin first.');
+        }
+        if (!(doc.drafted || []).some(item => item.field === field)) {
+          throw self.apos.error('invalid', 'That box is not flagged.');
+        }
+        doc.drafted = doc.drafted.filter(item => item.field !== field);
+        return self.update(req, doc);
+      },
       async save(req, date, body = {}) {
         const doc = await self.findWeek(req, date) || {
           ...self.newInstance(),
@@ -391,6 +446,10 @@ module.exports = {
           const empty = self.emptyHand(doc);
           if (empty.length) {
             throw self.apos.error('invalid', `Still empty: ${empty.map(section => section.title).join(', ')}. A person has to write ${empty.length === 1 ? 'it' : 'them'} before the bulletin can be signed off.`);
+          }
+          const unread = logic.draftedHandSections(self.draftedList(doc).map(item => item.field), self.sections());
+          if (unread.length) {
+            throw self.apos.error('invalid', `Claude wrote text in: ${unread.map(section => section.title).join(', ')}. A person has to read ${unread.length === 1 ? 'it' : 'them'} and change it or confirm it before the bulletin can be signed off.`);
           }
           if (!Array.isArray(overflow) || !overflow.length) {
             throw self.apos.error('invalid', 'The preview has not measured the panels yet.');
@@ -639,6 +698,17 @@ module.exports = {
           const result = await self.preview(req, date, req.body || {});
           res.set('Cache-Control', 'no-store');
           return res.json(result);
+        }),
+        '/bulletin/:date/confirm': safe(async (req, res) => {
+          const date = self.validDate(req, res);
+          if (!date || !self.adminOnly(req, res)) {
+            return;
+          }
+          const doc = await self.confirmDrafted(req, date, String((req.body || {}).field || ''));
+          return res.json({
+            ok: true,
+            drafted: self.draftedList(doc).map(item => item.field)
+          });
         }),
         '/bulletin/:date/status': safe(async (req, res) => {
           const date = self.validDate(req, res);

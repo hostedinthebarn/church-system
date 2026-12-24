@@ -39,7 +39,7 @@ test('the real MCP lists bulletin_prefill_week beside the bulletin tools, and th
       ...apos.user.newInstance(),
       title: 'Prefill Office',
       username: 'prefill-office',
-      password: 'a made-up Passw0rd for tests only',
+      password: require('node:crypto').randomBytes(16).toString('hex'),
       email: 'prefill-office@example.com',
       role: 'admin'
     });

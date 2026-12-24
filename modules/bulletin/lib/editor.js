@@ -59,7 +59,8 @@ const S = {
   more: 'Print and share',
   addLast: 'Add last week\'s text',
   noLast: 'No earlier week has text for this box.',
-  drafted: 'Drafted by Claude, not yet checked by a person. Changing this box and saving clears this note.',
+  drafted: 'Drafted by Claude, not yet checked by a person. The bulletin can\'t be signed off until you change this box and save, or confirm you have read it.',
+  confirm: 'I have read this and it stays as it is',
   carried: 'Carried over from last week. Delete any that no longer apply:'
 };
 
@@ -69,7 +70,7 @@ function label(id, text, extra = '') {
 
 function draftedNote(item) {
   const items = (item.carried || []).map(text => `<li>${esc(text)}</li>`).join('');
-  return `<div class="drafted" data-drafted="${esc(item.field)}" role="note"><strong>${esc(S.drafted)}</strong>${items ? `<p>${esc(S.carried)}</p><ul>${items}</ul>` : ''}</div>`;
+  return `<div class="drafted" data-drafted="${esc(item.field)}" role="note"><strong>${esc(S.drafted)}</strong>${items ? `<p>${esc(S.carried)}</p><ul>${items}</ul>` : ''}<p><button type="button" class="linkish" data-confirm="${esc(item.field)}">${esc(S.confirm)}</button></p></div>`;
 }
 
 function handForm(hand, figuresDefault, lastWeek = {}, drafted = []) {
@@ -185,6 +186,14 @@ const CLIENT = csrfName => `
       // Setting .value fires no event, so tell the preview and the unsaved check.
       box.dispatchEvent(new Event('input', { bubbles: true }));
       box.focus();
+    });
+  });
+  document.querySelectorAll('[data-confirm]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      // Save what is typed first, so nothing is lost, then confirm and reload.
+      post('save', collect()).then(function () {
+        return post('confirm', { field: btn.getAttribute('data-confirm') });
+      }).then(function () { window.location.reload(); }).catch(failed);
     });
   });
   function collect() {

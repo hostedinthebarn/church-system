@@ -132,3 +132,14 @@ export function emptyHandSections(hand = {}, sections = SECTIONS, optional = [])
       .every(field => !String(hand[field.key] || '').trim()))
     .map(section => ({ id: section.id, title: section.title }));
 }
+
+// The printed hand sections whose text Claude wrote and no person has read or
+// edited since (LGC-160). `draftedFields` are the flagged boxes' keys. Sign-off
+// waits while this list isn't empty, whatever `optional` says: an optional
+// section that Claude filled is still Claude's text on the printed sheet.
+export function draftedHandSections(draftedFields = [], sections = SECTIONS) {
+  return sections
+    .filter(section => section.source === 'hand' && section.print)
+    .filter(section => section.fields.some(field => draftedFields.includes(field.key)))
+    .map(section => ({ id: section.id, title: section.title }));
+}

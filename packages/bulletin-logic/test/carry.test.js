@@ -2,7 +2,7 @@ import './clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  datesIn, announcementItems, carryOver, emptyHandSections, buildBulletin
+  datesIn, announcementItems, carryOver, emptyHandSections, draftedHandSections, buildBulletin
 } from '../src/index.js';
 
 // Made-up text only.
@@ -97,4 +97,34 @@ test('buildBulletin warns about empty hand sections and about boxes still drafte
   assert.ok(!full.warnings.some(w => w.code === 'empty-hand' || w.code === 'drafted'));
   const optional = buildBulletin({ weekOf: THIS, hand: {}, optionalSections: [ 'prayer', 'cover', 'announcements', 'figures' ] });
   assert.ok(!optional.warnings.some(w => w.code === 'empty-hand'));
+});
+
+test('fractions, grades and the verb "may" are not dates; when unsure the item is kept (LGC-160)', () => {
+  assert.deepEqual(datesIn('Bring 1/2 cup of flour', '2027-03-07'), []);
+  assert.deepEqual(datesIn('5/6 grade meets in the hall', '2027-03-07'), []);
+  assert.deepEqual(datesIn('may 3 people sign up', '2027-03-07'), []);
+  assert.deepEqual(datesIn('May 3 people are needed', '2027-03-07'), []);
+  assert.deepEqual(datesIn('We march 4 times around', '2027-03-07'), []);
+  assert.deepEqual(datesIn('Dec 190 sign', LAST), []);
+  // Real dates in the same forms still count.
+  assert.deepEqual(datesIn('Picnic May 3 at noon', '2027-03-07'), [ '2027-05-03' ]);
+  assert.deepEqual(datesIn('Picnic May 3.', '2027-03-07'), [ '2027-05-03' ]);
+  assert.deepEqual(datesIn('Picnic 5/6 at 6:00', '2027-03-07'), [ '2027-05-06' ]);
+  assert.deepEqual(datesIn('Picnic 5/6', '2027-03-07'), [ '2027-05-06' ]);
+  assert.deepEqual(datesIn('Picnic 5/6, bring chairs', '2027-03-07'), [ '2027-05-06' ]);
+  assert.deepEqual(datesIn('Picnic 5/6 Bring chairs', '2027-03-07'), [ '2027-05-06' ]);
+  assert.deepEqual(datesIn('Picnic 5/6 through 5/8', '2027-03-07'), [ '2027-05-06', '2027-05-08' ]);
+  const kept = carryOver({
+    previousText: '- 1/2 cup of flour\n- 5/6 grade class\n- Supper Mar 8',
+    previousWeek: '2027-03-07',
+    weekOf: '2027-03-14'
+  });
+  assert.deepEqual(kept.carried, [ '- 1/2 cup of flour', '- 5/6 grade class' ]);
+  assert.deepEqual(kept.dropped, [ '- Supper Mar 8' ]);
+});
+
+test('draftedHandSections names the printed hand sections Claude wrote in', () => {
+  assert.deepEqual(draftedHandSections([ 'announcements', 'figures' ]).map(item => item.id), [ 'announcements', 'figures' ]);
+  assert.deepEqual(draftedHandSections([ 'nonsense' ]), []);
+  assert.deepEqual(draftedHandSections(), []);
 });

@@ -98,7 +98,7 @@ export function buildBulletin({
     warnings.push({
       code: 'drafted',
       fields: drafted.map(item => item.field),
-      message: `Drafted by Claude, not yet checked by a person: ${labels.join('; ')}. Changing the box and saving clears this note.`
+      message: `Drafted by Claude, not yet checked by a person: ${labels.join('; ')}. Sign-off waits until a person has changed the box or confirmed it as read.`
     });
   }
   const eventList = fillEvents({ events, printDate: weekOf, choices: eventChoices });

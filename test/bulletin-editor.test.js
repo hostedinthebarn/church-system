@@ -94,6 +94,8 @@ test('a box drafted by Claude is flagged under the box, with the carried items e
   assert.match(html, /Drafted by Claude, not yet checked by a person/);
   assert.match(html, /<li>Potluck &lt;b&gt;Dec 20&lt;\/b&gt;<\/li><li>- Choir<\/li>/);
   assert.equal((html.match(/data-drafted=/g) || []).length, 1);
+  // The person can confirm a box they have read and want unchanged.
+  assert.match(html, /<button type="button" class="linkish" data-confirm="announcements">I have read this and it stays as it is<\/button>/);
   assert.ok(!handForm({}, '2026-12-06').includes('data-drafted'));
   // A flag with nothing carried says only that it was drafted.
   assert.ok(!handForm({}, '2026-12-06', {}, [ { field: 'devotional', carried: [] } ]).includes('<ul>'));

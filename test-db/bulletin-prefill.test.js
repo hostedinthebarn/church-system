@@ -47,7 +47,7 @@ test('it carries last week\'s announcements that still apply, flagged, and leave
   assert.equal(report.created, true);
   assert.equal(report.announcements.action, 'filled');
   assert.deepEqual(report.announcements.carried, [ 'Welcome our guests.', '- Choir 12/17' ]);
-  assert.equal(report.announcements.dropped, 2);
+  assert.equal(report.announcements.dropped.length, 2);
   const doc = await bulletin().findWeek(req, THIS);
   assert.equal(doc.announcements, 'Welcome our guests.\n\n- Choir 12/17');
   // Last week's devotional (the intro) is not carried or regenerated.
@@ -174,4 +174,61 @@ test('the MCP tool: registered as bulletin_prefill_week, office only, audited, a
 test('without the MCP the site still starts, and with it the tool is added', async () => {
   // The test app has no MCP module: nothing was registered and nothing broke.
   assert.equal(apos.modules['@hostedinthebarn/apostrophe-mcp'], undefined);
+});
+
+// Claude's own requests carry `aposAi`, as the MCP's actingReq does.
+const claudeReq = () => apos.task.getReq({ aposAi: true });
+
+test('everything Claude writes is flagged, a Claude edit never clears a flag, and sign-off stops on flagged text until a person edits or confirms it', async () => {
+  const week = '2027-03-07';
+  const ai = claudeReq();
+  const typed = { prayerRequests: 'Made-up prayer line', devotional: 'Made-up words', announcements: 'Made-up news', figures: 'Made-up figures' };
+  // Like bulletin_update_draft: a new week written through the manager.
+  await bulletin().insert(ai, {
+    ...bulletin().newInstance(), title: `Bulletin ${week}`, weekOf: week, status: 'draft', ...typed
+  });
+  let doc = await bulletin().findWeek(req, week);
+  assert.deepEqual(draftedOf(doc).map(item => item.field).sort(), [ 'announcements', 'devotional', 'figures', 'prayerRequests' ]);
+  // Claude rewriting a flagged box keeps the flag; rewriting to the same text changes nothing.
+  await bulletin().update(ai, { ...doc, announcements: 'Made-up news, reworded' });
+  doc = await bulletin().findWeek(req, week);
+  assert.equal(draftedOf(doc).length, 4);
+  assert.deepEqual(draftedOf(doc).find(item => item.field === 'announcements').carried, []);
+  // Claude emptying a box leaves nothing to read.
+  await bulletin().update(ai, { ...doc, shutIns: 'x' });
+  await bulletin().update(ai, { ...(await bulletin().findWeek(req, week)), shutIns: '' });
+  assert.ok(!draftedOf(await bulletin().findWeek(req, week)).some(item => item.field === 'shutIns'));
+  // Sign-off names the flagged sections.
+  const measured = { overflow: [ { panel: 'left', lines: 0 } ] };
+  await assert.rejects(
+    () => bulletin().setStatus(req, week, { status: 'signedOff', ...measured }),
+    /Claude wrote text in: Prayer List, Welcome!, Announcements, Last Sunday/
+  );
+  // A person edits one box and confirms the others.
+  await bulletin().save(req, week, { hand: { devotional: 'Her own words' } });
+  await assert.rejects(() => bulletin().confirmDrafted(ai, week, 'prayerRequests'), /Only a person/);
+  await assert.rejects(() => bulletin().confirmDrafted(req, week, 'devotional'), /not flagged/);
+  await bulletin().confirmDrafted(req, week, 'prayerRequests');
+  await bulletin().confirmDrafted(req, week, 'announcements');
+  await assert.rejects(
+    () => bulletin().setStatus(req, week, { status: 'signedOff', ...measured }),
+    /Claude wrote text in: Last Sunday/
+  );
+  await bulletin().confirmDrafted(req, week, 'figures');
+  assert.equal((await bulletin().setStatus(req, week, { status: 'signedOff', ...measured })).status, 'signedOff');
+  assert.equal((await bulletin().findWeek(req, week)).announcements, 'Made-up news, reworded');
+});
+
+test('the prefill tool reports the items it dropped, and a person\'s confirm leaves the text exactly as it was', async () => {
+  const last = '2027-04-04';
+  const next = '2027-04-11';
+  await bulletin().save(req, last, { hand: { announcements: 'Supper Apr 4\n\n- 1/2 cup of flour for the bake sale\n- 5/6 grade class meets in the hall' } });
+  const report = await prefillWeek(bulletin(), req, next);
+  assert.deepEqual(report.announcements.dropped, [ 'Supper Apr 4' ]);
+  assert.equal(report.announcements.carried.length, 2);
+  const before = (await bulletin().findWeek(req, next)).announcements;
+  await bulletin().confirmDrafted(req, next, 'announcements');
+  const after = await bulletin().findWeek(req, next);
+  assert.equal(after.announcements, before);
+  assert.deepEqual(draftedOf(after), []);
 });
