@@ -51,3 +51,11 @@ test('office untick, cancelled normal events kept, members-only included, sorted
 test('bad print date', () => {
   assert.throws(() => bulletinEvents([], '15 Nov'), RangeError);
 });
+
+test('a postponed regular service is listed (LGC-157)', () => {
+  const list = bulletinEvents([
+    ev('plain', '2026-11-22T16:00:00Z', { isRegularService: true }),
+    ev('later', '2026-11-22T16:00:00Z', { isRegularService: true, status: 'postponed' })
+  ], print);
+  assert.deepEqual(ids(list), ['later']);
+});

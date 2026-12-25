@@ -170,6 +170,7 @@ module.exports = {
           endDate: piece.endDate || piece.startDate,
           time: piece.allDay ? '' : time.format(piece.start),
           cancelled: piece.status === 'cancelled',
+          postponed: piece.status === 'postponed',
           movedFrom: self.apos.event.movedFromText(piece, req.locale || 'en'),
           membersOnly: piece.publicEvent === false
         }));
@@ -238,10 +239,11 @@ module.exports = {
               imageAlt: (image && image.alt) || '',
               cancelled: piece.status === 'cancelled',
               changed: piece.status === 'changed',
+              postponed: piece.status === 'postponed',
               movedFrom: self.apos.event.movedFromText(piece, locale),
               past: piece.endDate < today,
-              rsvp: Boolean(piece.rsvp) && piece.status !== 'cancelled',
-              googleUrl: piece.status === 'cancelled'
+              rsvp: Boolean(piece.rsvp) && ![ 'cancelled', 'postponed' ].includes(piece.status),
+              googleUrl: [ 'cancelled', 'postponed' ].includes(piece.status)
                 ? ''
                 : googleCalendarUrl(
                   self.apos.event.feedShape(piece, absolute)

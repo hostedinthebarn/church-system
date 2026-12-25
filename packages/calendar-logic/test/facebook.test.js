@@ -68,3 +68,20 @@ test('regular service: tick-box off keeps it quiet', () => {
   assert.equal(act(reg, { ...reg, status: 'cancelled', facebookOnChange: false }, false), 'none');
   assert.equal(act(reg, { ...reg, status: 'cancelled', facebookOnChange: true }, false), 'post');
 });
+
+test('postponed (LGC-157): no first post, an existing post is edited to POSTPONED once', () => {
+  const postponed = { ...base, status: 'postponed' };
+  assert.equal(act(base, postponed, false), 'none');
+  assert.equal(act(base, postponed, true), 'edit-postponed');
+  assert.equal(act(postponed, postponed, true), 'none');
+  assert.equal(act(postponed, { ...postponed, place: 'X' }, true), 'none');
+  // A new date with the status set back is an ordinary Updated edit.
+  assert.equal(act(postponed, { ...base, startsAt: '2026-12-05T18:00:00Z' }, true), 'edit-updated');
+});
+
+test('regular service: postponed posts once, then edits', () => {
+  const postponed = { ...reg, status: 'postponed' };
+  assert.equal(act(reg, postponed, false), 'post');
+  assert.equal(act(reg, postponed, true), 'edit-postponed');
+  assert.equal(act(postponed, postponed, true), 'none');
+});

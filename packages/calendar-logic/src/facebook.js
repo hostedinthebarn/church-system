@@ -18,6 +18,8 @@ function detailsChanged(prev, cur) {
 //                     post should read CANCELLED, from current.status)
 //   'edit-updated'    edit the existing post, "Updated:" at the start
 //   'edit-cancelled'  edit the existing post to "CANCELLED" (never delete)
+//   'edit-postponed'  edit the existing post to "POSTPONED" (never delete);
+//                     a postponed event with no new date gets no first post
 //
 // previous: the event before the change, or null (just created or no change)
 // current:  { isPublic, isRegularService, status, startsAt, endsAt, place,
@@ -33,26 +35,35 @@ export function facebookAction({ previous, current, posted, now }) {
   }
   const cancelledNow =
     previous !== null && current.status === 'cancelled' && previous.status !== 'cancelled';
+  const postponedNow =
+    previous !== null && current.status === 'postponed' && previous.status !== 'postponed';
+  const off = current.status === 'cancelled' || current.status === 'postponed';
 
   if (current.isRegularService) {
-    const relevant = cancelledNow || (previous !== null && timeMoved(previous, current));
+    const relevant = cancelledNow || postponedNow || (previous !== null && timeMoved(previous, current));
     if (!relevant || current.facebookOnChange === false) {
       return 'none';
     }
     if (!posted) {
       return 'post';
     }
-    return cancelledNow ? 'edit-cancelled' : 'edit-updated';
+    if (cancelledNow) {
+      return 'edit-cancelled';
+    }
+    return postponedNow ? 'edit-postponed' : 'edit-updated';
   }
 
   if (!posted) {
     const due = toMs(current.announceFrom) <= toMs(now) && toMs(current.startsAt) > toMs(now);
-    return due && current.status !== 'cancelled' ? 'post' : 'none';
+    return due && !off ? 'post' : 'none';
   }
   if (cancelledNow) {
     return 'edit-cancelled';
   }
-  if (current.status !== 'cancelled' && previous !== null && detailsChanged(previous, current)) {
+  if (postponedNow) {
+    return 'edit-postponed';
+  }
+  if (!off && previous !== null && detailsChanged(previous, current)) {
     return 'edit-updated';
   }
   return 'none';

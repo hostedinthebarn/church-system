@@ -13,6 +13,7 @@
             <h3>
               {% if event.url %}<a href="{{ event.url }}">{% if event.cancelled %}<del>{{ event.title }}</del>{% else %}{{ event.title }}{% endif %}</a>{% else %}{% if event.cancelled %}<del>{{ event.title }}</del>{% else %}{{ event.title }}{% endif %}{% endif %}
               {% if event.cancelled %}<span class="tag grey">{{ __t('church:eventStatusCancelled') }}</span>{% endif %}
+              {% if event.postponed %}<span class="tag grey">{{ __t('church:eventStatusPostponed') }}</span>{% endif %}
             </h3>
             <p>{{ event.when }}{% if event.place %} · {{ event.place }}{% endif %}</p>
             {% if event.past %}<p><strong>{{ __t('church:eventsBlockPast') }}</strong></p>{% endif %}

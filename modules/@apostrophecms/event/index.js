@@ -133,6 +133,10 @@ module.exports = {
               value: 'changed'
             },
             {
+              label: 'church:eventStatusPostponed',
+              value: 'postponed'
+            },
+            {
               label: 'church:eventStatusCancelled',
               value: 'cancelled'
             }
@@ -722,16 +726,16 @@ module.exports = {
       },
       // A regular service on its usual footing (LGC-121): about 150 a year,
       // each with its own page, so search engines are told to skip them and
-      // visitors are sent to the service times instead. A cancelled or changed
+      // visitors are sent to the service times instead. A cancelled, postponed or changed
       // one is news, so it keeps its page, as its JSON-LD does (lib/jsonld.js).
       isRoutineService(piece) {
         return Boolean(piece && piece.regularService) &&
-          ![ 'cancelled', 'changed' ].includes(piece.status);
+          ![ 'cancelled', 'changed', 'postponed' ].includes(piece.status);
       },
       movedFromText(piece, locale = 'en') {
         const list = piece.previousStartDates || [];
         const last = list[list.length - 1];
-        if (!last || !last.at || piece.status === 'cancelled') {
+        if (!last || !last.at || [ 'cancelled', 'postponed' ].includes(piece.status)) {
           return '';
         }
         const zone = { timeZone: timeZone() };
