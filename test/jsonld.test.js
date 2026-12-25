@@ -328,3 +328,22 @@ test('a changed event with no recorded move, or an empty list, still has no even
   }), ctx), false);
   assert.equal('previousStartDate' in eventNode(piece({ status: 'changed' }), ctx), false);
 });
+
+// LGC-157: postponed, new date not set.
+test('a postponed one-off is EventPostponed and keeps its original startDate', () => {
+  const node = eventNode(piece({ status: 'postponed' }), ctx);
+  assert.equal(node.eventStatus, 'https://schema.org/EventPostponed');
+  assert.equal(node.startDate, '2026-12-06T11:00:00-06:00');
+  assert.equal('previousStartDate' in node, false);
+});
+
+test('postponed wins over an earlier recorded move; a new date and status back gives EventRescheduled', () => {
+  const moved = [ { at: '2026-12-01T18:00:00.000Z', allDay: false } ];
+  assert.equal(eventNode(piece({ status: 'postponed', previousStartDates: moved }), ctx).eventStatus, 'https://schema.org/EventPostponed');
+  assert.equal(eventNode(piece({ status: 'scheduled', previousStartDates: moved }), ctx).eventStatus, 'https://schema.org/EventRescheduled');
+});
+
+test('a postponed regular service is an Event; a members-only postponed event is not', () => {
+  assert.equal(eventNode(piece({ regularService: true, status: 'postponed' }), ctx).eventStatus, 'https://schema.org/EventPostponed');
+  assert.equal(eventNode(piece({ publicEvent: false, status: 'postponed' }), ctx), null);
+});

@@ -206,6 +206,9 @@
     if (e.status === 'cancelled') {
       extra.push(t('evoCancelled'));
     }
+    if (e.status === 'postponed') {
+      extra.push(t('evoPostponed'));
+    }
     if (!e.published) {
       extra.push(t('evoDraft'));
     }
@@ -373,6 +376,9 @@
     }
     if (e.status === 'changed') {
       flags.push(t('evoChanged'));
+    }
+    if (e.status === 'postponed') {
+      flags.push(t('evoPostponed'));
     }
     if (!e.published) {
       flags.push(t('evoDraft'));
