@@ -28,7 +28,7 @@ const STRINGS = [
   'evoRepeatMonthly', 'evoEnds', 'evoEndsNever', 'evoEndsOn', 'evoEndsAfter', 'evoTimes',
   'evoMoreOptions', 'evoFewerOptions', 'evoSave', 'evoCancelForm', 'evoClose', 'evoEdit',
   'evoCancelEvent', 'evoRestore', 'evoDelete', 'evoPublish', 'evoDraft', 'evoCancelled',
-  'evoChanged', 'evoRepeats', 'evoScopeTitleEdit', 'evoScopeTitleCancel',
+  'evoChanged', 'evoPostponed', 'evoRepeats', 'evoScopeTitleEdit', 'evoScopeTitleCancel',
   'evoScopeTitleDelete', 'evoScopeThis', 'evoScopeFollowing', 'evoScopeAll', 'evoOk',
   'evoDeleteConfirm', 'evoSaved', 'evoFailed', 'evoDayLabel', 'evoAddOn', 'evoMoreCount',
   'evoRepeatFixed', 'evoAdmin', 'evoLoading', 'evoNth1', 'evoNth2', 'evoNth3', 'evoNth4',

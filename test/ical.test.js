@@ -138,3 +138,16 @@ test('the more-information link goes in the description and the Google details, 
   });
   assert.match(linkOnly.replace(/\r\n /g, ''), /DESCRIPTION:https:\/\/example.com\/retreat/);
 });
+
+test('a postponed event stays at its date, marked POSTPONED and TENTATIVE (LGC-157)', () => {
+  const ics = buildFeed({
+    name: 'Church events',
+    host: 'church.test',
+    events: [ { ...service, status: 'postponed' } ],
+    now: new Date('2026-11-17T00:00:00Z')
+  });
+  assert.ok(lines(ics).includes('STATUS:TENTATIVE'));
+  assert.ok(lines(ics).some(l => l.startsWith('SUMMARY:POSTPONED: ')));
+  assert.ok(lines(ics).includes('DTSTART:20261206T160000Z'));
+  assert.match(googleCalendarUrl({ ...service, status: 'postponed' }), /POSTPONED/);
+});

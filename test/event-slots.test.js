@@ -270,6 +270,9 @@ test('changeKind: date, time, place and a cancellation count; other edits don\'t
     status: 'cancelled'
   }), null);
   assert.equal(slots.changeKind(null, before), null);
+  // LGC-157: newly postponed is told once.
+  assert.equal(slots.changeKind(before, { ...before, status: 'postponed' }), 'postponed');
+  assert.equal(slots.changeKind({ ...before, status: 'postponed' }, { ...before, status: 'postponed' }), null);
 });
 
 test('the confirmation and change emails say what they should', () => {
@@ -309,4 +312,14 @@ test('the confirmation and change emails say what they should', () => {
   }, t);
   assert.match(cancelled.subject, /rsvpChangeSubjectCancelled/);
   assert.doesNotMatch(cancelled.text, /rsvp\/abc|Greeter/);
+  const postponed = slots.changeNotice(person, {
+    kind: 'postponed',
+    title: 'Supper',
+    when: 'Monday',
+    slots: [ 'Greeter' ],
+    rsvpUrl: 'https://x/rsvp/abc'
+  }, t);
+  assert.match(postponed.subject, /rsvpChangeSubjectPostponed/);
+  assert.match(postponed.text, /rsvpChangePostponedLine/);
+  assert.doesNotMatch(postponed.text, /rsvp\/abc|Greeter/);
 });

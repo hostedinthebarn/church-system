@@ -18,6 +18,8 @@
     <h1{% if status == 'cancelled' %} style="text-decoration: line-through"{% endif %}>{{ data.piece.title }}</h1>
     {% if status == 'cancelled' %}
       <p role="status"><strong>{{ __t('church:eventStatusCancelled') }}</strong></p>
+    {% elif status == 'postponed' %}
+      <p role="status"><strong>{{ __t('church:eventStatusPostponed') }}</strong> {{ __t('church:eventPostponedNote') }}</p>
     {% elif status == 'changed' %}
       <p role="status"><strong>{{ __t('church:eventStatusChanged') }}</strong></p>
     {% endif %}
