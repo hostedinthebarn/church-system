@@ -8,8 +8,10 @@ const { setTimeZone } = require('../lib/time-zone.js');
 // tests work out "today" before they start the app (LGC-103).
 setTimeZone(require('../sites/la-grange/config.js').timeZone);
 
-async function start(extra = {}) {
+// `top` is for Apostrophe's own top-level options, such as `baseUrl`.
+async function start(extra = {}, top = {}) {
   return t.create({
+    ...top,
     // Makes Apostrophe look for our modules/ folder at the repo root.
     root: {
       filename: path.join(__dirname, '..', 'app.js'),
