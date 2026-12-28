@@ -4,7 +4,7 @@ An open-source church website and members area, built on [ApostropheCMS 4](https
 
 **Status:** proof of concept, running on made-up demo data. Nothing here holds real member information.
 
-It covers a public home page and calendar, a members directory with households, groups and a servers roster, events with calendar feeds, a weekly bulletin, and a weekly task list for the church office. Volunteers can also update it by asking Claude, through the companion [apostrophe-mcp](https://github.com/hostedinthebarn/apostrophe-mcp) server.
+It covers a public home page and calendar, a members directory with households, groups and a servers roster, events with calendar feeds, a weekly bulletin, and a weekly task list for the church office. Volunteers can also update it by asking Claude, through the site's own MCP server (`docs/mcp-tools.md` lists what Claude can do, and who may ask).
 
 MIT licensed; the fonts (Jost, Inter) are OFL, see THIRD-PARTY-NOTICES.md. The church's logo is never in this repo: the office uploads it in the site settings. Changes reach `main` through pull requests only.
 
@@ -55,7 +55,7 @@ The office builds the weekly bulletin at `/bulletin/<date>/edit`; a person signs
 - **Sign-off waits for a person.** The status route refuses "Sign off" while any printed hand section (Prayer List, Welcome!, Announcements, Last Sunday) has no text in any of its boxes, and the edit screen lists the empty ones under "Check before signing off". A church that is happy to leave one empty lists its id in `bulletin.optionalSections` in its site config.
 - **Privacy.** The tool's reply holds counts and public event wording only: no member names, no contact details, no dates of birth. Birthdays and anniversaries are off unless the church sets `bulletin.switches.birthdays.print`; when on, they are adults only, never someone who has hidden the date, never an age or a year.
 - **Values come from config.** The coming Sunday is worked out in the site's time zone (`timeZone` in the site config); nothing about the church is in the code.
-- **Tests use made-up names, dates and text only.** `packages/bulletin-logic/test/carry.test.js`, `test-db/bulletin-prefill.test.js` and `test-db/bulletin-prefill-mcp.test.js` cover the carry-over, the "never touch existing content" rule, the flags, the refusals and the sign-off rule.
+- **Tests use made-up names, dates and text only.** `packages/bulletin-logic/test/carry.test.js`, `test-db/bulletin-prefill.test.js` and `test-db/church-mcp-weekly.test.js` cover the carry-over, the "never touch existing content" rule, the flags, the refusals and the sign-off rule.
 
 ### Events and calendar feeds (LGC-41)
 
