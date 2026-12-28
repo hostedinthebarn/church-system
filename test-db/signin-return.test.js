@@ -112,7 +112,14 @@ function browser() {
   };
 }
 
-const unescapeHtml = text => text.replace(/&amp;/g, '&').replace(/&#x2F;/g, '/').replace(/&#39;/g, '\'').replace(/&quot;/g, '"');
+// One pass, so an entity that decodes to another entity's text is left alone
+const ENTITIES = {
+  amp: '&',
+  quot: '"',
+  '#39': '\'',
+  '#x2F': '/'
+};
+const unescapeHtml = text => text.replace(/&(amp|quot|#39|#x2F);/g, (whole, name) => ENTITIES[name]);
 const hiddenReturnTo = page => {
   const found = /<input type="hidden" name="returnTo" value="([^"]*)"/.exec(page.text);
   return found && unescapeHtml(found[1]);
