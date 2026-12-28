@@ -16,6 +16,7 @@ lib/mail.js\tapiKey: env.RESEND_API_KEY,
 modules/church-signin/index.js\t// Passwordless sign-in
 modules/church-signin/index.js\tpassword: crypto.randomBytes(48)
 modules/church-site/i18n/church/en.json\tThere is no password.
+modules/@apostrophecms/mcp/index.js\tkeyCount: self.apiKeys.size,
 lib/signin.js\t\'?\'}token=${encodeURIComponent(token)}'
 PATTERNS='client_secret|GOCSPX-|api[_-]?key|BEGIN [A-Z ]*PRIVATE KEY|refresh_token|AKIA[0-9A-Z]{16}|Bearer |password|token='
 
