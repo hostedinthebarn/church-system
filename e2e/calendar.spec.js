@@ -94,6 +94,18 @@ function suite(viewportName, viewport) {
       await expect(page.locator('td[aria-current="date"]')).toContainText(String(Number(today.slice(8))));
     });
 
+    // Near a month's edge, today is also a greyed cell in the neighbouring
+    // month's grid. That happens on a few days a month only, so mark today's
+    // cell as one here and check it on every run.
+    test('today is readable when it is a neighbouring month\'s cell', async ({ page }) => {
+      test.skip(!desktop, 'the grid is the desktop view');
+      await page.goto(url(monthOf(today)));
+      const cell = page.locator('td[aria-current="date"]');
+      await cell.evaluate(td => td.classList.add('outside'));
+      await expect(cell).toHaveClass(/outside/);
+      await noAxeViolations(page);
+    });
+
     test('a month with events and an empty month pass axe', async ({ page }) => {
       await page.goto(url(monthOf(singing)));
       await noAxeViolations(page);

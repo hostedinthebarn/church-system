@@ -511,7 +511,9 @@ legend { padding: 0 0.4rem; font-weight: 700; }
   .cal-grid td:last-child { border-right: 0; }
   .cal-grid tr:last-child td { border-bottom: 0; }
   .cal-grid td.outside { background: #faf9fb; }
-  .cal-grid td.outside .cal-day { color: #6b6b6b; }
+  // Not today: near a month's edge, today is also a neighbouring-month cell,
+  // and this grey on its brand-coloured circle is 2.06:1 (WCAG 1.4.3).
+  .cal-grid td.outside:not([aria-current='date']) .cal-day { color: #6b6b6b; }
   .cal-grid ul { display: grid; gap: 2px; margin: 0.2rem 0 0; }
   .cal-grid ul li { margin: 0; }
   .cal-grid .cal-event { font-size: 0.85rem; }

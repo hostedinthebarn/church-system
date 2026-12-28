@@ -10,6 +10,9 @@ const PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'e2e-only-password';
 
 test.describe.configure({ mode: 'serial' });
 
+// The occurrences the Events manager lists, in its order. It hides events that
+// have ended, so on a Sunday afternoon that morning's worship is not its first
+// row; leave those out here too, or row n and drafts[n] are different events.
 async function drafts(title) {
   const client = await MongoClient.connect(e2eMongoUri());
   try {
@@ -17,6 +20,7 @@ async function drafts(title) {
       type: '@apostrophecms/event',
       aposMode: 'draft',
       aposLocale: 'en:draft',
+      end: { $gt: new Date() },
       title
     }).toArray();
     return found.sort((a, b) => a.start - b.start);
