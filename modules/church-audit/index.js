@@ -120,6 +120,43 @@ module.exports = {
           changes
         });
       },
+      // One entry for a call to one of the church's MCP tools (LGC-208), so the
+      // office can see who asked Claude for what, and what the answer was: the
+      // person it acted for, the tool, a hash of the arguments (never the
+      // arguments) and the outcome. It sits among the record changes on the
+      // office-wide page.
+      async recordToolCall(req, {
+        tool, outcome, reason = null, argsHash
+      }) {
+        if (self.paused) {
+          return;
+        }
+        const user = req && req.user && (req.user.realUser || req.user);
+        await self.collection.insertOne({
+          at: new Date(),
+          action: 'mcp-tool',
+          recordType: 'mcp-tool',
+          recordId: null,
+          recordTitle: `Claude: ${tool}`,
+          personIds: user && user.personId ? [ user.personId ] : [],
+          by: user
+            ? {
+              _id: user._id,
+              username: user.username,
+              title: user.title
+            }
+            : null,
+          changes: [ {
+            field: 'call',
+            old: null,
+            new: reason ? `${outcome}: ${reason}` : outcome
+          }, {
+            field: 'arguments (hash)',
+            old: null,
+            new: argsHash
+          } ]
+        });
+      },
       // Runs `fn` with the trail switched off. Only the demo reset uses it, so
       // that putting back the seed does not write an entry for every record.
       // Edits made by anyone else while it runs are not recorded either.

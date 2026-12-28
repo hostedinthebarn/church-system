@@ -73,6 +73,7 @@ require('apostrophe')({
     // people. There are no API keys: people sign in.
     '@apostrophecms/mcp': { enabled: mcpOn },
     '@apostrophecms/harness': { options: { publishMcp: false } },
+    ...(mcpOn ? { 'church-mcp': {} } : {}),
     'church-site': { options: { site } },
     theme: {},
     'content-page': {},
