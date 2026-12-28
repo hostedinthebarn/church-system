@@ -2,6 +2,8 @@
 
 Claude connects through Apostrophe's own MCP server (ADR 0004). This is what it can do, who may do it, and what replaced each tool of our old `@hostedinthebarn/apostrophe-mcp`, which is retired in LGC-209. It is kept up to date by each LGC-208 pull request.
 
+**Office tools** (bulletin, roster, tasks) act as the person who signed in, and only if that person is office staff (an administrator); anyone else is refused with "Only the office can use this tool." and the refusal is on the audit trail.
+
 ## The rules every tool lives under
 
 - **Claude acts as a contributor**, whoever signed in: it can read and **draft**, never publish or delete. A person publishes, in the site's own screens.
@@ -20,9 +22,13 @@ The church's own tools (`modules/church-mcp`, tagged `mcp`, so the site's own as
 |---|---|---|---|
 | `whoami` | Says who signed in, their role, and that Claude works as a contributor. | anyone connected | this PR |
 | `events_list` | Lists events from today (or `from`) to `to`, in date order, `limit` up to 50, `page`. Dates are the church's own (its time zone). | anyone connected | this PR |
-| `bulletin_get_week`, `bulletin_update_draft` | The week's typed boxes; saves them as a draft (refused once signed off or printed). | office | LGC-208 part 2 |
-| `roster_gaps`, `roster_draft_next_month` | Problems in a month's roster; suggests and saves next month as a draft (refused if one exists). | office, demo data only | LGC-208 part 2 |
-| `tasks_this_week`, `task_add`, `task_tick`, `task_untick` | The week's office tasks; add a one-off; tick or untick one under the person's name. | office | LGC-208 part 2 |
+| `bulletin_get_week` | Reads one week's typed boxes (prayer list, devotional, announcements, figures), and which boxes Claude wrote that a person has not yet confirmed. | office | this PR |
+| `bulletin_update_draft` | Saves the boxes it names as a draft, creating the week if there is none. Flagged "drafted by Claude" until a person edits or confirms the box. Refused once the bulletin is signed off or printed. Never the status, sign-off or event ticks. | office | this PR |
+| `bulletin_prefill_week` | Starts a week: carries last week's still-current announcements into an empty box (flagged), and reports what the church's records already fill and what only a person can write. | office | this PR |
+| `roster_gaps` | What is wrong in a month's servers roster (saved or suggested): empty slots, people away, doubled up. Changes nothing. | office, demo data only | this PR |
+| `roster_draft_next_month` | Suggests next month by the site's rotation and saves it as a draft. Nobody is emailed; a person publishes on the roster screen. Refused if that month has a roster. | office, demo data only | this PR |
+| `tasks_this_week` | The week's office tasks, who owns each and who ticked it, and the people a task can go to. | office | this PR |
+| `task_add`, `task_tick`, `task_untick` | Add a one-off task; tick or untick one under the signed-in person's name. This week only. | office | this PR |
 | `directory_search` | Households and people by name: names and serving roles only. | office, demo data only | LGC-208 part 3 |
 
 ## Every tool of the old package, and what replaced it
@@ -34,10 +40,11 @@ The church's own tools (`modules/church-mcp`, tagged `mcp`, so the site's own as
 | `event_get` | `get_document` (or `events_list`) | Generic. |
 | `event_create_draft` | `create_piece` (type `@apostrophecms/event`) | Single-day only: a repeating or several-day event is refused with the reason. `church-roles` still decides who may add what (an event editor, a group leader's own group, not a regular service). |
 | `event_update_draft` | `update_document` | One occurrence only: it becomes its own, as in the admin editor. A change to a series' dates, or "this and all after", is refused. Move, cancel (status) and details work. |
-| `bulletin_get_week`, `bulletin_update_draft` | same names, LGC-208 part 2 | |
-| `roster_gaps`, `roster_draft_next_month` | same names, LGC-208 part 2 | |
-| `tasks_this_week`, `task_add`, `task_tick` | same names, LGC-208 part 2 | |
-| `task_untick` | `task_untick`, LGC-208 part 2 | Was added by LGC-180's build of the old package but is missing from the build the site pinned after the 4.35 update; the church's `tasks` module has `untick`, so it is ported. |
+| `bulletin_get_week`, `bulletin_update_draft` | same names | Same allow-listed boxes and rules. Now also reports which boxes are Claude's and unconfirmed. |
+| `bulletin_prefill_week` | same name | The bulletin module registered it with the old package, so it vanished when the site switched in LGC-206 (nothing noticed: its test loaded the old package). `church-mcp` registers it now; the bulletin module no longer depends on the old package. |
+| `roster_gaps`, `roster_draft_next_month` | same names | Same rules, demo data only. |
+| `tasks_this_week`, `task_add`, `task_tick` | same names | Same. |
+| `task_untick` | `task_untick` | Was added by LGC-180's build of the old package but is missing from the build the site pinned after the 4.35 update; the church's `tasks` module has `untick`, so it is ported. |
 | `directory_search` | same name, LGC-208 part 3 | |
 | `image_upload` | not ported | The generic `save_image_to_media` is refused under the cap, as tested in LGC-206. Pictures go in through the admin screens; photos of people also wait on LGC-137. The old tool's upload-by-link (with its hardening) is not replaced. |
 | `page_areas_get` | `get_page_tree`, `get_document` | Generic. |

@@ -13,16 +13,16 @@
 //                                unsaved boxes and ticks; stores nothing (LGC-129)
 //   POST /bulletin/<date>/status draft | signedOff | printed
 //
-// Claude's help (LGC-160): the MCP tool `bulletin_prefill_week` (lib/prefill.js)
-// starts a week from last week's announcements and reports what the records
-// fill; it never writes a hand section, the intro or anything a person typed,
+// Claude's help (LGC-160): the MCP tool `bulletin_prefill_week` (modules/church-mcp,
+// which runs lib/prefill.js) starts a week from last week's announcements and
+// reports what the records fill; it never writes a hand section, the intro or
+// anything a person typed,
 // and it flags what it wrote in `drafted` until a person edits that box. The
 // status route refuses sign-off while a hand section is empty.
 const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
 const { renderEditor, renderPreview } = require('./lib/editor.js');
 const { lastWeekText } = require('./lib/last-week.js');
-const { registerPrefillTool } = require('./lib/prefill.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = [ 'draft', 'signedOff', 'printed' ];
@@ -154,15 +154,6 @@ module.exports = {
   },
   handlers(self) {
     return {
-      'apostrophe:modulesRegistered': {
-        // Claude's helper for the weekly build, when the site has the MCP.
-        addPrefillTool() {
-          const mcp = self.apos.modules['@hostedinthebarn/apostrophe-mcp'];
-          if (mcp) {
-            registerPrefillTool(mcp, self);
-          }
-        }
-      },
       beforeSave: {
         titleAndDate(req, doc) {
           if (!DATE_RE.test(doc.weekOf || '')) {

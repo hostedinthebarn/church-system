@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  argsHash, clip, eventSummary, seriesRefusal, validDate, EVENT_FIELDS
+  argsHash, clip, eventSummary, seriesRefusal, validDate, nextMonth, MONTH, EVENT_FIELDS
 } = require('../lib/mcp-tools.js');
 
 test('validDate wants a real calendar day written YYYY-MM-DD', () => {
@@ -134,4 +134,25 @@ test('"this and all after" is refused whatever else the save says', () => {
     doc: { dateType: 'single' },
     seriesScope: 'this'
   }), null);
+});
+
+test('nextMonth is the month after now on the church\'s calendar, and rolls over the year', () => {
+  assert.equal(nextMonth(new Date('2026-12-28T12:00:00Z'), 'America/Chicago'), '2027-01');
+  assert.equal(nextMonth(new Date('2026-06-15T12:00:00Z'), 'America/Chicago'), '2026-07');
+  // 03:00 UTC on 1 December is still 30 November in Chicago
+  assert.equal(nextMonth(new Date('2026-12-01T03:00:00Z'), 'America/Chicago'), '2026-12');
+  // 23:30 on 30 June in Chicago is already 1 July in UTC
+  assert.equal(nextMonth(new Date('2026-07-01T04:30:00Z'), 'America/Chicago'), '2026-07');
+  assert.equal(nextMonth(new Date('2026-07-01T04:30:00Z'), 'UTC'), '2026-08');
+  // The church's own zone when none is given
+  assert.match(nextMonth(), MONTH);
+});
+
+test('MONTH wants a real month written YYYY-MM', () => {
+  for (const good of [ '2031-01', '2031-12', '1999-09' ]) {
+    assert.equal(MONTH.test(good), true, good);
+  }
+  for (const bad of [ '2031-00', '2031-13', '2031-1', '31-01', '2031-01-01', 'April', '' ]) {
+    assert.equal(MONTH.test(bad), false, bad);
+  }
 });

@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { start, destroy, makeHousehold, makePerson } = require('./helpers.js');
-const { prefillWeek, registerPrefillTool } = require('../modules/bulletin/lib/prefill.js');
+const { prefillWeek } = require('../modules/bulletin/lib/prefill.js');
 
 let apos;
 let req;
@@ -137,43 +137,6 @@ test('the report names no member: roster and birthdays are counts, and birthdays
   assert.ok(Array.isArray(off.events.inBulletin));
   assert.ok(off.setOnce.some(item => item.id === 'contact' && item.filled));
   assert.ok(off.setOnce.some(item => item.id === 'leadership' && !item.filled));
-});
-
-test('the MCP tool: registered as bulletin_prefill_week, office only, audited, and it cannot sign off', async () => {
-  const tools = new Map();
-  const audits = [];
-  const mcp = {
-    addTool: tool => tools.set(tool.name, tool),
-    actingReq: user => apos.task.getReq({ user, mode: 'draft' })
-  };
-  registerPrefillTool(mcp, bulletin());
-  const tool = tools.get('bulletin_prefill_week');
-  assert.equal(tool.readOnly, false);
-  assert.deepEqual(Object.keys(tool.inputSchema), [ 'weekOf' ]);
-  assert.ok(!/sign(ed)? off/i.test(Object.keys(tool.inputSchema).join()));
-  const ctx = user => ({ user, audit: extra => audits.push(extra) });
-
-  // A member who is not office admin is refused.
-  await assert.rejects(
-    () => tool.handler(null, { weekOf: THIS }, ctx({ role: 'guest', _id: 'guest' })),
-    /Only the office/
-  );
-  const result = await tool.handler(null, { weekOf: '2027-02-07' }, ctx({ role: 'admin', _id: 'admin-user' }));
-  assert.equal(result.weekOf, '2027-02-07');
-  assert.equal(result.status, 'draft');
-  assert.deepEqual(audits.at(-1), {
-    docType: 'bulletin', weekOf: '2027-02-07', created: true, changed: [ 'announcements' ]
-  });
-  // With no date it means the coming Sunday, in the church's time zone.
-  const dflt = await tool.handler(null, {}, ctx({ role: 'admin', _id: 'admin-user' }));
-  assert.equal(dflt.weekOf, require('../lib/rules.js').bulletinSunday());
-  // A refusal from the site reads as a refusal.
-  await assert.rejects(() => tool.handler(null, { weekOf: '2027-02-08' }, ctx({ role: 'admin', _id: 'admin-user' })), /Sunday/);
-});
-
-test('without the MCP the site still starts, and with it the tool is added', async () => {
-  // The test app has no MCP module: nothing was registered and nothing broke.
-  assert.equal(apos.modules['@hostedinthebarn/apostrophe-mcp'], undefined);
 });
 
 // Claude's own requests carry `aposAi`, as the MCP's actingReq does.
