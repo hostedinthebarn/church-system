@@ -16,7 +16,7 @@ const good = {
   },
   production: true,
   contributorCap: true,
-  apiKeyCount: 0,
+  keyCount: 0,
   canPublish: false
 };
 
@@ -64,8 +64,8 @@ test('in production the cap, no API keys and no publishing are required', () => 
   }).join(' '), /cap is off/);
   assert.match(setupProblems({
     ...good,
-    apiKeyCount: 1
-  }).join(' '), /apiKeys/);
+    keyCount: 1
+  }).join(' '), /access keys/);
   assert.match(setupProblems({
     ...good,
     canPublish: true
@@ -73,7 +73,7 @@ test('in production the cap, no API keys and no publishing are required', () => 
   assert.equal(setupProblems({
     ...good,
     contributorCap: false,
-    apiKeyCount: 2,
+    keyCount: 2,
     canPublish: true
   }).length, 3);
 });
@@ -83,7 +83,7 @@ test('outside production, tests and local work may use keys and switch the cap o
     ...good,
     production: false,
     contributorCap: false,
-    apiKeyCount: 2,
+    keyCount: 2,
     canPublish: true
   }), []);
 });

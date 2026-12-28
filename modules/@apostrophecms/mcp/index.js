@@ -31,7 +31,7 @@ module.exports = {
             managers: self.apos.doc.managers,
             production: process.env.NODE_ENV === 'production',
             contributorCap: self.options.contributorCap,
-            apiKeyCount: self.apiKeys.size,
+            keyCount: self.apiKeys.size,
             canPublish: self.apos.aposHarness.canDoorPublish('mcp')
           });
           if (problems.length) {

@@ -6,6 +6,12 @@ if (!sessionSecret && process.env.NODE_ENV === 'production') {
   throw new Error('Set CHURCH_SESSION_SECRET in production');
 }
 
+// Claude's sign-in (OAuth, for the MCP server) needs the site's absolute address,
+// APOS_BASE_URL, and with one set Apostrophe writes every link as an absolute one.
+// So the server is on in production, where a missing address stops the start, and
+// wherever the address is set. A local stack without it runs as before.
+const mcpOn = process.env.NODE_ENV === 'production' || Boolean(process.env.APOS_BASE_URL);
+
 // MongoDB comes from APOS_MONGODB_URI (Apostrophe reads it itself); there is
 // no other database option in this project.
 require('apostrophe')({
@@ -16,11 +22,6 @@ require('apostrophe')({
   // signed-in browser test timed out.
   root: module,
   shortName: 'church-system',
-  // The MCP server's sign-in (OAuth) needs the site's absolute address. Production
-  // sets APOS_BASE_URL; anywhere else it is the local one.
-  ...(process.env.APOS_BASE_URL || process.env.NODE_ENV === 'production'
-    ? {}
-    : { baseUrl: `http://localhost:${process.env.PORT || 3000}` }),
   modules: {
     '@apostrophecms/express': {
       options: {
@@ -70,7 +71,7 @@ require('apostrophe')({
     // Claude connects through Apostrophe's own MCP server (LGC-206, ADR 0004),
     // capped at contributor by modules/@apostrophecms/mcp. Publishing stays with
     // people. There are no API keys: people sign in.
-    '@apostrophecms/mcp': { enabled: true },
+    '@apostrophecms/mcp': { enabled: mcpOn },
     '@apostrophecms/harness': { options: { publishMcp: false } },
     'church-site': { options: { site } },
     theme: {},

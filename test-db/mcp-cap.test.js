@@ -155,6 +155,29 @@ test.after(async () => {
   await destroy(app.apos);
 });
 
+// ---------- how Claude finds the way in ----------
+
+// Claude starts with a request with no token: the 401 names the resource's
+// metadata, and that names the server that signs people in. Apostrophe 4.35 once
+// answered 404 on one of these addresses and nothing noticed: the page checks
+// passed while Claude could no longer be connected to the site.
+test('Claude can find the sign-in addresses', async () => {
+  const origin = `http://[::1]:${app.apos.modules['@apostrophecms/express'].server.address().port}`;
+  const challenge = await fetch(`${origin}/api/v1/@apostrophecms/mcp`, { method: 'POST' });
+  assert.equal(challenge.status, 401);
+  const named = /resource_metadata="([^"]+)"/.exec(challenge.headers.get('www-authenticate'));
+  assert.notEqual(named, null, 'the 401 names the resource metadata');
+  const resource = await fetch(origin + new URL(named[1]).pathname);
+  assert.equal(resource.status, 200);
+  assert.equal((await resource.json()).authorization_servers.length, 1);
+  const server = await fetch(`${origin}/.well-known/oauth-authorization-server`);
+  assert.equal(server.status, 200);
+  const found = await server.json();
+  for (const key of [ 'issuer', 'authorization_endpoint', 'token_endpoint', 'registration_endpoint' ]) {
+    assert.match(found[key], /^https?:\/\//, key);
+  }
+});
+
 // ---------- what a connection can read ----------
 
 const SECRETS = [
