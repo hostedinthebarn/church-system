@@ -11,7 +11,8 @@ const {
 const {
   stubOauth, connect, call, closeAll
 } = require('./mcp-client.js');
-const rules = require('../lib/rules.js');
+const { todayIn } = require('../lib/events-block.js');
+const { timeZone } = require('../lib/time-zone.js');
 
 const EVENT = '@apostrophecms/event';
 
@@ -25,7 +26,8 @@ const addDays = (iso, days) => {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 };
-const today = rules.todayIso();
+// The church's today, not UTC's: the two differ every evening
+const today = todayIn(timeZone(), new Date());
 
 async function addEvent(values) {
   const manager = apos.doc.getManager(EVENT);
@@ -141,6 +143,43 @@ test('events_list lists from today, in date order, with each occurrence\'s detai
   assert.equal(soon.partOfSeries, false);
   assert.equal(soon.aposMode, 'draft');
   assert.equal(typeof soon.aposDocId, 'string');
+});
+
+test('events_list\'s "today" is the church\'s, not UTC\'s: an evening event is still today', async () => {
+  // 9pm on 14 January in Central time is already the 15th in UTC
+  const evening = new Date('2031-01-15T03:00:00Z');
+  assert.equal(todayIn(timeZone(), evening), '2031-01-14');
+  await addEvent({
+    title: 'Tools evening before',
+    startDate: '2031-01-13'
+  });
+  await addEvent({
+    title: 'Tools evening tonight',
+    startDate: '2031-01-14',
+    startTime: '19:00',
+    endTime: '20:00'
+  });
+  await addEvent({
+    title: 'Tools evening tomorrow',
+    startDate: '2031-01-15'
+  });
+  const was = apos.churchMcp.now;
+  apos.churchMcp.now = () => evening;
+  try {
+    const client = await connect(apos, 'office', clients);
+    const result = await call(client, 'events_list', {
+      to: '2031-01-31',
+      limit: 50
+    });
+    assert.equal(result.error, false, result.text);
+    assert.equal(result.json.from, '2031-01-14');
+    assert.deepEqual(
+      result.json.events.map(event => event.title).filter(title => title.startsWith('Tools evening')),
+      [ 'Tools evening tonight', 'Tools evening tomorrow' ]
+    );
+  } finally {
+    apos.churchMcp.now = was;
+  }
 });
 
 test('events_list takes a date range and pages', async () => {

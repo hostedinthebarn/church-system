@@ -289,3 +289,13 @@ test('searchRows wants every word, ignores accents and capitals, and searches na
   assert.deepEqual(found('secret'), []);
   assert.deepEqual(found('mary'), []);
 });
+
+test('todayIn is the church\'s date, which is not UTC\'s in the evening', () => {
+  const { todayIn } = require('../lib/events-block.js');
+  // 6pm Central is midnight UTC
+  assert.equal(todayIn('America/Chicago', new Date('2026-12-28T05:59:00Z')), '2026-12-27');
+  assert.equal(todayIn('America/Chicago', new Date('2026-12-28T06:01:00Z')), '2026-12-28');
+  assert.equal(todayIn('UTC', new Date('2026-12-28T05:59:00Z')), '2026-12-28');
+  // Summer: 7pm Central is midnight UTC
+  assert.equal(todayIn('America/Chicago', new Date('2026-06-28T04:59:00Z')), '2026-06-27');
+});

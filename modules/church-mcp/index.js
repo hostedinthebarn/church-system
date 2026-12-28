@@ -8,7 +8,8 @@
 // `req.user.realUser` and checks that role first: narrow, allow-listed and
 // draft-only tools only. Every call is written to the audit trail, and a tool
 // does nothing if the trail is not there.
-const rules = require('../../lib/rules.js');
+const { todayIn } = require('../../lib/events-block.js');
+const { timeZone } = require('../../lib/time-zone.js');
 const tools = require('../../lib/mcp-tools.js');
 const guards = require('./lib/guards.js');
 const bulletin = require('./lib/bulletin.js');
@@ -116,6 +117,11 @@ module.exports = {
         });
       },
 
+      // The clock, so a test can say what time it is.
+      now() {
+        return new Date();
+      },
+
       // The person who signed in. The cap lowers `req.user` to a contributor and
       // keeps the real one on `realUser` (modules/@apostrophecms/mcp).
       realUserOf(req) {
@@ -180,7 +186,7 @@ module.exports = {
               throw self.refuse(`${name} must be a real date written YYYY-MM-DD.`);
             }
           }
-          const from = args.from ?? rules.todayIso();
+          const from = args.from ?? todayIn(timeZone(), self.now());
           const limit = args.limit ?? 20;
           const page = args.page ?? 1;
           const criteria = {
