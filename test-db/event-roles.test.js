@@ -9,6 +9,9 @@ const assert = require('node:assert/strict');
 const {
   start, destroy, makeHousehold, makePerson, auditFor
 } = require('./helpers.js');
+const {
+  stubOauth, connect, call, closeAll
+} = require('./mcp-client.js');
 const { createFakeSender, createMailer } = require('../lib/mail.js');
 const site = require('../sites/la-grange/config.js');
 
@@ -67,18 +70,9 @@ test.before(async () => {
   apos = await start({
     'church-roles': {},
     'event-office': {},
-    '@hostedinthebarn/apostrophe-mcp': {
-      options: {
-        timeZone: site.timeZone,
-        content: { timeZone: site.timeZone },
-        oauth: {
-          siteName: site.shortName,
-          loginUrl: '/sign-in'
-        },
-        tasksModule: 'tasks',
-        memberTools: false
-      }
-    },
+    '@apostrophecms/mcp': { enabled: true },
+    '@apostrophecms/harness': { options: { publishMcp: false } },
+    'church-mcp': {},
     'church-signin': {
       options: {
         mail: createMailer({
@@ -87,7 +81,7 @@ test.before(async () => {
         })
       }
     }
-  });
+  }, { baseUrl: 'http://localhost:3000' });
   system = apos.task.getReq({ mode: 'draft' });
   const home = await makeHousehold(apos, system);
   const mk = (firstName, extra = {}) => makePerson(apos, system, home, {
@@ -128,6 +122,7 @@ test.before(async () => {
   };
 });
 test.after(async () => {
+  await closeAll(clients);
   await destroy(apos);
 });
 
@@ -367,34 +362,19 @@ test('a leader sees their own groups\' members, with what a member sees and noth
 
 // ---------- the MCP ----------
 
-test('the MCP event tools give a leader or member-editor that person\'s exact limits', async () => {
-  const mcp = apos.mcp;
-  const tool = name => mcp.tools.get(name).handler;
-  const call = async (who, name, input) => {
-    const user = {
-      ...users[who],
-      role: 'contributor'
-    };
-    return tool(name)(mcp.cappedReq(user), input, {
-      user,
-      audit() {}
-    });
-  };
-  // Pretend the person came through loadUser: guests with a right may use it.
-  assert.equal(mcp.isEditor({
-    ...users.member,
-    role: 'guest'
-  }), false);
-  assert.equal(mcp.isEditor({
-    ...users.leaderA,
-    role: 'guest',
-    eventAccess: true
-  }), true);
-  assert.equal(mcp.isEditor({
-    ...users.leaderA,
-    role: 'guest',
-    eventAccess: false
-  }), false);
+const clients = [];
+const draftId = async aposDocId => (await draftOf(aposDocId))._id;
+
+test('Claude, connected as a leader or member-editor, has that person\'s exact limits', async () => {
+  stubOauth(apos, {
+    office: users.office,
+    editor: users.editor,
+    leaderA: users.leaderA,
+    member: users.member
+  });
+  // A plain member may not connect at all
+  await assert.rejects(connect(apos, 'member', clients), /403|may not work on content/i);
+
   const own = await eo().create(asUser(users.office), form({
     title: 'Class night',
     forGroup: gid(groups.A)
@@ -407,62 +387,85 @@ test('the MCP event tools give a leader or member-editor that person\'s exact li
     title: 'Sunday class',
     regularService: true
   }));
+  const update = async (who, doc, values) => {
+    const result = await call(await connect(apos, who, clients), 'update_document', {
+      targets: [ {
+        _id: await draftId(doc.aposDocId),
+        values
+      } ]
+    });
+    assert.equal(result.error, false, result.text);
+    return result.json;
+  };
   const mail = officeMail().length;
+
   // A leader changes their own group's event, as a draft, and the office hears.
-  await call('leaderA', 'event_update_draft', {
-    aposDocId: own.aposDocId,
-    place: 'Room 4'
-  });
+  const moved = await update('leaderA', own, { place: 'Room 4' });
+  assert.equal(moved.written.length, 1, JSON.stringify(moved));
   assert.equal((await draftOf(own.aposDocId)).place, 'Room 4');
   assert.equal(officeMail().length, mail + 1);
   assert.equal((await auditFor(apos, own._id)).pop().by.username, users.leaderA.username);
-  // Not another group's, a regular service, or the Facebook switch.
-  await assert.rejects(call('leaderA', 'event_update_draft', {
-    aposDocId: ladies.aposDocId,
-    place: 'x'
-  }));
-  await assert.rejects(call('leaderA', 'event_update_draft', {
-    aposDocId: regular.aposDocId,
-    place: 'x'
-  }));
-  await assert.rejects(call('leaderA', 'event_update_draft', {
-    aposDocId: own.aposDocId,
-    notifyFacebook: false
-  }));
-  await assert.rejects(call('leaderA', 'event_update_draft', {
-    aposDocId: own.aposDocId,
-    regularService: true
-  }));
-  // A new event from a leader is for their group.
-  const created = await call('leaderA', 'event_create_draft', {
+
+  // Not another group's, a regular service, or the Facebook and regular-service switches.
+  for (const [ doc, values ] of [
+    [ ladies, { place: 'x' } ],
+    [ regular, { place: 'x' } ],
+    [ own, { notifyFacebook: false } ],
+    [ own, { regularService: true } ]
+  ]) {
+    const refusal = await update('leaderA', doc, values);
+    assert.equal(refusal.written.length, 0, JSON.stringify(values));
+    assert.equal(refusal.refused.length, 1, JSON.stringify(values));
+  }
+  assert.equal((await draftOf(ladies.aposDocId)).place === 'x', false);
+
+  // A new event from a leader is for their group, and never the Facebook post.
+  const created = await call(await connect(apos, 'leaderA', clients), 'create_piece', {
+    type: '@apostrophecms/event',
     title: 'Made by Claude',
-    startDate: '2031-06-01'
+    values: {
+      startDate: '2031-06-01',
+      startTime: '10:00',
+      endTime: '11:00',
+      place: 'Room 2',
+      publicEvent: false,
+      notifyFacebook: true
+    }
   });
-  assert.equal((await draftOf(created.aposDocId)).forGroup, gid(groups.A));
+  assert.equal(created.error, false, created.text);
+  assert.equal(created.json.written.length, 1, created.text);
+  const made = await apos.doc.db.findOne({
+    type: '@apostrophecms/event',
+    title: 'Made by Claude',
+    aposMode: 'draft'
+  });
+  assert.equal(made.forGroup, gid(groups.A));
+  assert.equal(made.notifyFacebook, false);
+
   // A member-editor takes any ordinary event but not a regular service.
-  await call('editor', 'event_update_draft', {
-    aposDocId: ladies.aposDocId,
-    place: 'Lobby'
-  });
-  await assert.rejects(call('editor', 'event_update_draft', {
-    aposDocId: regular.aposDocId,
-    place: 'x'
-  }));
-  // Still capped: no publish or delete tool, and nothing outside events.
-  assert.ok(![ ...mcp.tools.keys() ].some(name => /publish|delete|remove/.test(name)));
-  const page = await apos.doc.db.findOne({
+  const lobby = await update('editor', ladies, { place: 'Lobby' });
+  assert.equal(lobby.written.length, 1, JSON.stringify(lobby));
+  assert.equal((await draftOf(ladies.aposDocId)).place, 'Lobby');
+  const refusedRegular = await update('editor', regular, { place: 'x' });
+  assert.equal(refusedRegular.written.length, 0);
+  assert.equal(refusedRegular.refused.length, 1);
+
+  // Still capped: nothing outside events, and no publish tool.
+  const { tools } = await (await connect(apos, 'leaderA', clients)).listTools();
+  assert.equal(tools.some(tool => /publish|delete/.test(tool.name)), false);
+  const home = await apos.doc.db.findOne({
     type: '@apostrophecms/home-page',
     aposMode: 'draft'
   });
-  if (page) {
-    const as = mcp.cappedReq({
-      ...users.leaderA,
-      role: 'contributor'
+  if (home) {
+    const result = await call(await connect(apos, 'leaderA', clients), 'update_document', {
+      targets: [ {
+        _id: home._id,
+        values: { title: 'Hacked' }
+      } ]
     });
-    await refused(apos.page.update(as, {
-      ...page,
-      title: 'Hacked'
-    }));
+    assert.equal(result.json.written.length, 0, result.text);
+    assert.equal((await apos.doc.db.findOne({ _id: home._id })).title === 'Hacked', false);
   }
 });
 

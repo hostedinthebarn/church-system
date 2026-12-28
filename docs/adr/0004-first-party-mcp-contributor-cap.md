@@ -11,7 +11,7 @@ The two cannot run in the same app: both answer `GET /.well-known/oauth-authoriz
 
 ## Decision
 
-1. **Use Apostrophe's server and retire ours.** `app.js` turns `@apostrophecms/mcp` on and no longer configures our package. The package, its local `improve` module and the tests that exercise it go in LGC-209, once LGC-208 has ported our church tools.
+1. **Use Apostrophe's server and retire ours.** `app.js` turns `@apostrophecms/mcp` on and no longer configures our package. The package, its local `improve` module and the tests that exercised it were removed in LGC-209, once LGC-208 had ported our church tools. Gary decided (2026-12-28) to archive the public `apostrophe-mcp` repo rather than keep maintaining it.
 2. **Every connection acts as a contributor**, whoever signed in and however (sign-in or an API key). `modules/@apostrophecms/mcp` wraps `verifyToken`, the one place every identity passes through, and lowers the user's role. An admin's connection can draft but cannot publish, upload images, or read people, households, relationships or office notes. There is no exception for admins: admin-only work is done in the admin screens.
 3. **The real person stays on the capped user as `realUser`**, for the church's own tools (LGC-208), which check that person's role themselves.
 4. **Member-editors and group leaders connect too.** They are guests who may change events; as before, `church-roles` decides from the person on every call, and refuses everything but events at the point of saving.

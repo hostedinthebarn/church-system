@@ -1,6 +1,6 @@
 # Claude's tools on the site (LGC-208)
 
-Claude connects through Apostrophe's own MCP server (ADR 0004). This is what it can do, who may do it, and what replaced each tool of our old `@hostedinthebarn/apostrophe-mcp`, which is retired in LGC-209. It is kept up to date by each LGC-208 pull request.
+Claude connects through Apostrophe's own MCP server (ADR 0004). This is what it can do, who may do it, and what replaced each tool of our old `@hostedinthebarn/apostrophe-mcp`, which was retired in LGC-209. It is the record of what the old tools did and what replaced them.
 
 **Office tools** (bulletin, roster, tasks) act as the person who signed in, and only if that person is office staff (an administrator); anyone else is refused with "Only the office can use this tool." and the refusal is on the audit trail.
 
