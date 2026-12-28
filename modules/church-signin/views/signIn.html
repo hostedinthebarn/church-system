@@ -31,6 +31,9 @@
         <p>{{ __t('church:signinIntro') }}</p>
       {% endif %}
       <form method="post" action="{{ data.prefix }}/sign-in">
+        {% if data.returnTo %}
+          <input type="hidden" name="returnTo" value="{{ data.returnTo }}">
+        {% endif %}
         <p>
           <label for="signin-email">{{ __t('church:signinEmailLabel') }}</label><br>
           <input id="signin-email" name="email" type="email" autocomplete="email" required>

@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  createSignin, canSignIn, hashToken, roleFor
+  createSignin, canSignIn, hashToken, roleFor, safeReturnTo
 } = require('../lib/signin.js');
 const { createFakeSender, createMailer } = require('../lib/mail.js');
 
@@ -380,4 +380,74 @@ test('wrong codes from one IP are limited across addresses', async () => {
     await env.signin.redeemCode({ email: `x${i}@example.com`, code: '123456', ip: '6.6.6.6' });
   }
   assert.equal((await env.signin.redeemCode({ email: 'jo@example.com', code: '123456', ip: '6.6.6.6' })).reason, 'rate-limit');
+});
+
+// ---------- where to go afterwards (LGC-207) ----------
+
+const APPROVAL = '/api/v1/@apostrophecms/oauth/authorize';
+const REQUEST = `${APPROVAL}?response_type=code&client_id=abc&state=x%2Fy&redirect_uri=http%3A%2F%2Flocalhost%3A33418%2Fcallback`;
+
+test('safeReturnTo keeps only the approval page, with its query', () => {
+  assert.equal(safeReturnTo(REQUEST, [ APPROVAL ]), REQUEST);
+  assert.equal(safeReturnTo(APPROVAL, [ APPROVAL ]), APPROVAL);
+});
+
+test('safeReturnTo refuses everything else', () => {
+  const bad = [
+    undefined, null, '', 42, [ REQUEST ], { path: REQUEST },
+    '/', '/members', '/sign-in', `${APPROVAL}x`, `${APPROVAL}/`, `${APPROVAL}/../../x`,
+    `${APPROVAL}#frag`, `x${APPROVAL}`,
+    'https://evil.example/', `https://evil.example${REQUEST}`, '//evil.example', `//evil.example${APPROVAL}`,
+    '/\\evil.example', `${APPROVAL}\\..\\x`, '\\\\evil.example',
+    '/%2F%2Fevil.example', '/%2f%2fevil.example', '/%5Cevil.example', '/%2e%2e/x',
+    '/\t/evil.example', `${APPROVAL}\t`, `${APPROVAL}?a=1\n`, `${APPROVAL}?a=1\r`, `${APPROVAL}\u0000`,
+    'javascript:alert(1)', 'data:text/html,x',
+    `${APPROVAL}?${'a'.repeat(5000)}`
+  ];
+  for (const value of bad) {
+    assert.equal(safeReturnTo(value, [ APPROVAL ]), null, String(value).slice(0, 60));
+  }
+  // Nothing allowed means nothing followed, however good it looks
+  assert.equal(safeReturnTo(REQUEST, []), null);
+  assert.equal(safeReturnTo(REQUEST), null);
+});
+
+test('a sign-in keeps where to go, and the link and the code both give it back', async () => {
+  for (const how of [ 'link', 'code' ]) {
+    const { signin, sender } = setup();
+    assert.equal((await signin.requestLink({
+      email: 'jo@example.com',
+      ip: '1.1.1.1',
+      verifyUrl: 'https://x.test/sign-in/verify',
+      locale: 'en',
+      returnTo: REQUEST
+    })).status, 'sent');
+    // Not in the link that is mailed
+    assert.equal(sender.outbox().at(-1).text.includes('client_id'), false);
+    const result = how === 'link'
+      ? await signin.redeem({
+        token: tokenFrom(sender),
+        ip: '1.1.1.1'
+      })
+      : await signin.redeemCode({
+        email: 'jo@example.com',
+        code: /code (\d{3} \d{3})/.exec(sender.outbox().at(-1).text)[1],
+        ip: '1.1.1.1'
+      });
+    assert.deepEqual(result, {
+      ok: true,
+      personId: 'p1',
+      returnTo: REQUEST
+    });
+  }
+});
+
+test('a sign-in with nowhere to go says nothing about it', async () => {
+  const { signin, sender } = setup();
+  await ask(signin);
+  const result = await signin.redeem({
+    token: tokenFrom(sender),
+    ip: '1.1.1.1'
+  });
+  assert.equal('returnTo' in result, false);
 });

@@ -43,6 +43,17 @@ module.exports = {
   },
   extendMethods(self) {
     return {
+      // The approval page asks this of the signed-in person, as it was at sign-in:
+      // a member-editor is a guest, so Apostrophe would refuse them before they
+      // could connect. The flag is only that sign-in's note (church-signin writes
+      // it); the real decision is made again from the person when the token is
+      // checked (`verifyToken` below), and again on every save (church-roles).
+      canConnect(_super, req) {
+        const user = req.user;
+        const listed = user && user.role === 'guest' && user.eventAccess === true &&
+          self.options.contributorCap && Boolean(self.apos.churchRoles);
+        return listed || _super(req);
+      },
       // Every identity the route accepts comes through here: an OAuth access
       // token or an API key. `canConnect` and every tool then see the capped user.
       async verifyToken(_super, token) {
@@ -57,13 +68,20 @@ module.exports = {
   methods(self) {
     return {
       // The user as a contributor, with the real one on `realUser`. A guest who
-      // may not edit events comes back as they were, and `canConnect` refuses them.
+      // may not edit events comes back as a guest, and `canConnect` refuses them.
       async capUser(user) {
         if (!self.options.contributorCap || !user) {
           return user;
         }
         if (!EDITING_ROLES.includes(user.role) && !await self.canEditEvents(user)) {
-          return user;
+          // Not let in, whatever sign-in noted: clear the note, which `canConnect`
+          // above would otherwise take as a yes.
+          return user.eventAccess
+            ? {
+              ...user,
+              eventAccess: false
+            }
+            : user;
         }
         return {
           ...user,
