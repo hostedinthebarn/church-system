@@ -29,7 +29,7 @@ The church's own tools (`modules/church-mcp`, tagged `mcp`, so the site's own as
 | `roster_draft_next_month` | Suggests next month by the site's rotation and saves it as a draft. Nobody is emailed; a person publishes on the roster screen. Refused if that month has a roster. | office, demo data only | this PR |
 | `tasks_this_week` | The week's office tasks, who owns each and who ticked it, and the people a task can go to. | office | this PR |
 | `task_add`, `task_tick`, `task_untick` | Add a one-off task; tick or untick one under the signed-in person's name. This week only. | office | this PR |
-| `directory_search` | Households and people by name: names and serving roles only. | office, demo data only | LGC-208 part 3 |
+| `directory_search` | Households and people by name, household or serving role: names and serving roles only. The directory's own listing (active, not visitors, not households that left). | office, demo data only | this PR |
 
 ## Every tool of the old package, and what replaced it
 
@@ -45,7 +45,7 @@ The church's own tools (`modules/church-mcp`, tagged `mcp`, so the site's own as
 | `roster_gaps`, `roster_draft_next_month` | same names | Same rules, demo data only. |
 | `tasks_this_week`, `task_add`, `task_tick` | same names | Same. |
 | `task_untick` | `task_untick` | Was added by LGC-180's build of the old package but is missing from the build the site pinned after the 4.35 update; the church's `tasks` module has `untick`, so it is ported. |
-| `directory_search` | same name, LGC-208 part 3 | |
+| `directory_search` | same name | Same listing and the same answer: names and serving roles. Now the contact details are not even loaded (each read names the fields it needs), and the query is never kept: the audit trail holds a hash of it. A person is matched on the name shown (the preferred name, where there is one). |
 | `image_upload` | not ported | The generic `save_image_to_media` is refused under the cap, as tested in LGC-206. Pictures go in through the admin screens; photos of people also wait on LGC-137. The old tool's upload-by-link (with its hardening) is not replaced. |
 | `page_areas_get` | `get_page_tree`, `get_document` | Generic. |
 | `page_area_update_draft` | `update_document`, `add_widgets`, `move_widgets`, `remove_widgets` | **Wider than before:** the old tool changed only a short list of home-page fields. These draft changes to any page's areas, for the office. Still drafts: nothing is published by Claude. A member who isn't office staff is still refused by `church-roles`. |
