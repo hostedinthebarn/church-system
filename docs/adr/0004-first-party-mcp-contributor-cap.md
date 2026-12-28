@@ -18,12 +18,13 @@ The two cannot run in the same app: both answer `GET /.well-known/oauth-authoriz
 5. **Publishing through MCP is off** (`publishMcp: false` on `@apostrophecms/harness`). The cap would refuse it anyway; the two are separate layers, and each has a test.
 6. **No API keys in production.** People connect through sign-in. Keys are accepted in tests only, and the cap applies to them.
 7. **Default-deny on types.** Every church type that holds data sets `viewRole: 'admin'`. At start-up the server refuses to run if a non-core type lacks it, unless it is named in `PUBLIC_TYPES` (`lib/mcp-guard.js`). In production it also refuses to run with the cap off, with API keys set, or with publishing on.
-8. **`baseUrl` is required** by the OAuth server. Production sets `APOS_BASE_URL` (it already does); everywhere else `app.js` falls back to `http://localhost:<PORT>`.
+8. **The server is on where the site's address is known.** Apostrophe's OAuth needs `baseUrl` (`APOS_BASE_URL`), and with one set every link Apostrophe writes is absolute. So `app.js` turns the server on in production, where a missing address stops the start, and wherever `APOS_BASE_URL` is set. A local stack without it runs as before, with relative links, and no MCP. (A local fallback of `http://localhost:<PORT>` was tried and dropped: reached as `http://app:3000` from another container, every link pointed at localhost.)
 
 ## Consequences
 
 - The cap and the guard are tested against the real route with a real MCP client (`test-db/mcp-cap.test.js`), and each capped assertion fails when the cap is switched off (`MCP_TEST_CAP_OFF=1`).
 - Until LGC-208 lands the church tools (events by date, bulletin, roster, weekly tasks, directory), Claude has only Apostrophe's generic content tools. The demo has none of the church-specific ones in between.
-- Claude's address changes from `/mcp` to `/api/v1/@apostrophecms/mcp`. Discovery follows the 401's `WWW-Authenticate` header; `e2e/mcp-sign-in.spec.js` checks it.
+- Claude's address changes from `/mcp` to `/api/v1/@apostrophecms/mcp`. Discovery follows the 401's `WWW-Authenticate` header; `test-db/mcp-cap.test.js` checks it (it replaces `e2e/mcp-sign-in.spec.js`, which can't run without a base address).
+- To try Claude against a local stack, set `APOS_BASE_URL` to the address the browser uses.
 - Not yet verified: sign-in return to the approval page (LGC-207: Apostrophe redirects to `getLoginUrl()`, not necessarily our `/sign-in`), the church's time zone in Apostrophe's tools, and a real Claude connection. LGC-209 retests with the Claude app on the demo site.
 - A new church type must set `viewRole: 'admin'` (or be added to `PUBLIC_TYPES` on purpose), or the site will not start.
