@@ -16,6 +16,11 @@ require('apostrophe')({
   // signed-in browser test timed out.
   root: module,
   shortName: 'church-system',
+  // The MCP server's sign-in (OAuth) needs the site's absolute address. Production
+  // sets APOS_BASE_URL; anywhere else it is the local one.
+  ...(process.env.APOS_BASE_URL || process.env.NODE_ENV === 'production'
+    ? {}
+    : { baseUrl: `http://localhost:${process.env.PORT || 3000}` }),
   modules: {
     '@apostrophecms/express': {
       options: {
@@ -62,22 +67,11 @@ require('apostrophe')({
         } ]
       }
     },
-    // The Apostrophe MCP (LGC-55): Claude drafts as the signed-in person, capped at
-    // contributor. Every church value comes from the site config. The member tools
-    // are on for demo data only: they refuse to run unless church-demo says so.
-    '@hostedinthebarn/apostrophe-mcp': {
-      options: {
-        timeZone: site.timeZone,
-        content: { timeZone: site.timeZone },
-        oauth: {
-          siteName: site.shortName,
-          loginUrl: '/sign-in'
-        },
-        tasksModule: 'tasks',
-        memberTools: true,
-        demoModule: 'church-demo'
-      }
-    },
+    // Claude connects through Apostrophe's own MCP server (LGC-206, ADR 0004),
+    // capped at contributor by modules/@apostrophecms/mcp. Publishing stays with
+    // people. There are no API keys: people sign in.
+    '@apostrophecms/mcp': { enabled: true },
+    '@apostrophecms/harness': { options: { publishMcp: false } },
     'church-site': { options: { site } },
     theme: {},
     'content-page': {},
