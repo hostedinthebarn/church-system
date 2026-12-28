@@ -13,7 +13,6 @@ const {
 } = require('./mcp-client.js');
 const rules = require('../lib/rules.js');
 
-const KEY = 'a-test-key-that-is-at-least-32-characters-long';
 const EVENT = '@apostrophecms/event';
 
 let apos;
@@ -46,17 +45,7 @@ test.before(async () => {
     'church-roles': {},
     'event-office': {},
     'church-mcp': {},
-    '@apostrophecms/mcp': {
-      enabled: true,
-      options: {
-        apiKeys: {
-          [KEY]: {
-            username: 'office-key',
-            role: 'admin'
-          }
-        }
-      }
-    },
+    '@apostrophecms/mcp': { enabled: true },
     '@apostrophecms/harness': { options: { publishMcp: false } }
   }, { baseUrl: 'http://localhost:3000' });
   system = apos.task.getReq({ mode: 'draft' });
