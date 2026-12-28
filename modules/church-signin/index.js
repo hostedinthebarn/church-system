@@ -13,7 +13,7 @@ const crypto = require('node:crypto');
 const { mailerFromEnv } = require('../../lib/mail.js');
 const permissions = require('../../lib/event-permissions.js');
 const {
-  createSignin, canSignIn, roleFor
+  createSignin, canSignIn, roleFor, safeReturnTo
 } = require('../../lib/signin.js');
 const rules = require('../../lib/rules.js');
 
@@ -92,10 +92,14 @@ module.exports = {
     return {
       get: {
         [FORM_PATH]: async (req, res) => {
+          const returnTo = self.returnToFrom(req.query.returnTo);
           if (req.user) {
-            return res.redirect('/');
+            return res.redirect(returnTo || '/');
           }
-          return self.page(req, 'signIn', { state: 'form' });
+          return self.page(req, 'signIn', {
+            state: 'form',
+            returnTo
+          });
         },
         [VERIFY_PATH]: async (req, res) => {
           const token = typeof req.query.token === 'string' ? req.query.token : '';
@@ -117,17 +121,25 @@ module.exports = {
       post: {
         [FORM_PATH]: async (req, res) => {
           const email = typeof req.body.email === 'string' ? req.body.email : '';
+          const returnTo = self.returnToFrom(req.body.returnTo);
           const result = await self.signin.requestLink({
             email,
             ip: req.ip,
             verifyUrl: self.absoluteUrl(req, VERIFY_PATH),
-            locale: req.locale
+            locale: req.locale,
+            returnTo
           });
           if (result.status === 'limited') {
-            return self.page(req, 'signIn', { state: 'limited' }, 429);
+            return self.page(req, 'signIn', {
+              state: 'limited',
+              returnTo
+            }, 429);
           }
           if (result.status === 'invalid') {
-            return self.page(req, 'signIn', { state: 'invalid' }, 400);
+            return self.page(req, 'signIn', {
+              state: 'invalid',
+              returnTo
+            }, 400);
           }
           // The same answer whether or not the address is on file; the code
           // form only works for a sign-in that was really sent.
@@ -152,7 +164,7 @@ module.exports = {
               codeError: result.reason === 'rate-limit' ? 'limited' : 'wrong'
             }, result.reason === 'rate-limit' ? 429 : 400);
           }
-          return self.finish(req, res, person);
+          return self.finish(req, res, person, result.returnTo);
         },
         [VERIFY_PATH]: async (req, res) => {
           const token = typeof req.body.token === 'string' ? req.body.token : '';
@@ -164,7 +176,7 @@ module.exports = {
           if (!person) {
             return self.page(req, 'badLink', {}, result.reason === 'rate-limit' ? 429 : 400);
           }
-          return self.finish(req, res, person);
+          return self.finish(req, res, person, result.returnTo);
         }
       }
     };
@@ -181,10 +193,27 @@ module.exports = {
         });
         return person && canSignIn(person, rules.todayIso()) ? person : null;
       },
-      async finish(req, res, person) {
+      // `returnTo` was kept with the sign-in. It is checked again here: the
+      // list of pages may have changed since it was stored.
+      async finish(req, res, person, returnTo) {
         const user = await self.userFor(person);
         await self.apos.login.passportLogin(req, user);
-        return res.redirect('/');
+        return res.redirect(self.returnToFrom(returnTo) || '/');
+      },
+      // The pages a sign-in may send the person on to (LGC-207): Claude's
+      // approval page, where Apostrophe's OAuth server sends someone who isn't
+      // signed in. Nothing else.
+      returnPaths() {
+        const oauth = self.apos.modules['@apostrophecms/oauth'];
+        return oauth && oauth.action ? [ `${oauth.action}/authorize` ] : [];
+      },
+      returnToFrom(value) {
+        return safeReturnTo(value, self.returnPaths());
+      },
+      // Where Apostrophe's OAuth server sends someone to sign in
+      // (`getLoginUrl` in modules/@apostrophecms/login).
+      signinPath() {
+        return FORM_PATH;
       },
       async page(req, template, data, status = 200) {
         req.res.set('Cache-Control', 'no-store');
