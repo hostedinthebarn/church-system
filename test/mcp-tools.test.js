@@ -1,7 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  argsHash, clip, eventSummary, seriesRefusal, validDate, nextMonth, MONTH, EVENT_FIELDS
+  argsHash, clip, eventSummary, seriesRefusal, validDate, nextMonth, MONTH, EVENT_FIELDS,
+  directoryRows, searchRows, fold
 } = require('../lib/mcp-tools.js');
 
 test('validDate wants a real calendar day written YYYY-MM-DD', () => {
@@ -155,4 +156,136 @@ test('MONTH wants a real month written YYYY-MM', () => {
   for (const bad of [ '2031-00', '2031-13', '2031-1', '31-01', '2031-01-01', 'April', '' ]) {
     assert.equal(MONTH.test(bad), false, bad);
   }
+});
+
+// ---------- the directory ----------
+
+const FIXTURE = {
+  households: [
+    {
+      _id: 'h2',
+      title: 'Brooks household',
+      address: '1 Secret Lane'
+    },
+    {
+      _id: 'h1',
+      title: 'Anders household',
+      address: '2 Secret Lane'
+    },
+    {
+      _id: 'h3',
+      title: 'Empty household'
+    }
+  ],
+  people: [
+    {
+      _id: 'p1',
+      firstName: 'José',
+      lastName: 'Anders',
+      householdIds: [ 'h1' ],
+      email: 'jose@example.com',
+      dateOfBirth: '1971-07-07'
+    },
+    {
+      _id: 'p2',
+      firstName: 'Mary',
+      preferredName: 'Molly',
+      lastName: 'Anders',
+      householdIds: [ 'h1' ],
+      cellphone: '555-0100'
+    },
+    {
+      _id: 'p3',
+      firstName: 'Pat',
+      lastName: 'Brooks',
+      householdIds: [ 'h2' ]
+    },
+    {
+      _id: 'p4',
+      firstName: 'Lost',
+      lastName: 'Soul',
+      householdIds: []
+    }
+  ],
+  roles: [
+    {
+      title: 'Greeter',
+      order: 2,
+      groupIds: [ 'g1' ]
+    },
+    {
+      title: 'Communion',
+      order: 1,
+      groupIds: [ 'g1' ]
+    },
+    {
+      title: 'Singing',
+      order: 3,
+      groupIds: [ 'g2' ]
+    }
+  ],
+  groups: [
+    {
+      _id: 'g1',
+      membersIds: [ 'p2' ]
+    },
+    {
+      _id: 'g2',
+      membersIds: [ 'p3' ]
+    }
+  ]
+};
+
+test('fold takes off accents and capitals', () => {
+  assert.equal(fold('José ÁNDERS ñandú'), 'jose anders nandu');
+  assert.equal(fold(null), '');
+  assert.equal(fold(undefined), '');
+});
+
+test('directoryRows is households with people, in order, with only names and serving roles', () => {
+  const rows = directoryRows(FIXTURE);
+  assert.deepEqual(rows, [
+    {
+      household: 'Anders household',
+      people: [
+        {
+          name: 'José Anders',
+          servingRoles: []
+        },
+        {
+          name: 'Molly Anders',
+          servingRoles: [ 'Communion', 'Greeter' ]
+        }
+      ]
+    },
+    {
+      household: 'Brooks household',
+      people: [
+        {
+          name: 'Pat Brooks',
+          servingRoles: [ 'Singing' ]
+        }
+      ]
+    }
+  ]);
+  const text = JSON.stringify(rows);
+  for (const never of [ 'Secret Lane', 'example.com', '1971', '555-0100', 'Soul', 'Empty' ]) {
+    assert.equal(text.includes(never), false, never);
+  }
+});
+
+test('searchRows wants every word, ignores accents and capitals, and searches names, households and roles', () => {
+  const rows = directoryRows(FIXTURE);
+  const found = query => searchRows(rows, query).map(row => row.household);
+  assert.deepEqual(found(''), [ 'Anders household', 'Brooks household' ]);
+  assert.deepEqual(found(undefined), [ 'Anders household', 'Brooks household' ]);
+  assert.deepEqual(found('JOSE'), [ 'Anders household' ]);
+  assert.deepEqual(found('molly anders'), [ 'Anders household' ]);
+  assert.deepEqual(found('anders brooks'), []);
+  assert.deepEqual(found('greeter'), [ 'Anders household' ]);
+  assert.deepEqual(found('singing pat'), [ 'Brooks household' ]);
+  assert.deepEqual(found('  anders   '), [ 'Anders household' ]);
+  // What was never shown cannot be found
+  assert.deepEqual(found('secret'), []);
+  assert.deepEqual(found('mary'), []);
 });

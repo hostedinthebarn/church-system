@@ -14,9 +14,10 @@ const guards = require('./lib/guards.js');
 const bulletin = require('./lib/bulletin.js');
 const roster = require('./lib/roster.js');
 const tasks = require('./lib/tasks.js');
+const directory = require('./lib/directory.js');
 
 // Each file adds its tools (`register`) and the methods that run them.
-const GROUPS = [ bulletin, roster, tasks ];
+const GROUPS = [ bulletin, roster, tasks, directory ];
 
 const EVENT = '@apostrophecms/event';
 const MAX_PER_PAGE = 50;
