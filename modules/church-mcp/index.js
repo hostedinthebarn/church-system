@@ -10,6 +10,13 @@
 // does nothing if the trail is not there.
 const rules = require('../../lib/rules.js');
 const tools = require('../../lib/mcp-tools.js');
+const guards = require('./lib/guards.js');
+const bulletin = require('./lib/bulletin.js');
+const roster = require('./lib/roster.js');
+const tasks = require('./lib/tasks.js');
+
+// Each file adds its tools (`register`) and the methods that run them.
+const GROUPS = [ bulletin, roster, tasks ];
 
 const EVENT = '@apostrophecms/event';
 const MAX_PER_PAGE = 50;
@@ -46,7 +53,12 @@ module.exports = {
   },
   methods(self) {
     return {
+      ...guards(self),
+      ...Object.assign({}, ...GROUPS.map(group => group.methods(self))),
       addTools() {
+        for (const group of GROUPS) {
+          group.register(self);
+        }
         const { ai } = self.apos;
         ai.addTool({
           name: 'whoami',

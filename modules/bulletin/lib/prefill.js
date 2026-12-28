@@ -15,7 +15,6 @@
 // the records each time the bulletin is shown, so there is nothing of theirs
 // to store.
 const logic = require('@church-system/bulletin-logic');
-const rules = require('../../../lib/rules.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const BOX = 'announcements';
@@ -143,40 +142,4 @@ async function prefillWeek(self, req, date) {
   };
 }
 
-// Adds `bulletin_prefill_week` to the MCP. The MCP package supplies the tool
-// plumbing; this keeps the church's rules in the church's own code.
-function registerPrefillTool(mcp, self) {
-  const { z } = require('zod');
-  const { Refusal } = require('@hostedinthebarn/apostrophe-mcp/lib/refusal');
-  const { guarded } = require('@hostedinthebarn/apostrophe-mcp/lib/safe');
-  const { fitResult } = require('@hostedinthebarn/apostrophe-mcp/lib/text');
-  mcp.addTool({
-    name: 'bulletin_prefill_week',
-    title: 'Start a week\'s bulletin',
-    description: 'Starts one week\'s bulletin draft for the person building it. Leave weekOf out for the coming Sunday. ' +
-      'It carries over last week\'s announcements that still apply, only into an empty Announcements box, and flags them ' +
-      'as drafted by Claude. It then reports what the church\'s records already fill (the serving roster, events, the ' +
-      'set-once blocks, birthdays if the church has them on) and which sections only a person can write. It never ' +
-      'writes the prayer list, devotional or figures, never changes text a person typed, and cannot sign off. ' +
-      'A bulletin already signed off or printed is refused.',
-    inputSchema: { weekOf: z.string().regex(DATE_RE, 'Use the date as YYYY-MM-DD.').optional() },
-    readOnly: false,
-    handler: guarded(async (_capped, input, ctx) => {
-      const req = mcp.actingReq(ctx.user);
-      if (!self.apos.permission.isAdmin(req)) {
-        throw new Refusal('Only the office can build the bulletin.');
-      }
-      const date = input.weekOf || rules.bulletinSunday();
-      const report = await prefillWeek(self, req, date);
-      ctx.audit({
-        docType: self.name,
-        weekOf: date,
-        created: report.created,
-        changed: report.announcements.action === 'filled' ? [ BOX ] : []
-      });
-      return fitResult(report);
-    })
-  });
-}
-
-module.exports = { prefillWeek, registerPrefillTool, recordsReport };
+module.exports = { prefillWeek, recordsReport };
