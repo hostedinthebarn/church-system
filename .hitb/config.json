@@ -1,0 +1,9 @@
+{
+  "name": "lgc",
+  "network": "hitb-lgc",
+  "compose_project": "church-system-dev",
+  "app_url": "http://app:3000",
+  "services_up": "npm run dev:up -- -d",
+  "services_down": "npm run dev:down",
+  "services_reset": "npm run dev:reset"
+}

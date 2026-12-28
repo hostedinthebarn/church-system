@@ -512,6 +512,8 @@ legend { padding: 0 0.4rem; font-weight: 700; }
   .cal-grid tr:last-child td { border-bottom: 0; }
   .cal-grid td.outside { background: #faf9fb; }
   .cal-grid td.outside .cal-day { color: #6b6b6b; }
+  /* Today in a greyed-out day of the neighbouring month keeps its white-on-brand circle. */
+  .cal-grid td.outside[aria-current='date'] .cal-day { color: var(--church-paper); }
   .cal-grid ul { display: grid; gap: 2px; margin: 0.2rem 0 0; }
   .cal-grid ul li { margin: 0; }
   .cal-grid .cal-event { font-size: 0.85rem; }
