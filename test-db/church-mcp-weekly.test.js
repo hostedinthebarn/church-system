@@ -116,7 +116,7 @@ test('someone who is not the office is refused every one of them, and nothing is
   for (const name of WEEKLY) {
     const result = await call(client, name, ASKS[name]);
     assert.equal(result.error, true, name);
-    assert.match(result.text, new RegExp(OFFICE_REFUSAL), name);
+    assert.equal(result.text.includes(OFFICE_REFUSAL), true, `${name}: ${result.text}`);
   }
   assert.equal(await bulletinDoc(week(0)), null);
   assert.equal(await apos.doc.db.countDocuments({
@@ -314,7 +314,7 @@ test('the roster tools refuse on a site whose data is not demo data', async () =
     for (const name of [ 'roster_gaps', 'roster_draft_next_month' ]) {
       const result = await call(client, name, { month: '2031-04' });
       assert.equal(result.error, true, name);
-      assert.match(result.text, new RegExp(DEMO_REFUSAL.replace(/[.']/g, '\\$&')), name);
+      assert.equal(result.text.includes(DEMO_REFUSAL), true, `${name}: ${result.text}`);
     }
     assert.equal(await apos.doc.db.countDocuments({
       type: 'roster',
