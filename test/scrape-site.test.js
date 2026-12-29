@@ -15,6 +15,7 @@ const FIXTURE = `<!doctype html><html><head><title>Fixture page</title>
 </style></head><body>
 <header><a href="/one">One</a><a href="/two">Two</a></header>
 <main><section class="page-section" data-section-id="s1" data-section-theme="white" data-sqsp-section="fluid-engine">
+<div class="section-border"><div class="section-background"><img data-src="https://images.example.test/banner.jpg" data-image-dimensions="2048x1536" alt="banner.jpg" src="data:image/gif;base64,AAAA"></div></div>
 <div class="fluid-engine">
 <div class="fe-block fe-block-a"><div class="sqs-block html-block sqs-block-html" id="block-a"><div class="sqs-block-content">
 <h2>Hello</h2><p>Some <b>bold</b>&nbsp;and <span style="x">plain</span> text <a href="/two">link</a>.</p><script>alert(1)</script></div></div></div>
@@ -29,7 +30,9 @@ const FIXTURE = `<!doctype html><html><head><title>Fixture page</title>
 async function extract() {
   let browser;
   try {
-    browser = await chromium.launch({ channel: 'chrome' });
+    // Where only Playwright's own Chromium is installed, SCRAPE_BROWSER_CHANNEL= (empty) uses it
+    const channel = process.env.SCRAPE_BROWSER_CHANNEL ?? 'chrome';
+    browser = await chromium.launch(channel ? { channel } : {});
   } catch (e) {
     return null;
   }
@@ -58,6 +61,10 @@ test('extractPage returns blocks in page order, with types, widths and clean tex
   assert.equal(d.canonical, 'https://example.test/fixture');
   const [ s ] = d.sections;
   assert.equal(s.id, 's1');
+  // The picture behind the section is kept apart from its blocks
+  assert.equal(s.background.src, 'https://images.example.test/banner.jpg');
+  assert.equal(s.background.width, 2048);
+  assert.equal(s.blocks.some(block => block.images.some(image => image.src.includes('banner'))), false);
   assert.deepEqual(s.blocks.map(b => b.type), [ 'text', 'image', 'form', 'unknown' ]);
   const [ text, image, form, unknown ] = s.blocks;
   assert.equal(text.placement.widthCols, 12);

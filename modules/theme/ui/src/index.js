@@ -30,6 +30,20 @@ export default () => {
     floating.addEventListener('focusout', () => setTimeout(update, 0));
     update();
   }
+  // A menu heading is a <details>: it opens and closes without script. This closes
+  // an open one when focus or a click moves elsewhere, and on Escape (LGC-142).
+  const folders = () => [ ...document.querySelectorAll('.site-nav .nav-folder details') ];
+  document.addEventListener('click', event => {
+    folders().filter(folder => folder.open && !folder.contains(event.target))
+      .forEach(folder => folder.removeAttribute('open'));
+  });
+  document.addEventListener('keydown', event => {
+    const open = folders().find(folder => folder.open && folder.contains(document.activeElement));
+    if (event.key === 'Escape' && open) {
+      open.removeAttribute('open');
+      open.querySelector('summary').focus();
+    }
+  });
   const button = document.querySelector('[data-menu-button]');
   const nav = document.querySelector('[data-main-nav]');
   if (!button || !nav) {

@@ -10,6 +10,13 @@ module.exports = {
   },
   fields: {
     add: {
+      _banner: {
+        type: 'relationship',
+        label: 'church:contentPageBanner',
+        help: 'church:contentPageBannerHelp',
+        withType: '@apostrophecms/image',
+        max: 1
+      },
       metaDescription: {
         type: 'string',
         label: 'church:metaDescription',
@@ -31,7 +38,7 @@ module.exports = {
     group: {
       basics: {
         label: 'church:contentPageMain',
-        fields: [ 'title', 'main' ]
+        fields: [ 'title', '_banner', 'main' ]
       },
       seo: {
         label: 'church:metaDescription',

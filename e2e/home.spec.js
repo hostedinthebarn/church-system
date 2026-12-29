@@ -49,6 +49,7 @@ test.describe('phone, signed out', () => {
     });
   }
 
+  // The pages after Calendar are the office's own menu (site settings, LGC-142); the test site has none
   test('the menu opens and closes by keyboard and lists the links', async ({ page }) => {
     await page.goto('/');
     const menu = page.getByRole('button', { name: 'Menu' });
@@ -57,7 +58,7 @@ test.describe('phone, signed out', () => {
     await expect(menu).toHaveAttribute('aria-expanded', 'true');
     const nav = page.getByRole('navigation', { name: 'Main' });
     await expect(nav.getByRole('link')).toHaveText([
-      'Home', 'Calendar', /^Ministries/, /^Media/, /^About Us/, /^Contact/, 'Give', 'Member sign-in'
+      'Home', 'Calendar', 'Give', 'Member sign-in'
     ]);
     await noAxeViolations(page);
     await page.keyboard.press('Escape');

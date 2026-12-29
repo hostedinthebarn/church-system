@@ -6,6 +6,13 @@
   <main id="main" class="church-main">
     <h1>{{ __t('church:contactTitle') }}</h1>
     {% if not data.contact.state %}<p>{{ __t('church:contactIntro') }}</p>{% endif %}
+    {% set info = apos.modules['church-site'].info(data.global) %}
+    {% if info.officeHours or info.mailingAddress %}
+      <ul class="plain church-contact-details">
+        {% if info.officeHours %}<li>{{ __t('church:contactOfficeHours') }}: {{ info.officeHours }}</li>{% endif %}
+        {% if info.mailingAddress %}<li>{{ __t('church:contactMailingAddress') }}: {{ info.mailingAddress }}</li>{% endif %}
+      </ul>
+    {% endif %}
     {% set contact = data.contact %}
     {% set formId = 'contact' %}
     {% include "church-contact:_form.html" %}

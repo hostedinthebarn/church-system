@@ -6,7 +6,8 @@ const site = {
   siteImport: {
     skip: {
       '/home': 'Own design.',
-      '/events': 'The calendar.'
+      '/events': 'The calendar.',
+      '/contact': 'The contact form.'
     }
   },
   legacyRedirects: []
@@ -88,7 +89,7 @@ function bundle() {
       page('/home', 'Home', [ section('blocks', [ text('<h1>Welcome</h1>', grid(2, 22, 1, 4)) ]) ]),
       page('/events', 'Events', [ section('blocks', [ text('<h1>Events</h1>', grid(2, 22, 1, 4)) ]) ]),
       page('/about', 'About us', [
-        section('blocks', [ text('<h1>About us</h1>', grid(2, 22, 1, 3)) ]),
+        section('blocks', [ text('<h1>About us</h1>', grid(2, 22, 1, 3)) ], { background: picture('banner.jpg', { width: 2048 }) }),
         section('blocks', [
           image(side, grid(2, 12, 1, 8)),
           text('<p>We meet on <b>Sundays</b>. See the <a href="https://www.example-fellowship.test/home/#visit">visit page</a>, <a href="https://other.test/x" onclick="steal()">a friend</a> and <a href="javascript:alert(1)">bad</a>.</p><script>alert(1)</script><h1>Why</h1><h5>Small</h5><p>&nbsp;</p>', grid(13, 23, 1, 8)),
@@ -98,7 +99,7 @@ function bundle() {
           text('<h3>One</h3>', grid(1, 9, 1, 4)),
           text('<h3>Two</h3>', grid(9, 17, 1, 4)),
           text('<h3>Three</h3>', grid(17, 25, 1, 4))
-        ]),
+        ], { background: picture('later.jpg') }),
         section('blocks', [
           text('<h3>Wide</h3>', grid(1, 7, 1, 4)),
           text('<h3>Narrow</h3>', grid(7, 25, 1, 4))
@@ -165,8 +166,9 @@ function bundle() {
             label: 'Subscribe',
             href: 'https://www.example-fellowship.test/blog',
             images: [],
-            placement: grid(2, 22, 17, 18)
-          }
+            placement: grid(2, 22, 22, 23)
+          },
+          image(picture('button.png', { width: 324 }), grid(2, 26, 17, 21))
         ])
       ]),
       page('/blog', 'Blog 2', [
@@ -186,8 +188,42 @@ function bundle() {
   };
 }
 
+// The menu as Squarespace lists it: the header's, then the phone menu with its headings
+// ("Folder: ...") and each heading's pages after a "Back" item.
+function siteNav() {
+  const item = (text, href, inFolder = false) => ({
+    text,
+    href: href.startsWith('http') ? href : `${BASE}${href}`,
+    inFolder
+  });
+  return [
+    item('Skip to Content', '/blog#page'),
+    item('', '/'),
+    item('Home', '/'),
+    item('About us', '/about', true),
+    item('Give', 'https://give.example.test/x'),
+    item('Contact', '/contact'),
+    item('Home', '/', true),
+    item('Folder: People', '/people', true),
+    item('Give', 'https://give.example.test/x', true),
+    item('Folder: Media', '/media-folder', true),
+    item('Contact', '/contact', true),
+    item('', 'https://social.example.test/a', true),
+    item('Back', '/', true),
+    item('About us', '/about', true),
+    item('Leaders', '/leaders', true),
+    item('Directory', '/directory', true),
+    item('Back', '/', true),
+    item('Photos', '/photos', true),
+    item('Media', '/media', true),
+    item('Our blog', '/blog', true),
+    item('Elsewhere', 'https://elsewhere.example.test/', true)
+  ];
+}
+
 module.exports = {
   site,
   bundle,
+  siteNav,
   BASE
 };

@@ -105,11 +105,12 @@ test('by default pages and posts are drafts: nothing shows until a person publis
 test('with publish, the pages, the posts and the pictures are in the site and render', async () => {
   const result = await run({ publish: true });
   assert.deepEqual(result.failed, []);
-  assert.equal(result.pictures, 5);
+  assert.equal(result.pictures, 7);
   assert.equal(result.created.length, plan.pages.length + plan.posts.length);
-  assert.equal((await imported()).length, 5);
+  assert.equal((await imported()).length, 7);
 
   const about = await apos.http.get('/about', { parse: false });
+  assert.match(about, /<header class="content-page-hero" style="background-image: url\('[^']+banner[^']*'\)">\s*<h1 class="content-page-title">About us<\/h1>/);
   assert.match(about, /church-image-text church-image-text--left/);
   assert.ok(about.includes('alt="The group at the lake"'));
   assert.ok(about.includes('We meet on <strong>Sundays</strong>'));
@@ -166,7 +167,55 @@ test('with replace, the page is put back to the import (for demo content only)',
     slug: '/about',
     aposMode: 'draft'
   })).title, 'About us');
-  assert.equal((await imported()).length, 5);
+  assert.equal((await imported()).length, 7);
+});
+
+test('the old menu becomes the site\'s menu once, and is never replaced unless asked', async () => {
+  const menuPlan = {
+    ...plan,
+    nav: convertBundle(fixture.bundle(), fixture.site, { nav: fixture.siteNav() }).nav
+  };
+  const settings = async () => apos.doc.db.findOne({
+    type: '@apostrophecms/global',
+    aposMode: 'published'
+  });
+  assert.deepEqual((await settings()).navigation || [], []);
+  const first = await run({ publish: true }, menuPlan);
+  assert.ok(first.created.includes('the menu'));
+  const saved = (await settings()).navigation;
+  assert.deepEqual(saved.map(item => item.label), [ 'People', 'Media', 'Contact' ]);
+  assert.deepEqual(saved[0].children.map(item => item.label), [ 'About us', 'Leaders' ]);
+  assert.equal(saved[0].children[0].pageIds.length, 1);
+  assert.equal(saved[2].url, '/contact');
+  assert.equal(saved[1].children[3].url, 'https://elsewhere.example.test/');
+
+  const html = await apos.http.get('/about', { parse: false });
+  assert.match(html, /<details>\s*<summary class="has-current">People<\/summary>/);
+  assert.match(html, /<a href="\/leaders">Leaders<\/a>/);
+
+  // The office's own menu is not replaced by a later run
+  const second = await run({ publish: true }, menuPlan);
+  assert.ok(second.kept.includes('the menu'));
+  const settingsDoc = await apos.global.findGlobal(apos.task.getReq({ mode: 'draft' }));
+  const edited = await apos.global.update(apos.task.getReq({ mode: 'draft' }), {
+    ...settingsDoc,
+    navigation: [ {
+      _id: apos.util.generateId(),
+      label: 'Office\'s own',
+      url: '/calendar',
+      children: []
+    } ]
+  });
+  await apos.global.publish(apos.task.getReq({ mode: 'draft' }), edited);
+  const third = await run({ publish: true }, menuPlan);
+  assert.ok(third.kept.includes('the menu'));
+  assert.deepEqual((await settings()).navigation.map(item => item.label), [ 'Office\'s own' ]);
+  const fourth = await run({
+    publish: true,
+    replace: true
+  }, menuPlan);
+  assert.ok(fourth.replaced.includes('the menu'));
+  assert.deepEqual((await settings()).navigation.map(item => item.label), [ 'People', 'Media', 'Contact' ]);
 });
 
 test('a page whose address is another kind of page is refused, not overwritten', async () => {

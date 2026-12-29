@@ -34,3 +34,9 @@ Every address and the map's `q` go through `lib/embeds.js`, so the providers are
 ## Page description
 
 A content page and the blog page have a `metaDescription` (up to 300 characters), written under the title in search results; a blog post uses its `summary`. The layout adds `<meta name="description">` when there is one and nothing when there isn't. (The site is still `noindex` until cutover.)
+
+## Banner picture and the site menu (LGC-142)
+
+A content page can have a **banner**: a wide picture behind its title at the top of the page, with a dark layer so the white title reads on any photo. It is decoration (the title says what the page is), so it has no description of its own.
+
+The main menu after Home and Calendar is the **Menu** in the site settings: items that are a page of the site or a typed address, and headings with items under them. A heading is a `<details>`: it opens with a click or Enter, closes on Escape or a click elsewhere, drops down from 861px wide and lists its pages under it on a phone. The heading that holds the current page is underlined, not forced open. Anything that is not a link (a deleted page, a `javascript:` or `//host` address, an empty heading) is not drawn. `Office hours` and `Mailing address` are also in the settings and show on the contact page.

@@ -6,6 +6,23 @@
 // The service times, contact details, Give link and email-list link (LGC-33)
 // are also edited here. Left empty, the site's config (sites/<name>/config.js)
 // supplies them: see church-site's `info` method.
+// Where a menu item goes: a page of the site, or an address typed in (a path on this
+// site such as /calendar, or a full https address). A heading with items under it
+// needs neither.
+const navTarget = () => ({
+  _page: {
+    type: 'relationship',
+    label: 'church:navItemPage',
+    withType: '@apostrophecms/any-page-type',
+    max: 1
+  },
+  url: {
+    type: 'string',
+    label: 'church:navItemUrl',
+    help: 'church:navItemUrlHelp'
+  }
+});
+
 module.exports = {
   fields: {
     add: {
@@ -45,6 +62,18 @@ module.exports = {
         label: 'church:email',
         group: 'details'
       },
+      mailingAddress: {
+        type: 'string',
+        label: 'church:settingsMailingAddress',
+        help: 'church:settingsMailingAddressHelp',
+        group: 'details'
+      },
+      officeHours: {
+        type: 'string',
+        label: 'church:settingsOfficeHours',
+        help: 'church:settingsOfficeHoursHelp',
+        group: 'details'
+      },
       giveUrl: {
         type: 'url',
         label: 'church:settingsGiveUrl',
@@ -81,6 +110,39 @@ module.exports = {
         help: 'church:settingsSocialHelp',
         group: 'details'
       },
+      navigation: {
+        type: 'array',
+        label: 'church:settingsNavigation',
+        help: 'church:settingsNavigationHelp',
+        titleField: 'label',
+        group: 'navigation',
+        fields: {
+          add: {
+            label: {
+              type: 'string',
+              label: 'church:navItemLabel',
+              required: true
+            },
+            ...navTarget(),
+            children: {
+              type: 'array',
+              label: 'church:navItemChildren',
+              help: 'church:navItemChildrenHelp',
+              titleField: 'label',
+              fields: {
+                add: {
+                  label: {
+                    type: 'string',
+                    label: 'church:navItemLabel',
+                    required: true
+                  },
+                  ...navTarget()
+                }
+              }
+            }
+          }
+        }
+      },
       logo: {
         type: 'attachment',
         label: 'Logo',
@@ -94,9 +156,13 @@ module.exports = {
       }
     },
     group: {
+      navigation: {
+        label: 'church:settingsNavigationGroup',
+        fields: [ 'navigation' ]
+      },
       details: {
         label: 'church:settingsDetails',
-        fields: [ 'serviceTimes', 'address', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl', 'podcastUrl' ]
+        fields: [ 'serviceTimes', 'address', 'mailingAddress', 'officeHours', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl', 'podcastUrl' ]
       }
     }
   }

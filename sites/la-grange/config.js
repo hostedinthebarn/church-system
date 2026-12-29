@@ -36,6 +36,9 @@ module.exports = {
   ],
   // From the church's home page, read 2026-11-13 (public-home-poc.md).
   address: '646 E Hwy 71 Business, La Grange, TX 78945',
+  // From the church's contact page, read 2026-12-29 (LGC-142). Display only.
+  mailingAddress: 'P.O. Box 523, La Grange, TX 78945',
+  officeHours: 'Monday to Thursday, 9am to 3pm',
   // The church's existing email sign-up (a link out; the list itself is part of
   // the go-live email decision, not the POC).
   currentSiteUrl: 'https://www.lagrangecoc.com',
@@ -70,6 +73,8 @@ module.exports = {
   // What the import of the old site (church-site:import-site, LGC-142) leaves out,
   // and why: pages this site already has under the same address.
   siteImport: {
+    // Pages that sit at the top of the menu, in this order
+    top: [ '/our-mission' ],
     skip: {
       '/home': 'The home page has its own design and its own editable fields.',
       '/events': 'The events page lists the events from the calendar.',

@@ -6,6 +6,34 @@
   padding: 0 1rem;
 }
 
+.content-page-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 12rem;
+  padding: 2rem 1rem;
+  color: #fff;
+  background-color: var(--church-brand);
+  background-position: center;
+  background-size: cover;
+  text-align: center;
+}
+
+// A dark layer keeps the white title readable on any photo
+.content-page-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.content-page-hero .content-page-title {
+  position: relative;
+  margin: 0;
+  max-width: 60rem;
+}
+
 .church-section {
   box-sizing: border-box;
   width: 100%;
@@ -113,7 +141,7 @@ div.church-divider--large { height: 5rem; margin: 0; }
 
 // Blocks placed straight on the page (not inside a section) keep the page's
 // width and side padding; sections span the full width themselves.
-.content-page > :not(.church-section) {
+.content-page > :not(.church-section):not(.content-page-hero) {
   box-sizing: border-box;
   max-width: 60rem;
   margin-left: auto;

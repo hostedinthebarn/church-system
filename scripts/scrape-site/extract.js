@@ -286,6 +286,12 @@ function extractPage() {
       kind: /gallery-section/.test(cls) ? 'gallery-section' : /user-items-list/.test(cls) ? 'items-list' : /blog/.test(cls) ? 'blog-list' : blocks.length ? 'blocks' : 'other',
       blocks
     };
+    // The picture behind the section (a page's banner): Squarespace keeps it apart from the blocks
+    const behind = s.querySelector('.section-background');
+    const [ background ] = behind ? imagesIn(behind) : [];
+    if (background) {
+      sec.background = background;
+    }
     if (!blocks.length) {
       sec.text = clean(s);
       sec.images = imagesIn(s);
