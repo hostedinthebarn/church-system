@@ -198,7 +198,7 @@ test('a page built from every block shows, passes axe at three widths and fits a
   }).click();
   await page.locator('.apos-area-widget-wrapper').first().hover();
   await page.locator('.apos-area-widget-controls--add--top .apos-area-menu button').first().click();
-  const names = [ 'Section', 'Columns', 'Image', 'Image and text', 'Button', 'Cards', 'Give button', 'Follow-us links', 'Email list sign-up', 'Line or space' ];
+  const names = [ 'Section', 'Columns', 'Image', 'Image and text', 'Button', 'List of items', 'Give button', 'Follow-us links', 'Email list sign-up', 'Line or space' ];
   for (const name of names) {
     await expect(page.getByText(name, { exact: true }).first(), name).toBeVisible({ timeout: 15_000 });
   }
