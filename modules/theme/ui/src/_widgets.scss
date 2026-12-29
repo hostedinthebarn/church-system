@@ -121,3 +121,43 @@ div.church-divider--large { height: 5rem; margin: 0; }
   padding-left: 1rem;
   padding-right: 1rem;
 }
+
+// Blog (LGC-218): the list and a post, on the content page's measure.
+.blog-list {
+  display: grid;
+  gap: 2rem;
+  max-width: 60rem;
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+}
+
+.blog-card img,
+.blog-post-image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.blog-post-image {
+  max-width: 60rem;
+  margin: 1rem auto;
+}
+
+.blog-date,
+.blog-back,
+.blog-empty {
+  max-width: 60rem;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0 1rem;
+}
+
+@media (min-width: 40rem) {
+  .blog-card {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+    gap: 0 1.5rem;
+  }
+
+  .blog-card-image { grid-row: 1 / span 3; }
+}

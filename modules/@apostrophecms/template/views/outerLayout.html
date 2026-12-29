@@ -4,6 +4,10 @@
 
 {% block extraHead %}
   <meta name="robots" content="noindex, nofollow">
+  {# The page's own sentence for search results (LGC-218): a post shows its own, never
+     its list page's (the same sentence on every post would tell search engines nothing). #}
+  {% set metaDescription = data.piece.metaDescription if data.piece else (data.page.metaDescription if data.page else '') %}
+  {% if metaDescription %}<meta name="description" content="{{ metaDescription }}">{% endif %}
   <style>{{ apos.modules['church-site'].fontFaceCss() }}</style>
   {# JSON-LD (LGC-101): only the pages that own a type fill this in. #}
   {% block structuredData %}{% endblock %}
@@ -65,15 +69,14 @@
     {% endmacro %}
     <nav id="main-nav" class="site-nav" aria-label="{{ __t('church:mainNav') }}" data-main-nav>
       <ul>
-        {{ tab(here, '/', __t('church:home'), true) }}
-        {{ tab(here, '/calendar', __t('church:calTitle')) }}
-        {# The pages not ported yet are on the church's current website (public-home-poc.md). #}
-        {% if info.currentSiteUrl %}
-          <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/hands-of-hope" rel="noopener">{{ __t('church:navMinistries') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
-          <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/sermons" rel="noopener">{{ __t('church:navMedia') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
-          <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/our-mission" rel="noopener">{{ __t('church:navAbout') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
-          <li class="nav-legacy"><a href="{{ info.currentSiteUrl }}/contact" rel="noopener">{{ __t('church:navContact') }}<span class="visually-hidden"> {{ __t('church:opensCurrentSite') }}</span></a></li>
-        {% endif %}
+        {# The links are the office's site menu (LGC-218); see church-site's `menu`. #}
+        {% for item in apos.modules['church-site'].menu(data.global, here, data.locale) %}
+          {% if item.external %}
+            <li class="nav-external"><a href="{{ item.url }}"{% if item.url.indexOf('http') == 0 %} rel="noopener"{% endif %}>{{ item.label }}{% if item.url.indexOf('http') == 0 %}<span class="visually-hidden"> {{ __t('church:opensExternal') }}</span>{% endif %}</a></li>
+          {% else %}
+            <li><a href="{{ data.prefix }}{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+          {% endif %}
+        {% endfor %}
         {% if info.giveUrl %}<li class="nav-give"><a href="{{ info.giveUrl }}">{{ __t('church:give') }}</a></li>{% endif %}
         {# On desktop the sign-in button sits in the header row, so this one is the phone menu's. #}
         {% if not data.user %}{{ tab(here, '/sign-in', __t('church:memberSignIn'), false, 'nav-signin') }}{% endif %}

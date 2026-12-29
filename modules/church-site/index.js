@@ -7,6 +7,7 @@ const fonts = require('../../lib/fonts.js');
 const jsonld = require('../../lib/jsonld.js');
 const { buildRedirects, redirectFor } = require('../../lib/legacy-redirects.js');
 const { setTimeZone } = require('../../lib/time-zone.js');
+const siteMenu = require('../../lib/site-menu.js');
 
 const MIME = {
   png: 'image/png',
@@ -43,6 +44,14 @@ module.exports = {
       info(settings) {
         return self.info(settings);
       },
+      // The header menu (LGC-218): { label, url, external, current } for each
+      // entry. `here` is the page's path without the locale prefix.
+      menu(settings, here, locale) {
+        return siteMenu.menuItems(settings, self.options.site, self.translator(locale)).map(item => ({
+          ...item,
+          current: !item.external && siteMenu.isCurrent(here || '/', item.url)
+        }));
+      },
       // JSON-LD for the public pages (LGC-101). The home page calls
       // churchJsonLd(data), the pages that show events call
       // eventJsonLd(data, pieces). Each returns a ready <script> tag, or ''.
@@ -58,8 +67,56 @@ module.exports = {
       }
     };
   },
+  handlers(self) {
+    return {
+      'apostrophe:ready': {
+        // A site with no saved menu (new, or existing before LGC-218) gets the
+        // config's menu written into its settings, so the office opens them and
+        // finds the links to edit. A menu with entries is never touched.
+        async seedSiteMenu() {
+          await self.seedSiteMenu();
+        }
+      }
+    };
+  },
   methods(self) {
     return {
+      // Interface strings in a locale: 'church:home' reads "Home" in English.
+      translator(locale) {
+        return label => (String(label).startsWith('church:')
+          ? self.apos.i18n.i18next.t(label, { lng: locale || 'en' })
+          : label);
+      },
+      // Each locale's settings get the menu in that locale's language.
+      async seedSiteMenu() {
+        const docs = await self.apos.doc.db.find({
+          type: '@apostrophecms/global',
+          $or: [ { siteMenu: { $exists: false } }, { siteMenu: { $size: 0 } } ]
+        }).project({
+          _id: 1,
+          aposLocale: 1
+        }).toArray();
+        let changed = 0;
+        for (const doc of docs) {
+          const locale = String(doc.aposLocale || 'en').split(':')[0];
+          const items = siteMenu.seedItems(self.options.site, self.translator(locale));
+          if (!items.length) {
+            continue;
+          }
+          const result = await self.apos.doc.db.updateOne({ _id: doc._id }, {
+            $set: {
+              siteMenu: items.map(item => ({
+                ...item,
+                _id: self.apos.util.generateId(),
+                metaType: 'arrayItem',
+                scopedArrayName: 'siteMenu'
+              }))
+            }
+          });
+          changed += result.modifiedCount;
+        }
+        return changed;
+      },
       info(settings) {
         const site = self.options.site;
         const set = settings || {};
@@ -79,10 +136,22 @@ module.exports = {
           podcastUrl: set.podcastUrl || site.podcastUrl || '',
           // Follow-us links: set in the site settings, else the site's config.
           social: [
-            { key: 'facebook', url: set.facebookUrl || (site.social && site.social.facebook) || '' },
-            { key: 'instagram', url: set.instagramUrl || (site.social && site.social.instagram) || '' },
-            { key: 'youtube', url: set.youtubeUrl || (site.social && site.social.youtube) || '' },
-            { key: 'podcast', url: set.podcastUrl || site.podcastUrl || '' }
+            {
+              key: 'facebook',
+              url: set.facebookUrl || (site.social && site.social.facebook) || ''
+            },
+            {
+              key: 'instagram',
+              url: set.instagramUrl || (site.social && site.social.instagram) || ''
+            },
+            {
+              key: 'youtube',
+              url: set.youtubeUrl || (site.social && site.social.youtube) || ''
+            },
+            {
+              key: 'podcast',
+              url: set.podcastUrl || site.podcastUrl || ''
+            }
           ].filter(item => item.url)
         };
       },

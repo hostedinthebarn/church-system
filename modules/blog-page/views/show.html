@@ -1,0 +1,16 @@
+{# One blog post (LGC-218). The title, picture and description are the post's. #}
+{% extends data.outerLayout %}
+{% block title %}{{ data.piece.title }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="content-page blog-post">
+    <p class="blog-back"><a href="{{ data.page._url }}">{{ __t('church:blogBackToList') }}</a></p>
+    <h1 class="content-page-title">{{ data.piece.title }}</h1>
+    <p class="blog-date"><time datetime="{{ data.piece.publishedAt }}">{{ data.piece.publishedAt | churchDate('long', data.locale) }}</time></p>
+    {% set image = apos.image.first(data.piece._image) %}
+    {% if image %}
+      <img class="blog-post-image" src="{{ apos.attachment.url(image, { size: 'full' }) }}" alt="{{ data.piece.imageAlt or '' }}">
+    {% endif %}
+    {% area data.piece, 'main' %}
+  </main>
+{% endblock %}

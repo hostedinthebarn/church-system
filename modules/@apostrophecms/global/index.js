@@ -6,9 +6,35 @@
 // The service times, contact details, Give link and email-list link (LGC-33)
 // are also edited here. Left empty, the site's config (sites/<name>/config.js)
 // supplies them: see church-site's `info` method.
+const { URL_PATTERN } = require('../../../lib/site-menu.js');
+
 module.exports = {
   fields: {
     add: {
+      siteMenu: {
+        type: 'array',
+        label: 'church:settingsSiteMenu',
+        help: 'church:settingsSiteMenuHelp',
+        titleField: 'label',
+        group: 'menu',
+        fields: {
+          add: {
+            label: {
+              type: 'string',
+              label: 'church:settingsMenuLabel',
+              required: true,
+              max: 40
+            },
+            url: {
+              type: 'string',
+              label: 'church:settingsMenuUrl',
+              help: 'church:settingsMenuUrlHelp',
+              required: true,
+              pattern: URL_PATTERN
+            }
+          }
+        }
+      },
       serviceTimes: {
         type: 'array',
         label: 'church:settingsServiceTimes',
@@ -94,6 +120,10 @@ module.exports = {
       }
     },
     group: {
+      menu: {
+        label: 'church:settingsMenu',
+        fields: [ 'siteMenu' ]
+      },
       details: {
         label: 'church:settingsDetails',
         fields: [ 'serviceTimes', 'address', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl', 'podcastUrl' ]

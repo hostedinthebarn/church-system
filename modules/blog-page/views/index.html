@@ -1,0 +1,29 @@
+{# The list of blog posts (LGC-218): newest first, a picture, the date and the
+   first words when the post has a description. #}
+{% extends data.outerLayout %}
+{% block title %}{{ data.page.title }}{% endblock %}
+
+{% block main %}
+  <main id="main" class="content-page blog-index">
+    <h1 class="content-page-title">{{ data.page.title }}</h1>
+    {% if not data.pieces.length %}<p class="blog-empty">{{ __t('church:blogEmpty') }}</p>{% endif %}
+    <ul class="plain blog-list">
+      {% for piece in data.pieces %}
+        <li class="blog-card">
+          {% set image = apos.image.first(piece._image) %}
+          {% if image %}
+            <a class="blog-card-image" href="{{ piece._url }}" tabindex="-1" aria-hidden="true"><img src="{{ apos.attachment.url(image, { size: 'one-half' }) }}" alt="" loading="lazy"></a>
+          {% endif %}
+          <h2><a href="{{ piece._url }}">{{ piece.title }}</a></h2>
+          <p class="blog-date"><time datetime="{{ piece.publishedAt }}">{{ piece.publishedAt | churchDate('long', data.locale) }}</time></p>
+          {% if piece.metaDescription %}<p>{{ piece.metaDescription }}</p>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% import '@apostrophecms/pager:macros.html' as pager with context %}
+    {{ pager.render({
+      page: data.currentPage,
+      total: data.totalPages
+    }, data.url) }}
+  </main>
+{% endblock %}

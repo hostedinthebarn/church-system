@@ -39,6 +39,20 @@ module.exports = {
   // The church's existing email sign-up (a link out; the list itself is part of
   // the go-live email decision, not the POC).
   currentSiteUrl: 'https://www.lagrangecoc.com',
+  // The header menu until the office saves its own in the site settings
+  // (LGC-218). Seeded from the old site's header; a `legacy` entry is a page
+  // the new site has not ported yet, so it opens on currentSiteUrl. Give and
+  // the sign-in button are not listed: they come from the Give link and the
+  // sign-in state. A label 'church:...' is an interface string, shown in the
+  // visitor's language; plain text is shown as written.
+  menu: [
+    { label: 'church:home', url: '/' },
+    { label: 'church:calTitle', url: '/calendar' },
+    { label: 'church:navMinistries', url: '/hands-of-hope', legacy: true },
+    { label: 'church:navMedia', url: '/sermons', legacy: true },
+    { label: 'church:navAbout', url: '/our-mission', legacy: true },
+    { label: 'church:navContact', url: '/contact', legacy: true }
+  ],
   // Old addresses on that site, sent on with a 301 once this site replaces it
   // (LGC-195; LGC-142 adds the rest of the old pages). /directory was a
   // page behind a sign-in; the members directory replaces it, and signed-out

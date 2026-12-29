@@ -65,6 +65,9 @@ require('apostrophe')({
         }, {
           name: 'content-page',
           label: 'Content page'
+        }, {
+          name: 'blog-page',
+          label: 'Blog'
         } ]
       }
     },
@@ -77,6 +80,8 @@ require('apostrophe')({
     'church-site': { options: { site } },
     theme: {},
     'content-page': {},
+    blog: {},
+    'blog-page': {},
     'church-section-widget': {},
     'church-columns-widget': {},
     'church-image-widget': {},

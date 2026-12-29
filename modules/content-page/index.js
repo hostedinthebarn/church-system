@@ -2,6 +2,7 @@
 // fills with blocks (sections, columns, text, images, buttons). It is the
 // Squarespace-style page: add a block, type in place, drag to reorder.
 const { sectionBlocks } = require('./lib/blocks.js');
+const metaDescription = require('../../lib/meta-description.js');
 
 module.exports = {
   extend: '@apostrophecms/page-type',
@@ -19,12 +20,17 @@ module.exports = {
             ...sectionBlocks()
           }
         }
-      }
+      },
+      metaDescription
     },
     group: {
       basics: {
         label: 'church:contentPageMain',
         fields: [ 'title', 'main' ]
+      },
+      seo: {
+        label: 'church:metaDescriptionGroup',
+        fields: [ 'metaDescription' ]
       }
     }
   }
