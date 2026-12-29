@@ -78,7 +78,7 @@ Repeat step 2 for each, each time with a fresh private window and the connector 
 
 ## 7. The trail
 
-Sign in to the site as the office administrator and open `/members/audit`.
+Sign in to the site as the office administrator and open **Change log** (the last tab under **Office tools** on the member pages, `/members/audit`).
 
 - [ ] There is an entry **"Claude: <tool>"** for each call above, under the name of the person who signed in, with **a hash** of what was asked and the outcome (`ok`, or `refused: ...`). A refused call (step 6) is there too.
 - [ ] The only name in an entry is the person who asked. Nothing they searched for, and no one's details, appears in it.
