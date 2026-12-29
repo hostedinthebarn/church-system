@@ -75,7 +75,7 @@ async function makePage(slug, main) {
 
 test('the content page type is registered with every block', () => {
   const widgets = apos.modules['content-page'].schema.find(f => f.name === 'main').options.widgets;
-  for (const name of [ 'church-section', 'church-columns', '@apostrophecms/rich-text', 'church-image', 'church-image-text', 'church-button', 'church-divider' ]) {
+  for (const name of [ 'church-section', 'church-columns', '@apostrophecms/rich-text', 'church-image', 'church-image-text', 'church-button', 'church-divider', 'church-give-button', 'email-signup', 'church-social-links' ]) {
     assert.ok(name in widgets, name);
   }
 });
@@ -168,7 +168,7 @@ test('alt text is required unless the picture is marked decorative', async () =>
 test('no block holds a church value: no URL, domain or address literal in the block code', () => {
   const root = path.join(__dirname, '..', 'modules');
   const files = [];
-  for (const m of fs.readdirSync(root).filter(n => /^church-(section|columns|image|image-text|button|divider)-widget$|^content-page$/.test(n))) {
+  for (const m of fs.readdirSync(root).filter(n => /^church-(section|columns|image|image-text|button|divider|social-links|give-button)-widget$|^content-page$/.test(n))) {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
       const f = path.join(d, e.name);
       e.isDirectory() ? walk(f) : files.push(f);

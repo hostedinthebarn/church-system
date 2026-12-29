@@ -94,6 +94,8 @@ require('apostrophe')({
     'blog-post': {},
     'blog-page': {},
     'email-signup-widget': {},
+    'church-social-links-widget': {},
+    'church-give-button-widget': {},
     'church-signin': {},
     'church-contact': {},
     'church-contact-form-widget': {},

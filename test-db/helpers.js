@@ -57,6 +57,8 @@ async function start(extra = {}, top = {}) {
       'church-cards-widget': {},
       'blog-post': {},
       'blog-page': {},
+      'church-social-links-widget': {},
+      'church-give-button-widget': {},
       ...extra
     }
   });

@@ -8,6 +8,10 @@
         <li class="church-card">
           <{{ level }}>{{ item.title }}</{{ level }}>
           {% if item.text %}<p>{{ item.text }}</p>{% endif %}
+          {% if item.link %}
+            {% set external = r/^https?:/i.test(item.link) %}
+            <p><a href="{{ item.link }}"{% if external %} rel="noopener" target="_blank"{% endif %}>{{ item.linkLabel or __t('church:widgetCardLinkDefault') }}{% if external %} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span>{% endif %}</a></p>
+          {% endif %}
         </li>
       {% endfor %}
     </ul>

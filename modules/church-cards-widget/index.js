@@ -30,6 +30,16 @@ module.exports = {
               type: 'string',
               label: 'church:widgetCardsItemText',
               textarea: true
+            },
+            link: {
+              type: 'url',
+              label: 'church:widgetButtonLink',
+              help: 'church:widgetButtonLinkHelp'
+            },
+            linkLabel: {
+              type: 'string',
+              label: 'church:widgetCardLinkLabel',
+              help: 'church:widgetCardLinkHelp'
             }
           }
         }
