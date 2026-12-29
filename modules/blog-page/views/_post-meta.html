@@ -1,0 +1,3 @@
+{% macro date(piece, locale) %}
+  {% if piece.publishedOn %}<p class="church-blog-date"><time datetime="{{ piece.publishedOn }}">{{ piece.publishedOn | churchDate('long', locale) }}</time></p>{% endif %}
+{% endmacro %}

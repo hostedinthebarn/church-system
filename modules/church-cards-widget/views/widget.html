@@ -1,0 +1,15 @@
+{% set w = data.widget %}
+{% set level = 'h3' if w.heading else 'h2' %}
+{% if w.items and w.items.length %}
+  <section class="church-cards"{% if w.heading %} aria-labelledby="cards-{{ w._id }}"{% endif %}>
+    {% if w.heading %}<h2 id="cards-{{ w._id }}">{{ w.heading }}</h2>{% endif %}
+    <ul class="church-cards-list">
+      {% for item in w.items %}
+        <li class="church-card">
+          <{{ level }}>{{ item.title }}</{{ level }}>
+          {% if item.text %}<p>{{ item.text }}</p>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

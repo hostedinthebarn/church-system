@@ -203,7 +203,8 @@ async function main() {
 
   const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const browser = await chromium.launch({
-    channel: 'chrome',
+    // The container has Playwright's own Chromium and no Chrome: SCRAPE_BROWSER_CHANNEL= (empty) uses it
+    ...(process.env.SCRAPE_BROWSER_CHANNEL ?? 'chrome' ? { channel: process.env.SCRAPE_BROWSER_CHANNEL ?? 'chrome' } : {}),
     ...(proxy
       ? {
         proxy: {

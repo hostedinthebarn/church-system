@@ -65,6 +65,9 @@ require('apostrophe')({
         }, {
           name: 'content-page',
           label: 'Content page'
+        }, {
+          name: 'blog-page',
+          label: 'Blog'
         } ]
       }
     },
@@ -83,6 +86,13 @@ require('apostrophe')({
     'church-image-text-widget': {},
     'church-button-widget': {},
     'church-divider-widget': {},
+    'church-gallery-widget': {},
+    'church-video-widget': {},
+    'church-map-widget': {},
+    'church-audio-widget': {},
+    'church-cards-widget': {},
+    'blog-post': {},
+    'blog-page': {},
     'email-signup-widget': {},
     'church-signin': {},
     'church-contact': {},

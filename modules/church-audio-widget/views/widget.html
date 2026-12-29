@@ -1,0 +1,8 @@
+{% set w = data.widget %}
+{% if w._embed %}
+  <div class="church-embed church-embed--audio">
+    <iframe src="{{ w._embed }}" title="{{ w.audioTitle }}" loading="lazy" height="300"></iframe>
+  </div>
+{% elif data.user %}
+  <p class="church-embed-problem" role="alert">{{ __t('church:widgetAudioNotSupported') }}</p>
+{% endif %}

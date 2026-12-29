@@ -14,3 +14,23 @@ A section holds columns or the leaf blocks. Columns hold the leaf blocks. Text i
 Styling is `modules/theme/ui/src/_widgets.scss`, using only `--church-*` theme tokens. No block holds a church value; a test (`test-db/content-page.test.js`) checks the block code for URL and place-name literals.
 
 Later PRs: gallery, video, map, audio, then the site-aware blocks (cards, give, email list, social, blog list).
+
+## Gallery, video, map, audio, list of items (LGC-142)
+
+Offered in a section, in columns, and straight on the page, with the email sign-up and the Events block.
+
+- `church-gallery`: `heading` (optional), `items` (array; each is the image fields above: `_image`, `decorative`, `alt` required unless decorative, `caption`). A grid; no script.
+- `church-video`: `url` (YouTube or Vimeo address), `videoTitle` (required: what a screen reader says for the frame), `caption`. The frame comes from `lib/embeds.js`, which accepts only those two providers and rebuilds the address itself (YouTube is framed from `youtube-nocookie.com`). Any other address draws nothing; a signed-in editor sees a warning.
+- `church-map`: `address` (typed as into a map), `mapTitle` (required). A Google map frame and a plain link that opens it. The address is the editor's: no block holds a place.
+- `church-audio`: `url` (a SoundCloud track, set or playlist), `audioTitle` (required). Same rule as the video.
+- `church-cards`: `heading` (optional), `items` (array of `title` and `text`). For the leaders and their roles, the mission's points, the youth groups.
+
+Every address and the map's `q` go through `lib/embeds.js`, so the providers are listed in one place and tested (`test/embeds.test.js`).
+
+## Blog
+
+`blog-post` is a piece: `title`, `publishedOn` (required), `summary` (shown in the list and used as the page description), and a `body` area (text, image, gallery, video, button, divider). `blog-page` is the page type that lists them newest first, 10 a page, and shows each at `<blog page>/<title-slug>`. Posts are drafts until a person publishes them.
+
+## Page description
+
+A content page and the blog page have a `metaDescription` (up to 300 characters), written under the title in search results; a blog post uses its `summary`. The layout adds `<meta name="description">` when there is one and nothing when there isn't. (The site is still `noindex` until cutover.)

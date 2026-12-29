@@ -36,7 +36,14 @@ const leaf = () => ({
   'church-image-text': {},
   'church-button': {},
   'church-divider': {},
-  'church-contact-form': {}
+  'church-contact-form': {},
+  'church-gallery': {},
+  'church-video': {},
+  'church-map': {},
+  'church-audio': {},
+  'church-cards': {},
+  'email-signup': {},
+  'church-events': {}
 });
 
 // What a section holds: a columns block first (the usual layout), then the leaf blocks.
