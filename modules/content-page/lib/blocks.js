@@ -35,6 +35,10 @@ const leaf = () => ({
   'church-image': {},
   'church-image-text': {},
   'church-button': {},
+  'church-card-list': {},
+  'church-give-button': {},
+  'email-signup': {},
+  'church-social-links': {},
   'church-divider': {},
   'church-contact-form': {}
 });

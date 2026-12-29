@@ -50,6 +50,9 @@ async function start(extra = {}, top = {}) {
       'church-image-text-widget': {},
       'church-button-widget': {},
       'church-divider-widget': {},
+      'church-card-list-widget': {},
+      'church-social-links-widget': {},
+      'church-give-button-widget': {},
       ...extra
     }
   });

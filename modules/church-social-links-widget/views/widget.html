@@ -1,0 +1,8 @@
+{% set info = data.widget._info %}
+{% if info and info.social.length %}
+  {% set headingId = 'social-widget-' + data.widget._id %}
+  <section class="social-block" aria-labelledby="{{ headingId }}">
+    <h2 id="{{ headingId }}">{{ data.widget.heading or __t('church:followUs') }}</h2>
+    {% set socialClass = 'block-social' %}{% include "church-site:_social.html" %}
+  </section>
+{% endif %}

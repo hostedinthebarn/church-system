@@ -1,0 +1,15 @@
+{% set cards = data.widget.cards %}
+{% if cards and cards.length %}
+  <ul class="church-cards plain">
+    {% for card in cards %}
+      {% if card.title %}
+        {% set external = r/^https?:/i.test(card.link or '') %}
+        <li class="church-card">
+          <h3>{{ card.title }}</h3>
+          {% if card.text %}<p>{{ card.text }}</p>{% endif %}
+          {% if card.link %}<p><a href="{{ card.link }}"{% if external %} rel="noopener" target="_blank"{% endif %}>{{ card.linkLabel or __t('church:widgetCardLinkDefault') }}{% if external %} <span class="visually-hidden">{{ __t('church:opensNewTab') }}</span>{% endif %}</a></p>{% endif %}
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+{% endif %}

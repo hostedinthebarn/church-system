@@ -871,5 +871,19 @@
   "evoSlotPaperPerson": "Persona",
   "evoSlotPaperSlot": "Puesto",
   "evoSlotPaperAdd": "Añadir",
-  "evoSlotNobody": "Nadie todavía."
+  "evoSlotNobody": "Nadie todavía.",
+  "widgetCardList": "[es] Cards",
+  "widgetCardListDescription": "[es] A set of cards, each with a title, a few words and an optional link.",
+  "widgetCards": "[es] Cards",
+  "widgetCardTitle": "[es] Card title",
+  "widgetCardText": "[es] Card words",
+  "widgetCardLinkLabel": "[es] Link words",
+  "widgetCardLinkHelp": "[es] Leave empty for \"Learn more\". Only used when the card has a link.",
+  "widgetCardLinkDefault": "[es] Learn more",
+  "widgetSocialLinks": "[es] Follow-us links",
+  "widgetSocialLinksDescription": "[es] The church's Facebook, Instagram, YouTube and podcast links, from the site settings.",
+  "widgetSocialLinksHeadingHelp": "[es] Leave empty for \"Follow us\". The links are set in the site settings; with none set, this block does not show.",
+  "widgetGive": "[es] Give button",
+  "widgetGiveDescription": "[es] A button to the church's online giving page, from the site settings.",
+  "widgetGiveLabelHelp": "[es] Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show."
 }

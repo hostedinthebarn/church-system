@@ -1754,6 +1754,23 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 
 .signup-block h2 { margin-top: 0; }
 
+// The follow-us block and the card list (LGC-217), placed in a content area.
+.social-block { margin: 1.5rem 0; }
+.social-block h2 { margin-top: 0; font-size: 1.15rem; }
+.church-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.church-card {
+  padding: 1rem 1.25rem;
+  border: 1px solid #767676;
+  border-radius: 8px;
+}
+.church-card h3 { margin-top: 0; }
+.church-card p:last-child { margin-bottom: 0; }
+
 // The contact form (LGC-190): full-width fields, a visible error per field,
 // and the bot trap moved off screen (never display:none, which some bots skip).
 .contact-form form { max-width: 40rem; }
