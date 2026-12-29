@@ -352,6 +352,33 @@ test('inactive and today helpers', () => {
   assert.equal(rules.todayIso(new Date('2026-11-13T23:00:00Z')), '2026-11-13');
 });
 
+// LGC-214: "today" is the church's date. 7pm on a winter evening in Chicago is
+// already tomorrow in UTC, and so is 6pm in summer.
+test('todayIso is the date in the church\'s time zone, not in UTC', () => {
+  // 2026-12-28 7pm CST
+  assert.equal(rules.todayIso(new Date('2026-12-29T01:00:00Z')), '2026-12-28');
+  // 2026-07-04 6pm CDT; one minute before it was still the 4th in UTC too
+  assert.equal(rules.todayIso(new Date('2026-07-05T00:00:00Z')), '2026-07-04');
+  assert.equal(rules.todayIso(new Date('2026-07-04T23:59:00Z')), '2026-07-04');
+  // After the church's midnight it is the next day
+  assert.equal(rules.todayIso(new Date('2026-12-29T06:00:00Z')), '2026-12-29');
+  assert.equal(rules.todayIso(new Date('2026-12-29T05:59:00Z')), '2026-12-28');
+  // The zone is the caller's to name, and the year turns with it
+  assert.equal(rules.todayIso(new Date('2027-01-01T01:00:00Z')), '2026-12-31');
+  assert.equal(rules.todayIso(new Date('2026-12-31T23:00:00Z'), 'Asia/Tokyo'), '2027-01-01');
+});
+
+test('a person turning 18 can sign in on the church\'s birthday, not the evening before', () => {
+  const { canSignIn } = require('../lib/signin.js');
+  const person = {
+    email: 'kit@example.com',
+    dateOfBirth: '2009-01-01'
+  };
+  const evening = new Date('2027-01-01T01:00:00Z');
+  assert.equal(canSignIn(person, rules.todayIso(evening)), false);
+  assert.equal(canSignIn(person, rules.todayIso(new Date('2027-01-01T07:00:00Z'))), true);
+});
+
 test('storedFields drops temporary relationship copies and relationship extras', () => {
   assert.deepEqual(
     rules.storedFields({

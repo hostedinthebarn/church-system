@@ -71,7 +71,7 @@ module.exports = {
         stamp(req, doc) {
           doc.authorName = (req.user && req.user.title) || 'system';
           doc.authorId = (req.user && req.user._id) || null;
-          doc.title = `${new Date().toISOString().slice(0, 10)} ${doc.authorName}`;
+          doc.title = `${rules.todayIso()} ${doc.authorName}`;
           doc.struck = false;
         }
       },
