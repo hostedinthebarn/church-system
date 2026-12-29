@@ -35,7 +35,7 @@ The import reads a **scrape bundle** of the old public site and builds the same 
 - **The old home page, `/events` and `/contact`** are left out, because this site already has them (the site config's `siteImport.skip` says why). The contact page's office hours and mailing address are fields in the site settings (with the site config as the fallback) and show on the contact page.
 - **Blog posts** become blog posts with a slug from their title (not Squarespace's placeholder), the date from the blog list, and the old summary. Each old address is redirected to the new one.
 - **Pictures** go into the media library once each, by checksum, whatever page uses them. A file that is not the one the scrape recorded, or that lies outside the bundle, is refused.
-- **The map** shows the church's own address from the site config: the old map is a picture of tiles with no address in it.
+- **The map** is the church's own: the block holds no place, and the coordinates and address come from the site settings, else `geo` and `address` in the site config. (The old map is a picture of tiles with no place in it. The coordinates in the config are the church's own pin on the old site.)
 - **Redirects** live in the site config's `legacyRedirects`. The import prints any it needs that the config lacks.
 
 ## What a person must still do

@@ -1,6 +1,15 @@
-// A map of an address, with a plain link to open it (LGC-142). The address is typed
-// into the block: nothing here names a place.
-const { mapEmbed, mapLink } = require('../../lib/embeds.js');
+// An OpenStreetMap of the church and a Google Maps directions link (LGC-142, LGC-220).
+// The place is never typed into the block: the coordinates and the address come from
+// the site settings, else the site's config, so the block is the same for every
+// church. With no coordinates it shows the address and the directions link only.
+const embeds = require('../../lib/embeds.js');
+
+// Width of the map's box in degrees of longitude.
+const SPANS = {
+  close: 0.006,
+  town: 0.02,
+  area: 0.08
+};
 
 module.exports = {
   extend: '@apostrophecms/widget-type',
@@ -12,18 +21,35 @@ module.exports = {
   icons: { 'church-map-icon': 'MapMarker' },
   fields: {
     add: {
-      address: {
-        type: 'string',
-        label: 'church:widgetMapAddress',
-        help: 'church:widgetMapAddressHelp',
-        required: true,
-        max: 200
-      },
       mapTitle: {
         type: 'string',
         label: 'church:widgetMapTitle',
         help: 'church:widgetMapTitleHelp',
         required: true
+      },
+      zoom: {
+        type: 'select',
+        label: 'church:widgetMapZoom',
+        def: 'town',
+        choices: [
+          {
+            label: 'church:widgetMapZoomClose',
+            value: 'close'
+          },
+          {
+            label: 'church:widgetMapZoomTown',
+            value: 'town'
+          },
+          {
+            label: 'church:widgetMapZoomArea',
+            value: 'area'
+          }
+        ]
+      },
+      showAddress: {
+        type: 'boolean',
+        label: 'church:widgetMapShowAddress',
+        def: true
       }
     }
   },
@@ -31,9 +57,15 @@ module.exports = {
     return {
       async load(_super, req, widgets) {
         await _super(req, widgets);
+        const info = self.apos.modules['church-site'].info(req.data && req.data.global);
+        const coords = embeds.coordinates(info.latitude, info.longitude);
         for (const widget of widgets) {
-          widget._embed = mapEmbed(widget.address);
-          widget._link = mapLink(widget.address);
+          widget._map = {
+            address: info.address,
+            embedUrl: embeds.osmEmbedUrl(coords, SPANS[widget.zoom] || SPANS.town),
+            largerUrl: embeds.osmLargerUrl(coords),
+            directionsUrl: embeds.googleDirectionsUrl(info.address, coords)
+          };
         }
       }
     };

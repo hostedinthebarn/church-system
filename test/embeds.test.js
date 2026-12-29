@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  videoEmbed, audioEmbed, mapEmbed, mapLink
+  videoEmbed, audioEmbed, coordinates, osmEmbedUrl, osmLargerUrl, googleDirectionsUrl
 } = require('../lib/embeds.js');
 
 const YT = 'https://www.youtube-nocookie.com/embed/OZ6ARcuD20A';
@@ -49,12 +49,41 @@ test('SoundCloud tracks, sets and playlists become the player, and only those', 
   }
 });
 
-test('a map is made from an address, encoded, and refuses empty or long text', () => {
-  assert.equal(mapEmbed('1 Main St, Town TX'), 'https://www.google.com/maps?q=1%20Main%20St%2C%20Town%20TX&output=embed');
-  assert.equal(mapLink('1 Main St'), 'https://www.google.com/maps/search/?api=1&query=1%20Main%20St');
-  assert.equal(mapEmbed('a&output=x"><script>'), 'https://www.google.com/maps?q=a%26output%3Dx%22%3E%3Cscript%3E&output=embed');
-  for (const raw of [ '', '   ', null, undefined, 'x'.repeat(201) ]) {
-    assert.equal(mapEmbed(raw), '');
-    assert.equal(mapLink(raw), '');
+test('coordinates are numbers in range, else null', () => {
+  assert.deepEqual(coordinates(29.9089828, -96.8567522), {
+    latitude: 29.9089828,
+    longitude: -96.8567522
+  });
+  assert.deepEqual(coordinates('30.5', '-96.25'), {
+    latitude: 30.5,
+    longitude: -96.25
+  });
+  for (const [ lat, lon ] of [ [ '', '' ], [ null, undefined ], [ 91, 0 ], [ 0, 181 ], [ 'x', 1 ], [ 1, 'javascript:1' ], [ NaN, 1 ] ]) {
+    assert.equal(coordinates(lat, lon), null, `${lat},${lon}`);
+  }
+});
+
+test('the map frame is OpenStreetMap\'s own, around the point, and nothing without coordinates', () => {
+  const coords = coordinates(30, -96);
+  const url = osmEmbedUrl(coords, 0.02);
+  assert.ok(url.startsWith('https://www.openstreetmap.org/export/embed.html?bbox='));
+  assert.ok(url.endsWith('&layer=mapnik&marker=30.000000%2C-96.000000'));
+  assert.ok(url.includes(encodeURIComponent('-96.010000,29.995000,-95.990000,30.005000')));
+  // A wider span makes a wider box; a silly span is held to a sane one
+  assert.ok(osmEmbedUrl(coords, 0.08).includes(encodeURIComponent('-96.040000')));
+  assert.ok(osmEmbedUrl(coords, 1e9).includes(encodeURIComponent('-98.500000')));
+  assert.equal(osmEmbedUrl(null, 0.02), '');
+  assert.equal(osmLargerUrl(coords), 'https://www.openstreetmap.org/?mlat=30&mlon=-96#map=16/30/-96');
+  assert.equal(osmLargerUrl(null), '');
+});
+
+test('directions go to the street address, else the coordinates, encoded, and never to nothing', () => {
+  const coords = coordinates(30, -96);
+  assert.equal(googleDirectionsUrl('1 Main St, Town TX', coords), 'https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St%2C%20Town%20TX');
+  assert.equal(googleDirectionsUrl('', coords), 'https://www.google.com/maps/dir/?api=1&destination=30%2C-96');
+  assert.equal(googleDirectionsUrl('a&b="><script>', null), 'https://www.google.com/maps/dir/?api=1&destination=a%26b%3D%22%3E%3Cscript%3E');
+  assert.equal(googleDirectionsUrl('x'.repeat(500), null).length < 300, true);
+  for (const raw of [ '', '   ', null, undefined ]) {
+    assert.equal(googleDirectionsUrl(raw, null), '');
   }
 });

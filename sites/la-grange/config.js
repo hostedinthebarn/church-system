@@ -36,6 +36,13 @@ module.exports = {
   ],
   // From the church's home page, read 2026-11-13 (public-home-poc.md).
   address: '646 E Hwy 71 Business, La Grange, TX 78945',
+  // The church's own map pin on the old website (its map block on /location, read
+  // from the scrape on 2026-12-29). Where the map block puts its marker; the site
+  // settings' Latitude and Longitude override it.
+  geo: {
+    latitude: 29.9089828,
+    longitude: -96.8567522
+  },
   // From the church's contact page, read 2026-12-29 (LGC-142). Display only.
   mailingAddress: 'P.O. Box 523, La Grange, TX 78945',
   officeHours: 'Monday to Thursday, 9am to 3pm',

@@ -108,8 +108,8 @@ test('the gallery, video, map, audio and list blocks render, save and re-render'
         caption: 'Video caption'
       }),
       widget('church-map', {
-        address: '1 Test Street, Testville',
-        mapTitle: 'Test map'
+        mapTitle: 'Test map',
+        zoom: 'close'
       }),
       widget('church-audio', {
         url: 'https://soundcloud.com/a-user/sets/a-set',
@@ -138,8 +138,10 @@ test('the gallery, video, map, audio and list blocks render, save and re-render'
     assert.ok(html.includes('<figcaption>First caption</figcaption>'));
     assert.match(html, /<iframe src="https:\/\/www\.youtube-nocookie\.com\/embed\/OZ6ARcuD20A" title="Test video"/);
     assert.ok(html.includes('Video caption'));
-    assert.match(html, /<iframe src="https:\/\/www\.google\.com\/maps\?q=1%20Test%20Street%2C%20Testville&amp;output=embed" title="Test map"/);
-    assert.match(html, /<a href="https:\/\/www\.google\.com\/maps\/search\/\?api=1&amp;query=1%20Test%20Street%2C%20Testville" rel="noopener" target="_blank">1 Test Street, Testville/);
+    // The map is the church's own, from the site config: the editor types no place
+    assert.match(html, /<iframe src="https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?bbox=[^"]*&amp;layer=mapnik&amp;marker=29\.908983%2C-96\.856752" title="Test map"/);
+    assert.ok(html.includes('church-map-address">646 E Hwy 71 Business, La Grange, TX 78945<'));
+    assert.match(html, /<a class="btn" href="https:\/\/www\.google\.com\/maps\/dir\/\?api=1&amp;destination=646%20E%20Hwy%2071%20Business%2C%20La%20Grange%2C%20TX%2078945" rel="noopener" target="_blank">Get directions/);
     assert.match(html, /<iframe src="https:\/\/w\.soundcloud\.com\/player\/\?url=https%3A%2F%2Fsoundcloud\.com%2Fa-user%2Fsets%2Fa-set&amp;visual=true" title="Test audio"/);
     assert.match(html, /<h3>Card one<\/h3>\s*<p>Card one text<\/p>/);
     assert.match(html, /<h3>Card two<\/h3>\s*<\/li>/);
@@ -156,10 +158,6 @@ test('a video or audio address from another site draws no frame, and tells only 
       widget('church-audio', {
         url: 'https://evil.example/a/b',
         audioTitle: 'Bad audio'
-      }),
-      widget('church-map', {
-        address: '   ',
-        mapTitle: 'Empty map'
       })
     ])
   });
@@ -167,6 +165,51 @@ test('a video or audio address from another site draws no frame, and tells only 
   assert.equal(html.includes('<iframe'), false);
   assert.equal(html.includes('evil.example'), false);
   assert.equal(html.includes('church-embed-problem'), false);
+});
+
+test('the map takes its place from the site settings, else the config, else shows only the address and directions', async () => {
+  await makePage('content-page', '/test-map', {
+    main: area([ widget('church-map', { mapTitle: 'Where we are' }) ])
+  });
+  const site = apos.modules['church-site'];
+  const was = site.options.site;
+  const global = await apos.global.findGlobal(apos.task.getReq());
+  try {
+    // Settings win over the config
+    await apos.doc.db.updateOne({ _id: global._id }, { $set: {
+      latitude: 30.5,
+      longitude: -96.25
+    } });
+    let html = await apos.http.get('/test-map', { parse: false });
+    assert.ok(html.includes('marker=30.500000%2C-96.250000'), 'the settings\' coordinates');
+    // Neither settings nor config: no frame, but the address and the directions still show
+    await apos.doc.db.updateOne({ _id: global._id }, { $unset: {
+      latitude: '',
+      longitude: ''
+    } });
+    site.options.site = {
+      ...was,
+      geo: undefined
+    };
+    html = await apos.http.get('/test-map', { parse: false });
+    assert.equal(html.includes('<iframe'), false);
+    assert.ok(html.includes('Get directions'));
+    assert.ok(html.includes('church-map-address'));
+    // Nothing at all to show
+    site.options.site = {
+      ...was,
+      geo: undefined,
+      address: ''
+    };
+    html = await apos.http.get('/test-map', { parse: false });
+    assert.equal(html.includes('church-embed--map'), false);
+  } finally {
+    site.options.site = was;
+    await apos.doc.db.updateOne({ _id: global._id }, { $unset: {
+      latitude: '',
+      longitude: ''
+    } });
+  }
 });
 
 test('alt text is required on every gallery picture unless it is marked decorative', async () => {

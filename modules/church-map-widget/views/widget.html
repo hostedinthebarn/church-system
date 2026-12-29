@@ -1,9 +1,16 @@
 {% set w = data.widget %}
-{% if w._embed %}
+{% set m = w._map %}
+{% if m and (m.embedUrl or m.directionsUrl) %}
   <figure class="church-embed church-embed--map">
-    <div class="church-embed-frame">
-      <iframe src="{{ w._embed }}" title="{{ w.mapTitle }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-    </div>
-    <figcaption><a href="{{ w._link }}" rel="noopener" target="_blank">{{ w.address }}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span></a></figcaption>
+    {% if m.embedUrl %}
+      <div class="church-embed-frame">
+        <iframe src="{{ m.embedUrl }}" title="{{ w.mapTitle }}" loading="lazy" referrerpolicy="no-referrer"></iframe>
+      </div>
+    {% endif %}
+    <figcaption class="church-map-details">
+      {% if w.showAddress !== false and m.address %}<span class="church-map-address">{{ m.address }}</span>{% endif %}
+      {% if m.directionsUrl %}<a class="btn" href="{{ m.directionsUrl }}" rel="noopener" target="_blank">{{ __t('church:widgetMapDirections') }}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span></a>{% endif %}
+      {% if m.largerUrl %}<a href="{{ m.largerUrl }}" rel="noopener" target="_blank">{{ __t('church:widgetMapLarger') }}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span></a>{% endif %}
+    </figcaption>
   </figure>
 {% endif %}
