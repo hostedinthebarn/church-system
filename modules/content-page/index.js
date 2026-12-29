@@ -10,6 +10,13 @@ module.exports = {
   },
   fields: {
     add: {
+      metaDescription: {
+        type: 'string',
+        label: 'church:metaDescription',
+        help: 'church:metaDescriptionHelp',
+        textarea: true,
+        max: 300
+      },
       main: {
         type: 'area',
         label: 'church:contentPageMain',
@@ -25,6 +32,10 @@ module.exports = {
       basics: {
         label: 'church:contentPageMain',
         fields: [ 'title', 'main' ]
+      },
+      seo: {
+        label: 'church:metaDescription',
+        fields: [ 'metaDescription' ]
       }
     }
   }

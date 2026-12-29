@@ -4,6 +4,9 @@
 
 {% block extraHead %}
   <meta name="robots" content="noindex, nofollow">
+  {# What search engines show under the title (LGC-142): a post's summary, or the page's own. #}
+  {% set metaDescription = (data.piece.summary if data.piece else '') or (data.page.metaDescription if data.page else '') %}
+  {% if metaDescription %}<meta name="description" content="{{ metaDescription }}">{% endif %}
   <style>{{ apos.modules['church-site'].fontFaceCss() }}</style>
   {# JSON-LD (LGC-101): only the pages that own a type fill this in. #}
   {% block structuredData %}{% endblock %}

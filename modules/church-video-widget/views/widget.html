@@ -1,0 +1,11 @@
+{% set w = data.widget %}
+{% if w._embed %}
+  <figure class="church-embed church-embed--video">
+    <div class="church-embed-frame">
+      <iframe src="{{ w._embed }}" title="{{ w.videoTitle }}" loading="lazy" allow="fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+    {% if w.caption %}<figcaption>{{ w.caption }}</figcaption>{% endif %}
+  </figure>
+{% elif data.user %}
+  <p class="church-embed-problem" role="alert">{{ __t('church:widgetVideoNotSupported') }}</p>
+{% endif %}

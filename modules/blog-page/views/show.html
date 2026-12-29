@@ -1,0 +1,12 @@
+{% extends data.outerLayout %}
+{% block title %}{{ data.piece.title }}{% endblock %}
+
+{% block main %}
+  {% import "blog-page:_post-meta.html" as meta %}
+  <main id="main" class="church-main church-blog church-blog-post">
+    <p class="church-blog-back"><a href="{{ data.page._url }}">{{ __t('church:blogBack') }}</a></p>
+    <h1>{{ data.piece.title }}</h1>
+    {{ meta.date(data.piece, data.locale) }}
+    <div class="church-blog-body">{% area data.piece, 'body' %}</div>
+  </main>
+{% endblock %}

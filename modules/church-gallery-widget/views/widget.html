@@ -1,0 +1,19 @@
+{% import "church-image-widget:_picture.html" as pic %}
+{% set w = data.widget %}
+{% if w.items and w.items.length %}
+  <section class="church-gallery"{% if w.heading %} aria-labelledby="gallery-{{ w._id }}"{% endif %}>
+    {% if w.heading %}<h2 id="gallery-{{ w._id }}">{{ w.heading }}</h2>{% endif %}
+    <ul class="church-gallery-grid">
+      {% for item in w.items %}
+        {% if item._image and item._image.length %}
+          <li>
+            <figure class="church-gallery-item">
+              {{ pic.picture(item) }}
+              {% if item.caption %}<figcaption>{{ item.caption }}</figcaption>{% endif %}
+            </figure>
+          </li>
+        {% endif %}
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

@@ -34,7 +34,7 @@ test('Apostrophe\'s own types and the public list are left alone', () => {
     '@apostrophecms/event': open,
     'content-page': open
   }), []);
-  assert.deepEqual(PUBLIC_TYPES, [ 'content-page' ]);
+  assert.deepEqual(PUBLIC_TYPES, [ 'content-page', 'blog-page', 'blog-post' ]);
   assert.deepEqual(unguardedTypes({ gallery: open }, [ 'gallery' ]), []);
 });
 

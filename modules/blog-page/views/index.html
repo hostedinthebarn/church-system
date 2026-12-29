@@ -1,0 +1,27 @@
+{% extends data.outerLayout %}
+{% block title %}{{ data.page.title }}{% endblock %}
+
+{% block main %}
+  {% import "blog-page:_post-meta.html" as meta %}
+  <main id="main" class="church-main church-blog">
+    <h1>{{ data.page.title }}</h1>
+    {% if data.pieces and data.pieces.length %}
+      <ul class="church-blog-list">
+        {% for piece in data.pieces %}
+          <li class="church-blog-item">
+            <h2><a href="{{ piece._url }}">{{ piece.title }}</a></h2>
+            {{ meta.date(piece, data.locale) }}
+            {% if piece.summary %}<p>{{ piece.summary }}</p>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>{{ __t('church:blogEmpty') }}</p>
+    {% endif %}
+    {% import '@apostrophecms/pager:macros.html' as pager with context %}
+    {{ pager.render({
+      page: data.currentPage,
+      total: data.totalPages
+    }, data.url) }}
+  </main>
+{% endblock %}

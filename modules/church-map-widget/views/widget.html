@@ -1,0 +1,9 @@
+{% set w = data.widget %}
+{% if w._embed %}
+  <figure class="church-embed church-embed--map">
+    <div class="church-embed-frame">
+      <iframe src="{{ w._embed }}" title="{{ w.mapTitle }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+    <figcaption><a href="{{ w._link }}" rel="noopener" target="_blank">{{ w.address }}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span></a></figcaption>
+  </figure>
+{% endif %}
