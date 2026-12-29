@@ -9,9 +9,8 @@ const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 // The demo events are dated from today (lib/demo-data.js): the elders' meeting
 // (members-only) falls 9 days after the coming Sunday and the fellowship meal 13
 // days after it, so the Sunday a week after that one has both in its two weeks.
-// "Today" is the seed's own (rules.todayIso, a UTC date), not Chicago's: on a
-// Sunday evening in Chicago it is already Monday in UTC, the seed's coming Sunday
-// is a week later, and a Chicago-based date missed the events (2026-12-06).
+// "Today" is the seed's own (rules.todayIso), which is the church's date as the app's
+// is (LGC-214), so the seed's coming Sunday and this one agree on a Sunday evening.
 function sundayAfterNext() {
   const today = rules.todayIso();
   const day = new Date(`${today}T00:00:00Z`);
