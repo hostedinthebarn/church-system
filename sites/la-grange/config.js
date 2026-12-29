@@ -47,8 +47,35 @@ module.exports = {
     {
       from: '/directory',
       to: '/members/directory'
+    },
+    // The old home page is the home page here
+    {
+      from: '/home',
+      to: '/'
+    },
+    // The three blog posts, from Squarespace's placeholder addresses to their titles
+    {
+      from: '/blog/blog-post-title-one-7xhhh',
+      to: '/blog/lifting-up-our-teachers-and-students'
+    },
+    {
+      from: '/blog/blog-post-title-three-gr2kk',
+      to: '/blog/a-hub-for-harvey-relief'
+    },
+    {
+      from: '/blog/blog-post-title-two-2jasb',
+      to: '/blog/blessings-overflow-with-amen-food-pantry'
     }
   ],
+  // What the import of the old site (church-site:import-site, LGC-142) leaves out,
+  // and why: pages this site already has under the same address.
+  siteImport: {
+    skip: {
+      '/home': 'The home page has its own design and its own editable fields.',
+      '/events': 'The events page lists the events from the calendar.',
+      '/contact': 'The contact page is the contact form; its hours and mailing address go in the site settings.'
+    }
+  },
   // The church's sermon podcast on Apple Podcasts (podcast.md, checked 2026-08-11).
   // Read from the legacy page's own links on 2026-11-27 (LGC-100).
   social: {

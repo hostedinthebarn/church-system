@@ -6,6 +6,8 @@ const { promisify } = require('node:util');
 const fonts = require('../../lib/fonts.js');
 const jsonld = require('../../lib/jsonld.js');
 const { buildRedirects, redirectFor } = require('../../lib/legacy-redirects.js');
+const { convertBundle, missingRedirects } = require('../../lib/site-import.js');
+const { applyPlan } = require('../../lib/site-import-apply.js');
 const { setTimeZone } = require('../../lib/time-zone.js');
 
 const MIME = {
@@ -182,6 +184,47 @@ module.exports = {
           }
           res.set('Cache-Control', 'public, max-age=31536000, immutable');
           return res.type('font/woff2').sendFile(file);
+        }
+      }
+    };
+  },
+  tasks(self) {
+    return {
+      'import-site': {
+        usage: 'Read a scrape bundle of the church\'s current website (scripts/scrape-site) and print what would be imported: the pages, the blog posts, the redirects, and what needs a person\'s eye. Adds nothing unless --apply is given. --apply adds the pages, posts and pictures that do not exist yet as drafts; --publish publishes them; --replace overwrites ones that do (demo content only: it discards edits).\n\nnode app church-site:import-site --bundle <folder> [--apply] [--publish] [--replace]',
+        async task(argv) {
+          if (!argv.bundle) {
+            throw new Error('Give the scrape bundle\'s folder: --bundle <folder>');
+          }
+          const dir = path.resolve(String(argv.bundle));
+          const bundle = JSON.parse(fs.readFileSync(path.join(dir, 'bundle.json'), 'utf8'));
+          const site = self.options.site;
+          const plan = convertBundle(bundle, site);
+          /* eslint-disable no-console */
+          console.log(`${plan.pages.length} pages, ${plan.posts.length} posts, ${plan.pictures.length} pictures.`);
+          plan.pages.forEach(page => console.log(`  page ${page.slug}  ${page.title}`));
+          plan.posts.forEach(post => console.log(`  post /blog/${post.slug}  ${post.title}  ${post.publishedOn}`));
+          plan.skipped.forEach(item => console.log(`  left out ${item.path}: ${item.reason}`));
+          plan.warnings.forEach(text => console.log(`  note: ${text}`));
+          console.log(`  ${plan.review.length} picture and video descriptions were written for the page, not by a person: they need a look.`);
+          const missing = missingRedirects(plan, site);
+          if (missing.length) {
+            console.log('Add these to legacyRedirects in the site config:');
+            missing.forEach(entry => console.log(`  { from: '${entry.from}', to: '${entry.to}' }`));
+          }
+          if (!argv.apply) {
+            console.log('Nothing was added. Run again with --apply to add them.');
+            return;
+          }
+          const result = await applyPlan(self.apos, plan, {
+            bundleDir: dir,
+            publish: Boolean(argv.publish),
+            replace: Boolean(argv.replace),
+            log: text => console.log(`  added ${text}`)
+          });
+          console.log(`Added ${result.created.length}, replaced ${result.replaced.length}, left alone ${result.kept.length}; ${result.pictures} pictures.`);
+          result.failed.forEach(text => console.log(`  NOT DONE: ${text}`));
+          /* eslint-enable no-console */
         }
       }
     };
