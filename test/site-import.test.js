@@ -167,6 +167,24 @@ test('a description is drafted from the first words when the page has none, and 
   assert.equal(describe(`<p>${'word '.repeat(100)}</p>`).length <= 156, true);
 });
 
+test('pages named in siteImport.top lead the menu, out of the heading they were under', () => {
+  const site = {
+    ...fixture.site,
+    siteImport: {
+      ...fixture.site.siteImport,
+      top: [ '/leaders', '/nowhere' ]
+    }
+  };
+  const menu = convertBundle(fixture.bundle(), site, { nav: fixture.siteNav() });
+  assert.deepEqual(menu.nav.map(item => item.label), [ 'Leaders', 'People', 'Media', 'Contact' ]);
+  assert.deepEqual(menu.nav[0], {
+    label: 'Leaders',
+    slug: '/leaders'
+  });
+  assert.deepEqual(menu.nav[1].children.map(item => item.label), [ 'About us' ]);
+  assert.ok(menu.warnings.some(text => text.includes('/nowhere is in siteImport.top')));
+});
+
 test('every picture is listed once, with its file and checksum', () => {
   const files = plan.pictures.map(item => item.file);
   assert.equal(new Set(files).size, files.length);

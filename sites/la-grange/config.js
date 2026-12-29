@@ -73,6 +73,8 @@ module.exports = {
   // What the import of the old site (church-site:import-site, LGC-142) leaves out,
   // and why: pages this site already has under the same address.
   siteImport: {
+    // Pages that sit at the top of the menu, in this order
+    top: [ '/our-mission' ],
     skip: {
       '/home': 'The home page has its own design and its own editable fields.',
       '/events': 'The events page lists the events from the calendar.',
