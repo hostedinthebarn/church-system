@@ -929,5 +929,16 @@
   "contactOfficeHours": "[es] Office hours",
   "contactMailingAddress": "[es] Mailing address",
   "contentPageBanner": "[es] Banner picture",
-  "contentPageBannerHelp": "[es] Optional. A wide picture behind the page's title at the top of the page. It is decoration: the title says what the page is."
+  "contentPageBannerHelp": "[es] Optional. A wide picture behind the page's title at the top of the page. It is decoration: the title says what the page is.",
+  "widgetCardTitle": "[es] Card title",
+  "widgetCardText": "[es] Card words",
+  "widgetCardLinkLabel": "[es] Link words",
+  "widgetCardLinkHelp": "[es] Leave empty for \"Learn more\". Only used when the card has a link.",
+  "widgetCardLinkDefault": "[es] Learn more",
+  "widgetSocialLinks": "[es] Follow-us links",
+  "widgetSocialLinksDescription": "[es] The church's Facebook, Instagram, YouTube and podcast links, from the site settings.",
+  "widgetSocialLinksHeadingHelp": "[es] Leave empty for \"Follow us\". The links are set in the site settings; with none set, this block does not show.",
+  "widgetGive": "[es] Give button",
+  "widgetGiveDescription": "[es] A button to the church's online giving page, from the site settings.",
+  "widgetGiveLabelHelp": "[es] Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show."
 }

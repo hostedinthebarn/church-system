@@ -1832,6 +1832,10 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
 
 .signup-block h2 { margin-top: 0; }
 
+// The follow-us block (LGC-217), placed in a content area.
+.social-block { margin: 1.5rem 0; }
+.social-block h2 { margin-top: 0; font-size: 1.15rem; }
+
 // The contact form (LGC-190): full-width fields, a visible error per field,
 // and the bot trap moved off screen (never display:none, which some bots skip).
 .contact-form form { max-width: 40rem; }

@@ -929,5 +929,16 @@
   "contactOfficeHours": "Office hours",
   "contactMailingAddress": "Mailing address",
   "contentPageBanner": "Banner picture",
-  "contentPageBannerHelp": "Optional. A wide picture behind the page's title at the top of the page. It is decoration: the title says what the page is."
+  "contentPageBannerHelp": "Optional. A wide picture behind the page's title at the top of the page. It is decoration: the title says what the page is.",
+  "widgetCardTitle": "Card title",
+  "widgetCardText": "Card words",
+  "widgetCardLinkLabel": "Link words",
+  "widgetCardLinkHelp": "Leave empty for \"Learn more\". Only used when the card has a link.",
+  "widgetCardLinkDefault": "Learn more",
+  "widgetSocialLinks": "Follow-us links",
+  "widgetSocialLinksDescription": "The church's Facebook, Instagram, YouTube and podcast links, from the site settings.",
+  "widgetSocialLinksHeadingHelp": "Leave empty for \"Follow us\". The links are set in the site settings; with none set, this block does not show.",
+  "widgetGive": "Give button",
+  "widgetGiveDescription": "A button to the church's online giving page, from the site settings.",
+  "widgetGiveLabelHelp": "Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show."
 }

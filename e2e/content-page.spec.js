@@ -113,6 +113,24 @@ test('a page built from every block shows, passes axe at three widths and fits a
       imageSide: 'right',
       content: area([ text('<h2>Beside</h2><p>Words.</p>') ])
     }),
+    w('church-cards', {
+      items: [ {
+        _id: id(),
+        title: 'First card',
+        text: 'Plain words.',
+        link: '/calendar',
+        linkLabel: ''
+      }, {
+        _id: id(),
+        title: 'Second card',
+        text: 'More words.',
+        link: 'https://example.org/',
+        linkLabel: 'Read more'
+      } ]
+    }),
+    w('church-give-button', { style: 'primary' }),
+    w('church-social-links', {}),
+    w('email-signup', {}),
     w('church-divider', {
       kind: 'line',
       height: 'medium'
@@ -165,6 +183,11 @@ test('a page built from every block shows, passes axe at three widths and fits a
   });
   await expect(visitor.locator('.church-columns')).toBeVisible();
   await expect(visitor.getByRole('link', { name: /Other/ })).toHaveAttribute('target', '_blank');
+  await expect(visitor.locator('.church-card')).toHaveCount(2);
+  await expect(visitor.getByRole('link', { name: /Read more/ })).toHaveAttribute('target', '_blank');
+  await expect(visitor.getByRole('main').getByRole('link', { name: /^Give/ })).toBeVisible();
+  await expect(visitor.locator('.social-block .social-icons a').first()).toBeVisible();
+  await expect(visitor.locator('.signup-block a.btn')).toBeVisible();
   await pub.close();
 
   // The editor: the add-content menu offers every block by its plain name.
@@ -175,7 +198,7 @@ test('a page built from every block shows, passes axe at three widths and fits a
   }).click();
   await page.locator('.apos-area-widget-wrapper').first().hover();
   await page.locator('.apos-area-widget-controls--add--top .apos-area-menu button').first().click();
-  const names = [ 'Section', 'Columns', 'Image', 'Image and text', 'Button', 'Line or space' ];
+  const names = [ 'Section', 'Columns', 'Image', 'Image and text', 'Button', 'Cards', 'Give button', 'Follow-us links', 'Email list sign-up', 'Line or space' ];
   for (const name of names) {
     await expect(page.getByText(name, { exact: true }).first(), name).toBeVisible({ timeout: 15_000 });
   }
