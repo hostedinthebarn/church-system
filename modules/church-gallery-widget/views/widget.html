@@ -1,0 +1,16 @@
+{% set w = data.widget %}
+{% if w._images and w._images.length %}
+  <ul class="church-gallery church-gallery--{{ w.columns or '3' }}">
+    {% for image in w._images %}
+      {% set att = apos.image.first(image) %}
+      {% if att %}
+        <li class="church-gallery-item">
+          <figure>
+            <img class="church-picture" src="{{ apos.attachment.url(att, { size: 'two-thirds' }) }}" srcset="{{ apos.image.srcset(att) }}" sizes="(min-width: 48rem) 30vw, 50vw" alt="{{ '' if image._fields.decorative else image._fields.alt }}" loading="lazy">
+            {% if image._fields.caption %}<figcaption>{{ image._fields.caption }}</figcaption>{% endif %}
+          </figure>
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+{% endif %}

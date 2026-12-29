@@ -1,0 +1,11 @@
+{% set w = data.widget %}
+{% if w._embedUrl %}
+  <figure class="church-media church-video">
+    <div class="church-media-frame church-media-frame--video">
+      <iframe src="{{ w._embedUrl }}" title="{{ w.title }}" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </div>
+    {% if w.caption %}<figcaption>{{ w.caption }}</figcaption>{% endif %}
+  </figure>
+{% elif w.videoUrl %}
+  <p class="church-media-fallback"><a href="{{ w.videoUrl }}" rel="noopener" target="_blank">{{ w.title }}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span></a></p>
+{% endif %}

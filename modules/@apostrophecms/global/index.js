@@ -45,6 +45,22 @@ module.exports = {
         label: 'church:email',
         group: 'details'
       },
+      latitude: {
+        type: 'float',
+        label: 'church:settingsLatitude',
+        help: 'church:settingsCoordinatesHelp',
+        min: -90,
+        max: 90,
+        group: 'details'
+      },
+      longitude: {
+        type: 'float',
+        label: 'church:settingsLongitude',
+        help: 'church:settingsCoordinatesHelp',
+        min: -180,
+        max: 180,
+        group: 'details'
+      },
       giveUrl: {
         type: 'url',
         label: 'church:settingsGiveUrl',
@@ -96,7 +112,7 @@ module.exports = {
     group: {
       details: {
         label: 'church:settingsDetails',
-        fields: [ 'serviceTimes', 'address', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl', 'podcastUrl' ]
+        fields: [ 'serviceTimes', 'address', 'latitude', 'longitude', 'phone', 'email', 'giveUrl', 'mailchimpUrl', 'facebookUrl', 'instagramUrl', 'youtubeUrl', 'podcastUrl' ]
       }
     }
   }

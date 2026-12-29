@@ -11,6 +11,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
 const PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'e2e-only-password';
 const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
 const SLUG = '/e2e-blocks';
+const MEDIA_SLUG = '/e2e-media';
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
 
@@ -138,6 +139,52 @@ test('a page built from every block shows, passes axe at three widths and fits a
   });
   expect(made.ok(), await made.text()).toBeTruthy();
 
+  // The media blocks (LGC-216) on a page of their own.
+  const media = await page.request.post('/api/v1/@apostrophecms/page', {
+    headers,
+    data: {
+      _targetId: homeId,
+      _position: 'lastChild',
+      type: 'content-page',
+      title: 'E2E media',
+      slug: MEDIA_SLUG,
+      visibility: 'public',
+      main: area([
+        text('<h2>Media</h2>'),
+        w('church-gallery', {
+          columns: '3',
+          _images: [ {
+            ...image,
+            _fields: {
+              alt: 'A plain test picture',
+              caption: 'Gallery caption'
+            }
+          } ],
+          imagesIds: [ image.aposDocId ],
+          imagesFields: { [image.aposDocId]: {
+            alt: 'A plain test picture',
+            caption: 'Gallery caption'
+          } }
+        }),
+        w('church-video', {
+          videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+          title: 'A test video',
+          caption: 'Video caption'
+        }),
+        w('church-map', {
+          title: 'A test map',
+          zoom: 'town',
+          showAddress: true
+        }),
+        w('church-audio', {
+          audioUrl: 'https://example.org/test.mp3',
+          title: 'A test recording'
+        })
+      ])
+    }
+  });
+  expect(media.ok(), await media.text()).toBeTruthy();
+
   // The public view, signed out.
   const pub = await page.context().browser().newContext({ baseURL: page.url().split('/').slice(0, 3).join('/') });
   const visitor = await pub.newPage();
@@ -152,6 +199,15 @@ test('a page built from every block shows, passes axe at three widths and fits a
     expect(results.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`), `axe at ${width}`).toEqual([]);
     const sideways = await visitor.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(sideways, `sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+    // The media page: the same two checks, and every frame is named.
+    const mediaRes = await visitor.goto(MEDIA_SLUG);
+    expect(mediaRes.status()).toBe(200);
+    const mediaAxe = await new AxeBuilder({ page: visitor }).withTags(AXE_TAGS).analyze();
+    expect(mediaAxe.violations.map(v => `${v.id}: ${v.nodes.map(n => n.target.join(' ')).join(' | ')}`), `media axe at ${width}`).toEqual([]);
+    const mediaSideways = await visitor.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(mediaSideways, `media sideways scroll at ${width}`).toBeLessThanOrEqual(0);
+    const unnamed = await visitor.locator('iframe:not([title])').count();
+    expect(unnamed, 'every iframe has a title').toBe(0);
   }
   await visitor.setViewportSize({
     width: 390,

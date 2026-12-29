@@ -13,4 +13,11 @@ A section holds columns or the leaf blocks. Columns hold the leaf blocks. Text i
 
 Styling is `modules/theme/ui/src/_widgets.scss`, using only `--church-*` theme tokens. No block holds a church value; a test (`test-db/content-page.test.js`) checks the block code for URL and place-name literals.
 
-Later PRs: gallery, video, map, audio, then the site-aware blocks (cards, give, email list, social, blog list).
+Media blocks (LGC-216, PR B). Embed addresses are built in `lib/embeds.js`, which accepts only the known services and returns '' for anything else (the block then shows a plain link, or nothing).
+
+- `church-gallery`: `_images` (1 to 24; each carries `alt`, required unless `decorative`, and `caption`), `columns` (2, 3, 4; two on phones).
+- `church-video`: `videoUrl` (a YouTube link; played from youtube-nocookie.com), `title` (required, the iframe's name), `caption`.
+- `church-map`: `title` (required, the iframe's name), `zoom` (close, town, area), `showAddress`. The place is never typed into the block: coordinates and address come from the site settings (Latitude, Longitude, Address), falling back to `geo` and `address` in `sites/<name>/config.js`. It shows an OpenStreetMap embed and a Google Maps directions link; with no coordinates, just the address and the directions link.
+- `church-audio`: `audioUrl` (SoundCloud, Apple Podcasts, or a direct .mp3/.m4a/.ogg/.wav file), `title` (required), `caption`. Any other address shows a plain link.
+
+Later PRs:  the site-aware blocks (cards, give, email list, social, blog list).

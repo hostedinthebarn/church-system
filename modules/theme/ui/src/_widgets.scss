@@ -121,3 +121,56 @@ div.church-divider--large { height: 5rem; margin: 0; }
   padding-left: 1rem;
   padding-right: 1rem;
 }
+
+// Media blocks (LGC-216): gallery, video, map, audio.
+.church-gallery {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.church-gallery-item { min-width: 0; }
+.church-gallery figure { margin: 0; }
+.church-gallery figcaption { margin-top: 0.3rem; font-size: 0.9rem; }
+
+@media (min-width: 48rem) {
+  .church-gallery--3 { grid-template-columns: repeat(3, 1fr); }
+  .church-gallery--4 { grid-template-columns: repeat(4, 1fr); }
+}
+
+.church-media { margin: 1rem 0; }
+.church-media figcaption { margin-top: 0.4rem; font-size: 0.9rem; }
+
+.church-media-frame {
+  position: relative;
+  width: 100%;
+  background: var(--church-panel);
+  border: 1px solid var(--church-line, currentColor);
+}
+
+.church-media-frame--video { aspect-ratio: 16 / 9; }
+.church-media-frame--map { aspect-ratio: 4 / 3; max-height: 26rem; }
+
+.church-media-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.church-audio-frame { display: block; width: 100%; border: 0; }
+.church-audio audio { display: block; width: 100%; }
+
+.church-map-address { margin: 0.6rem 0 0; }
+
+.church-map-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  align-items: center;
+  margin: 0.6rem 0 0;
+}

@@ -75,7 +75,7 @@ async function makePage(slug, main) {
 
 test('the content page type is registered with every block', () => {
   const widgets = apos.modules['content-page'].schema.find(f => f.name === 'main').options.widgets;
-  for (const name of [ 'church-section', 'church-columns', '@apostrophecms/rich-text', 'church-image', 'church-image-text', 'church-button', 'church-divider' ]) {
+  for (const name of [ 'church-section', 'church-columns', '@apostrophecms/rich-text', 'church-image', 'church-image-text', 'church-button', 'church-divider', 'church-gallery', 'church-video', 'church-map', 'church-audio' ]) {
     assert.ok(name in widgets, name);
   }
 });
@@ -168,14 +168,14 @@ test('alt text is required unless the picture is marked decorative', async () =>
 test('no block holds a church value: no URL, domain or address literal in the block code', () => {
   const root = path.join(__dirname, '..', 'modules');
   const files = [];
-  for (const m of fs.readdirSync(root).filter(n => /^church-(section|columns|image|image-text|button|divider)-widget$|^content-page$/.test(n))) {
+  for (const m of fs.readdirSync(root).filter(n => /^church-(section|columns|image|image-text|button|divider|gallery|video|map|audio)-widget$|^content-page$/.test(n))) {
     const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
       const f = path.join(d, e.name);
       e.isDirectory() ? walk(f) : files.push(f);
     });
     walk(path.join(root, m));
   }
-  assert.ok(files.length >= 14);
+  assert.ok(files.length >= 22);
   for (const f of files) {
     const text = fs.readFileSync(f, 'utf8');
     // Any http(s) URL outside a comment is a literal, except the SVG namespace.
@@ -184,4 +184,56 @@ test('no block holds a church value: no URL, domain or address literal in the bl
     assert.deepEqual(literals, [], `${f} has a URL literal`);
     assert.ok(!/weimar|la ?grange|lagrange/i.test(text), `${f} names a place`);
   }
+});
+
+test('media blocks: title and alt are required, and the layout fields are flat', () => {
+  const fields = name => Object.fromEntries(apos.modules[name].schema.map(f => [ f.name, f ]));
+  for (const name of [ 'church-video-widget', 'church-map-widget', 'church-audio-widget' ]) {
+    assert.equal(fields(name).title.required, true, name);
+  }
+  const images = fields('church-gallery-widget')._images;
+  const sub = Object.fromEntries(images.schema.map(f => [ f.name, f ]));
+  assert.equal(sub.alt.required, true);
+  assert.deepEqual(sub.alt.if, { decorative: false });
+  assert.equal(images.max, 24);
+});
+
+test('media blocks render: gallery, video, map, audio', async () => {
+  const gallery = widget('church-gallery', {
+    columns: '3',
+    imagesIds: [ image.aposDocId ],
+    imagesFields: { [image.aposDocId]: { alt: 'First picture', caption: 'Gallery caption' } }
+  });
+  gallery._images = [ Object.assign({}, image, { _fields: { alt: 'First picture', caption: 'Gallery caption' } }) ];
+  const id = 'dQw4w9WgXcQ';
+  const global = await apos.global.findGlobal(req);
+  await apos.global.update(req, {
+    ...global,
+    address: '1 Test Rd, Testville',
+    latitude: 29.5,
+    longitude: -96.5
+  });
+  await makePage('/test-media', area([
+    gallery,
+    widget('church-video', { videoUrl: `https://youtu.be/${id}`, title: 'Sermon video', caption: 'Video caption' }),
+    widget('church-video', { videoUrl: 'https://example.org/v', title: 'Other video' }),
+    widget('church-map', { title: 'Where we meet', zoom: 'town', showAddress: true }),
+    widget('church-audio', { audioUrl: 'https://soundcloud.com/a/b', title: 'Podcast player' }),
+    widget('church-audio', { audioUrl: 'https://example.org/a.mp3', title: 'Plain file' }),
+    widget('church-audio', { audioUrl: 'https://example.org/page', title: 'Just a link' })
+  ]));
+  const html = await apos.http.get('/test-media', { parse: false });
+  assert.match(html, /church-gallery church-gallery--3/);
+  assert.ok(html.includes('alt="First picture"'));
+  assert.ok(html.includes('Gallery caption'));
+  assert.ok(html.includes(`src="https://www.youtube-nocookie.com/embed/${id}?rel=0" title="Sermon video"`));
+  assert.ok(html.includes('Video caption'));
+  assert.ok(!html.includes('src="https://example.org/v"'));
+  assert.match(html, /<a href="https:\/\/example.org\/v"[^>]*>Other video/);
+  assert.match(html, /<iframe src="https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?bbox=[^"]+" title="Where we meet"/);
+  assert.ok(html.includes('1 Test Rd, Testville'));
+  assert.ok(html.includes('https://www.google.com/maps/dir/?api=1&amp;destination=1%20Test%20Rd%2C%20Testville'));
+  assert.match(html, /src="https:\/\/w\.soundcloud\.com\/player\/[^"]*" title="Podcast player"/);
+  assert.match(html, /<audio controls[^>]* src="https:\/\/example\.org\/a\.mp3" aria-label="Plain file"/);
+  assert.match(html, /<a href="https:\/\/example.org\/page"[^>]*>Just a link/);
 });

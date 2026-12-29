@@ -1,0 +1,14 @@
+{% set w = data.widget %}
+{% set a = w._audio %}
+{% if a and a.kind %}
+  <figure class="church-media church-audio">
+    {% if a.kind === 'iframe' %}
+      <iframe class="church-audio-frame" src="{{ a.src }}" title="{{ w.title }}" height="{{ a.height }}" loading="lazy" allow="autoplay"></iframe>
+    {% else %}
+      <audio controls preload="none" src="{{ a.src }}" aria-label="{{ w.title }}"></audio>
+    {% endif %}
+    {% if w.caption %}<figcaption>{{ w.caption }}</figcaption>{% endif %}
+  </figure>
+{% elif w.audioUrl %}
+  <p class="church-media-fallback"><a href="{{ w.audioUrl }}" rel="noopener" target="_blank">{{ w.title }}<span class="visually-hidden"> {{ __t('church:opensNewTab') }}</span></a></p>
+{% endif %}
