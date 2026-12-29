@@ -107,6 +107,19 @@ test('the Church leaves out what the settings do not hold', () => {
   assert.equal(full.openingHoursSpecification.length, 3);
 });
 
+test('an empty latitude or longitude (null, empty, missing) gives no geo, never 0, 0', () => {
+  for (const [ latitude, longitude ] of [ [ null, null ], [ '', '' ], [ undefined, undefined ], [ 29.9, null ], [ null, -96.8 ] ]) {
+    const node = churchNode({
+      site: { name: 'A Church' },
+      info: { serviceTimes: [] },
+      url: 'https://example.org/',
+      latitude,
+      longitude
+    });
+    assert.equal(node.geo, undefined, `${latitude},${longitude}`);
+  }
+});
+
 test('the offset follows the daylight saving change', () => {
   // US clocks: forward 2026-03-08, back 2026-11-01.
   assert.equal(localIso('2026-03-07T18:00:00Z'), '2026-03-07T12:00:00-06:00');

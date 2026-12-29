@@ -64,7 +64,12 @@ test.describe('anonymous', () => {
       postalCode: '78945'
     });
     expect(church.telephone).toBe('(979) 968-5676');
-    expect(church.geo).toBeUndefined();
+    // The church's own map pin, from the config (the same place the map block shows)
+    expect(church.geo).toEqual({
+      '@type': 'GeoCoordinates',
+      latitude: 29.9089828,
+      longitude: -96.8567522
+    });
     expect(church.openingHoursSpecification.map(h => [ h.dayOfWeek, h.opens ])).toEqual([
       [ 'https://schema.org/Sunday', '09:00' ],
       [ 'https://schema.org/Sunday', '10:00' ],

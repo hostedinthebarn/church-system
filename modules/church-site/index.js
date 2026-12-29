@@ -115,18 +115,18 @@ module.exports = {
       churchJsonLd(data) {
         const site = self.options.site;
         const settings = data.global || {};
-        const geo = site.geo || {};
         const logoUrl = settings.logo && settings.logo._id
           ? self.absolute(data, self.apos.attachment.url(settings.logo, { size: 'original' }))
           : '';
+        const info = self.info(settings);
         return jsonld.scriptTag([ jsonld.churchNode({
           site,
-          info: self.info(settings),
+          info,
           url: self.absolute(data, `${self.pathPrefix(data)}/`),
           logoUrl,
           locale: data.locale,
-          latitude: settings.latitude !== undefined ? settings.latitude : geo.latitude,
-          longitude: settings.longitude !== undefined ? settings.longitude : geo.longitude
+          latitude: info.latitude,
+          longitude: info.longitude
         }) ]);
       },
       eventJsonLd(data, pieces) {
