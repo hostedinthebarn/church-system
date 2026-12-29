@@ -155,6 +155,9 @@ function allImages(page) {
       list.push(...b.images);
     }
     list.push(...(s.images || []));
+    if (s.background) {
+      list.push(s.background);
+    }
     for (const it of s.items || []) {
       list.push(...it.images);
     }

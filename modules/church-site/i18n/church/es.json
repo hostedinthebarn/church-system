@@ -912,5 +912,22 @@
   "blogEmpty": "[es] There are no posts yet.",
   "blogBack": "[es] All posts",
   "metaDescription": "[es] Description for search engines",
-  "metaDescriptionHelp": "[es] One or two sentences that appear under the page's title in search results."
+  "metaDescriptionHelp": "[es] One or two sentences that appear under the page's title in search results.",
+  "settingsMailingAddress": "[es] Mailing address",
+  "settingsMailingAddressHelp": "[es] Where letters go, if it is not the street address. Shown on the contact page.",
+  "settingsOfficeHours": "[es] Office hours",
+  "settingsOfficeHoursHelp": "[es] For example \"Monday to Thursday, 9am to 3pm\". Shown on the contact page.",
+  "settingsNavigation": "[es] Menu",
+  "settingsNavigationHelp": "[es] The pages in the site's menu, after Home and Calendar. An item can be a page of the site or an address you type, and can have pages listed under it.",
+  "settingsNavigationGroup": "[es] Menu",
+  "navItemLabel": "[es] Words in the menu",
+  "navItemPage": "[es] Page of the site",
+  "navItemUrl": "[es] Or an address",
+  "navItemUrlHelp": "[es] Only if it is not a page above: a path on this site such as /calendar, or a full address starting https://.",
+  "navItemChildren": "[es] Pages under this heading",
+  "navItemChildrenHelp": "[es] Leave empty for an ordinary menu item. Add pages here to make this a heading that opens a list.",
+  "contactOfficeHours": "[es] Office hours",
+  "contactMailingAddress": "[es] Mailing address",
+  "contentPageBanner": "[es] Banner picture",
+  "contentPageBannerHelp": "[es] Optional. A wide picture behind the page's title at the top of the page. It is decoration: the title says what the page is."
 }

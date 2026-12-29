@@ -1,8 +1,16 @@
 {% extends data.outerLayout %}
 
 {% block main %}
+  {% set banner = apos.image.first(data.page._banner) if data.page._banner and data.page._banner.length else null %}
   <main id="main" class="content-page">
-    <h1 class="content-page-title">{{ data.page.title }}</h1>
+    {# The page's title, over its banner picture when it has one. The picture is decoration: the title says what the page is. #}
+    {% if banner %}
+      <header class="content-page-hero" style="background-image: url('{{ apos.attachment.url(banner, { size: 'full' }) }}')">
+        <h1 class="content-page-title">{{ data.page.title }}</h1>
+      </header>
+    {% else %}
+      <h1 class="content-page-title">{{ data.page.title }}</h1>
+    {% endif %}
     {% area data.page, 'main' %}
   </main>
 {% endblock %}

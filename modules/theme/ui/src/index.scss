@@ -618,6 +618,66 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
   font-weight: 700;
 }
 
+// A menu heading with pages under it (LGC-142): a <details>, so it works with the
+// keyboard and without script. On a phone its pages list under it; from 861px
+// they drop down from it.
+.site-nav .nav-folder > details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  color: var(--church-ink);
+  font-weight: 500;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  list-style: none;
+}
+
+.site-nav .nav-folder > details > summary::-webkit-details-marker { display: none; }
+
+.site-nav .nav-folder > details > summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg) translateY(-2px);
+}
+
+.site-nav .nav-folder > details[open] > summary::after { transform: rotate(-135deg); }
+.site-nav .nav-folder > details > summary:hover { border-bottom-color: #c9b8d6; }
+.site-nav .nav-folder > details > summary.has-current {
+  border-bottom-color: var(--church-brand);
+  color: var(--church-brand);
+  font-weight: 700;
+}
+
+.site-nav .nav-folder > details > ul {
+  flex-direction: column;
+  gap: 0;
+  padding-left: 1rem;
+}
+
+@media (min-width: 861px) {
+  .site-nav .nav-folder { position: relative; }
+
+  .site-nav .nav-folder > details[open] > ul {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    z-index: 20;
+    min-width: 15rem;
+    padding: 0.5rem 0;
+    background: var(--church-paper);
+    border: 1px solid var(--church-rule, #ded3e6);
+    border-radius: 6px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+
+  .site-nav .nav-folder > details > ul a { width: 100%; }
+}
+
 // ---------- the members' toolbar: on every page once signed in ----------
 
 .member-toolbar {
@@ -1330,6 +1390,24 @@ td[aria-current='date'] .cal-day { min-width: 0; width: 1.9rem; height: 1.9rem; 
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 .site-header.is-dark .site-nav a { font-weight: 400; }
+.site-header.is-dark .site-nav .nav-folder > details > summary {
+  color: #fff;
+  font-weight: 400;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+.site-header.is-dark .site-nav .nav-folder > details > summary:hover { border-bottom-color: #fff; }
+.site-header.is-dark .site-nav .nav-folder > details > summary.has-current { border-bottom-color: #fff; }
+@media (min-width: 861px) {
+  .site-header.is-dark .site-nav .nav-folder > details > ul a {
+    color: var(--church-ink);
+    text-shadow: none;
+  }
+  .site-header.is-dark .site-nav .nav-folder > details > ul a[aria-current='page'] {
+    color: var(--church-brand);
+    border-bottom-color: var(--church-brand);
+  }
+}
+
 .site-header.is-dark .site-nav a:hover { border-bottom-color: #fff; }
 .site-header.is-dark .site-nav a[aria-current='page'] { border-bottom-color: #fff; font-weight: 400; }
 .site-header.is-dark .tag.office { color: var(--church-brand); background: #fff; border-color: #fff; }

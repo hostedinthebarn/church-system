@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  convertBundle, missingRedirects, cleanHtml, cleanTitle, describe, slugify, localize, pathOf, clusters
+  convertBundle, parseMenu, missingRedirects, cleanHtml, cleanTitle, describe, slugify, localize, pathOf, clusters
 } = require('../lib/site-import.js');
 const fixture = require('./fixtures/site-bundle.js');
 
@@ -109,13 +109,15 @@ test('a map shows the church\'s own address from its config; a social block, a f
 });
 
 test('audio and video come through with an address and a title to review; buttons point at this site', () => {
-  const [ audio, video, button ] = sectionsOf('/media')[0];
+  const [ audio, video, picture, button ] = sectionsOf('/media')[0];
+  // A small picture over a wide space stays small
+  assert.equal(picture.size, 'small');
   assert.equal(audio.url, 'https://api.soundcloud.com/playlists/42');
   assert.equal(audio.audioTitle, 'Media: audio player');
   assert.equal(video.url, 'https://www.youtube.com/embed/OZ6ARcuD20A?feature=oembed');
-  assert.equal(video.videoTitle, 'Video on the Media page');
+  assert.equal(video.videoTitle, 'Media: video 1');
   assert.equal(button.link, '/blog');
-  assert.ok(plan.review.some(item => item.where === '/media' && item.alt === 'Video on the Media page'));
+  assert.ok(plan.review.some(item => item.where === '/media' && item.alt === 'Media: video 1'));
 });
 
 test('a blog post has its date from the list, a slug from its title, a summary, and a redirect from its old address', () => {
@@ -143,6 +145,21 @@ test('a blog post has its date from the list, a slug from its title, a summary, 
   ]);
 });
 
+test('the picture behind a page\'s first section is its banner; one behind a later section is noted, not imported', () => {
+  assert.ok(pageAt('/about').banner.image.file.endsWith('banner.jpg'));
+  assert.ok(plan.pictures.some(item => item.file.endsWith('banner.jpg')));
+  assert.equal(plan.pictures.some(item => item.file.endsWith('later.jpg')), false);
+  assert.ok(plan.warnings.some(text => text.startsWith('/about: the picture behind section 3 is not imported')));
+  assert.equal(pageAt('/leaders').banner, undefined);
+});
+
+test('a picture is no wider than its own pixels allow, nor than the space it filled', () => {
+  const [ photo ] = sectionsOf('/about')[0];
+  // 800 pixels, 10 of 24 columns
+  assert.equal(photo.type, 'church-image-text');
+  assert.equal(sectionsOf('/media')[0][2].size, 'small');
+});
+
 test('a description is drafted from the first words when the page has none, and is marked as drafted', () => {
   assert.equal(pageAt('/about').descriptionDrafted, true);
   assert.equal(pageAt('/about').metaDescription.startsWith('We meet on Sundays.'), true);
@@ -154,8 +171,84 @@ test('every picture is listed once, with its file and checksum', () => {
   const files = plan.pictures.map(item => item.file);
   assert.equal(new Set(files).size, files.length);
   assert.ok(plan.pictures.every(item => /^[0-9a-f]{64}$/.test(item.sha256) && item.file.startsWith('images/')));
-  // The map's tiles are not pictures of the church: only the five real ones
-  assert.equal(plan.pictures.length, 5);
+  // The map's tiles and a later section's backdrop are not pictures of the church
+  assert.equal(plan.pictures.length, 7);
+});
+
+test('the old menu\'s headings and their pages become the site\'s menu, with what has no place here left out', () => {
+  const menu = convertBundle(fixture.bundle(), fixture.site, { nav: fixture.siteNav() });
+  assert.deepEqual(menu.nav, [
+    {
+      label: 'People',
+      children: [
+        {
+          label: 'About us',
+          slug: '/about'
+        },
+        {
+          label: 'Leaders',
+          slug: '/leaders'
+        }
+      ]
+    },
+    {
+      label: 'Media',
+      children: [
+        {
+          label: 'Photos',
+          slug: '/photos'
+        },
+        {
+          label: 'Media',
+          slug: '/media'
+        },
+        {
+          label: 'Our blog',
+          slug: '/blog'
+        },
+        {
+          label: 'Elsewhere',
+          url: 'https://elsewhere.example.test/'
+        }
+      ]
+    },
+    {
+      label: 'Contact',
+      url: '/contact'
+    }
+  ]);
+  assert.ok(menu.warnings.some(text => text.includes('"Directory" (/directory) goes nowhere')));
+  // Home and the external Give button are not menu items
+  assert.equal(JSON.stringify(menu.nav).includes('Give'), false);
+  assert.deepEqual(plan.nav, []);
+});
+
+test('a menu with no headings is the labelled links, once each', () => {
+  const flat = parseMenu([
+    {
+      text: 'Home',
+      href: `${fixture.BASE}/`
+    },
+    {
+      text: 'About us',
+      href: `${fixture.BASE}/about`
+    },
+    {
+      text: '',
+      href: 'https://x.test/'
+    },
+    {
+      text: 'About us',
+      href: `${fixture.BASE}/about`
+    }
+  ], 'example-fellowship.test');
+  assert.deepEqual(flat, [ {
+    label: 'Home',
+    href: '/'
+  }, {
+    label: 'About us',
+    href: '/about'
+  } ]);
 });
 
 test('the redirects the site config lacks are named', () => {
