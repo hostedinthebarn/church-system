@@ -87,6 +87,10 @@ module.exports = {
           // The church's existing website, for what the POC hasn't ported.
           currentSiteUrl: site.currentSiteUrl || '',
           podcastUrl: set.podcastUrl || site.podcastUrl || '',
+          // Where the church is, for the map block: the site settings, else the site's
+          // config (`geo`). Empty when neither has it.
+          latitude: set.latitude != null ? set.latitude : (site.geo && site.geo.latitude),
+          longitude: set.longitude != null ? set.longitude : (site.geo && site.geo.longitude),
           // Follow-us links: set in the site settings, else the site's config.
           social: [
             { key: 'facebook', url: set.facebookUrl || (site.social && site.social.facebook) || '' },

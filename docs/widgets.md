@@ -21,7 +21,7 @@ Offered in a section, in columns, and straight on the page, with the email sign-
 
 - `church-gallery`: `heading` (optional), `items` (array; each is the image fields above: `_image`, `decorative`, `alt` required unless decorative, `caption`). A grid; no script.
 - `church-video`: `url` (YouTube or Vimeo address), `videoTitle` (required: what a screen reader says for the frame), `caption`. The frame comes from `lib/embeds.js`, which accepts only those two providers and rebuilds the address itself (YouTube is framed from `youtube-nocookie.com`). Any other address draws nothing; a signed-in editor sees a warning.
-- `church-map`: `address` (typed as into a map), `mapTitle` (required). A Google map frame and a plain link that opens it. The address is the editor's: no block holds a place.
+- `church-map`: `mapTitle` (required: what a screen reader says for the frame), `zoom` (close, town, area), `showAddress`. The place is never typed into the block: the coordinates and the address come from the site settings (Latitude, Longitude, Address), else `geo` and `address` in `sites/<name>/config.js`. It shows an OpenStreetMap frame with a marker, a "Get directions" button (Google Maps, to the street address) and a "View a larger map" link. With no coordinates it shows only the address and the directions; with no address either, nothing.
 - `church-audio`: `url` (a SoundCloud track, set or playlist), `audioTitle` (required). Same rule as the video.
 - `church-cards`: `heading` (optional), `items` (array of `title`, `text`, and an optional `link` with `linkLabel`, which says "Learn more" if empty; an http(s) link opens in a new tab and says so). For the leaders and their roles, the mission's points, the youth groups.
 - `church-give-button`: `label` (optional), `style`. The address is the online giving link in the site settings, else `giveUrl` in the site config; with neither, nothing is drawn.
@@ -29,7 +29,7 @@ Offered in a section, in columns, and straight on the page, with the email sign-
 
 The email-list button (`email-signup`) works the same way, from `mailchimpUrl`.
 
-Every address and the map's `q` go through `lib/embeds.js`, so the providers are listed in one place and tested (`test/embeds.test.js`).
+Every address, and the map's coordinates, go through `lib/embeds.js`, so the providers are listed in one place and tested (`test/embeds.test.js`).
 
 ## Blog
 

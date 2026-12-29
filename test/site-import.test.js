@@ -91,10 +91,10 @@ test('a gallery keeps each picture, and a file-name or missing description is re
   assert.deepEqual(reviewed, [ 'Photos, photo 1 of 3', 'Cleanup day' ]);
 });
 
-test('a map shows the church\'s own address from its config; a social block, a form and code are noted, not imported', () => {
+test('a map block has no place of its own, the church\'s comes from its config; a social block, a form and code are noted, not imported', () => {
   const blocks = sectionsOf('/find-us');
   const map = blocks[0].find(entry => entry.type === 'church-map');
-  assert.equal(map.address, fixture.site.address);
+  assert.equal('address' in map, false);
   assert.equal(map.mapTitle, 'Map to Example Fellowship');
   // The lone "Follow Us" heading over the social block is gone with it
   assert.equal(pageAt('/find-us').main.length, 1);
@@ -105,7 +105,16 @@ test('a map shows the church\'s own address from its config; a social block, a f
     ...fixture.site,
     address: ''
   });
-  assert.ok(noAddress.warnings.some(text => text.includes('has no address')));
+  assert.ok(noAddress.warnings.some(text => text.includes('has no address or coordinates')));
+  const withGeo = convertBundle(fixture.bundle(), {
+    ...fixture.site,
+    address: '',
+    geo: {
+      latitude: 1,
+      longitude: 2
+    }
+  });
+  assert.equal(withGeo.warnings.some(text => text.includes('has no address')), false);
 });
 
 test('audio and video come through with an address and a title to review; buttons point at this site', () => {

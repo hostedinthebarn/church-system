@@ -125,7 +125,9 @@ test('with publish, the pages, the posts and the pictures are in the site and re
   assert.match(leaders, /<h3>Ann Example<\/h3>\s*<p>Elder<\/p>/);
 
   const find = await apos.http.get('/find-us', { parse: false });
-  assert.ok(find.includes('maps?q=1%20Example%20Road%2C%20Exampleton%2C%20TX%2070000'));
+  // The map shows the church this site is for, from its config, not the typed address
+  assert.match(find, /<iframe src="https:\/\/www\.openstreetmap\.org\/export\/embed\.html\?bbox=[^"]*marker=29\.908983%2C-96\.856752" title="Map to Example Fellowship"/);
+  assert.ok(find.includes('destination=646%20E%20Hwy%2071%20Business'));
   const media = await apos.http.get('/media', { parse: false });
   assert.ok(media.includes('w.soundcloud.com/player/') && media.includes('youtube-nocookie.com/embed/OZ6ARcuD20A'));
 
