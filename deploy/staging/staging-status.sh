@@ -9,7 +9,8 @@ OUT=${OUT:-/run/church-staging/status}
 . "$LIB/staging.conf"
 repo=$STATE_DIR/repo.git
 newest=$(git -C "$repo" rev-parse --short=12 "refs/heads/$BRANCH" 2>/dev/null || true)
-running=$(cat "$STATE_DIR/good" 2>/dev/null || true)
+# The release in use, not STATE_DIR/good: an update cut short after switching leaves `good` a version behind.
+running=$(basename "$(readlink "$APP_ROOT/current" 2>/dev/null || true)")
 read -r tried n 2>/dev/null <"$STATE_DIR/tries" || true
 [ -n "$newest" ] && [ "${tried:-}" = "$newest" ] || n=0
 gave_up=0; [ "$running" = "$newest" ] || [ "${n:-0}" -lt "$MAX_TRIES" ] || gave_up=1

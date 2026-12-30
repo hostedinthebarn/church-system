@@ -16,8 +16,14 @@ sha=$(git rev-parse --short=12 "$ref^{commit}")
 if [ "${ALLOW_UNSTAGED:-}" = 1 ]; then
   echo "WARNING: ALLOW_UNSTAGED=1, so $sha goes live without a check that staging ran it"
 else
-  staged=$(ssh "$host" cat /var/lib/lgc-staging/good) || { echo "ABORT: couldn't read which commit staging is running" >&2; exit 1; }
-  [ "$staged" = "$sha" ] || { echo "ABORT: staging is running ${staged:-nothing}, not $sha. Staging comes first: see CLAUDE.md" >&2; exit 1; }
+  # Both must be this commit: the release in use, and the last one that finished. Mid-update they differ.
+  # shellcheck source=/dev/null
+  paths=$(. "$here/instances/staging.conf"; echo "'$STATE_DIR/good' '$APP_ROOT/current'")
+  # shellcheck disable=SC2029  # the paths are meant to expand here
+  staged=$(ssh "$host" "set -- $paths; cat \"\$1\" && basename \"\$(readlink \"\$2\")\"") \
+    || { echo "ABORT: couldn't read which commit staging is running" >&2; exit 1; }
+  [ "$staged" = "$sha"$'\n'"$sha" ] \
+    || { echo "ABORT: staging is running ${staged//$'\n'/ and }, not $sha. Staging comes first: see CLAUDE.md" >&2; exit 1; }
 fi
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 bash "$here/pack.sh" "$(git rev-parse --show-toplevel)" "$sha" "$work/app.tar"

@@ -35,7 +35,7 @@ staging branch. This is the company standard for every customer site.
    because going back to an older release doesn't undo a database change.
 4. **`deploy.sh` refuses a commit that staging isn't running.** Don't work round that. It usually means staging is stuck:
    find out why (`journalctl -u church-system-staging-update` on the server) and tell Gary.
-5. **Changed `deploy/pack.sh`, `deploy/install-release.sh`, `deploy/instances/staging.conf` or a script in
+5. **Changed `deploy/pack.sh`, `deploy/install-release.sh`, `deploy/instances/staging.conf` or anything in
    `deploy/staging/`?** The server runs its own reviewed copies, placed by hand, so staging can stop updating until they
    are copied again (`deploy/README.md`, Staging). Say so in the PR and to Gary.
 
