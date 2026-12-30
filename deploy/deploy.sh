@@ -12,6 +12,11 @@ ref=${2:-origin/main}
 here=$(cd "$(dirname "$0")" && pwd)
 git fetch -q origin
 sha=$(git rev-parse --short=12 "$ref^{commit}")
+# An old checkout holds old copies of these scripts, with old checks. The release tools must be main's own.
+if [ -n "$(git -C "$here" status --porcelain --untracked-files=all -- .)" ] || ! git -C "$here" diff --quiet origin/main -- .; then
+  echo "ABORT: deploy/ here isn't the same as on main. Run: git switch main && git merge --ff-only origin/main" >&2
+  exit 1
+fi
 # Staging first: only the commit staging is running now, which is the one that was looked at, may go live.
 if [ "${ALLOW_UNSTAGED:-}" = 1 ]; then
   echo "WARNING: ALLOW_UNSTAGED=1, so $sha goes live without a check that staging ran it"
