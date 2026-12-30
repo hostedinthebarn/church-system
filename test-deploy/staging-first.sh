@@ -23,7 +23,7 @@ printf '#!/usr/bin/env bash\nexec bash -c "$2"\n' >"$t/bin/ssh"
 printf '#!/usr/bin/env bash\nexit 1\n' >"$t/bin/scp"; chmod +x "$t/bin/"*
 staging() { echo "$1" >"$t/state/good"; ln -sfn "$t/app/releases/$2" "$t/app/current"; }   # last finished, in use
 deploy() { (cd "$t/repo" && PATH="$t/bin:$PATH" bash deploy/deploy.sh host "$@" 2>&1) || true; }
-verdict() { case $1 in *PACKED*) echo went-on ;; *"Staging comes first"*) echo refused ;; *"couldn't read"*) echo unreadable ;; *) echo "$1" ;; esac; }
+verdict() { case $1 in *PACKED*) echo went-on ;; *"isn't the same as on main"*) echo old-tools ;; *"Staging comes first"*) echo refused ;; *"couldn't read"*) echo unreadable ;; *) echo "$1" ;; esac; }
 
 staging "$new" "$new"
 check "the commit on staging goes on" went-on "$(verdict "$(deploy "$new")")"
@@ -59,5 +59,18 @@ check "tries on an older commit don't count" 0 "$(field gave_up)"
 staging "$old" "$new"; status
 check "an update cut short: the release in use is reported" "$new" "$(field running)"
 check "readable by the monitor" 644 "$(stat -c %a "$t/run/status" 2>/dev/null || stat -f %Lp "$t/run/status")"
+
+# The release tools themselves must be main's: an old checkout would skip checks added since.
+staging "$new" "$new"
+echo "# edited" >>"$t/repo/deploy/pack.sh"
+check "edited tools are refused" old-tools "$(verdict "$(deploy "$new")")"
+g checkout -q -- deploy; echo x >"$t/repo/deploy/stray.conf"
+check "a stray file among the tools is refused" old-tools "$(verdict "$(deploy "$new")")"
+rm "$t/repo/deploy/stray.conf"
+echo "# newer" >>"$t/repo/deploy/pack.sh"; g commit -qam three; g push -q origin main; g reset -q --hard "$new"
+check "a checkout behind main is refused" old-tools "$(verdict "$(deploy "$new")")"
+check "the staging override doesn't skip it" old-tools "$(verdict "$(ALLOW_UNSTAGED=1 deploy "$new")")"
+g merge -q --ff-only origin/main
+check "up to date again, the commit on staging goes on" went-on "$(verdict "$(deploy "$new")")"
 
 echo "$ok passed, $bad failed"; [ "$bad" = 0 ]

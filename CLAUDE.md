@@ -51,7 +51,8 @@ staging branch. This is the company standard for every customer site.
 3. **Promote the exact commit Gary looked at:** `deploy/deploy.sh <ssh-host> <commit>`. Always name the commit: with none,
    the script takes the newest `main`, which may hold later work. Take a database backup first (`deploy/RESTORE.md`),
    because going back to an older release doesn't undo a database change.
-4. **`deploy.sh` refuses a commit that staging isn't running.** Don't work round that. It usually means staging is stuck:
+4. **`deploy.sh` refuses a commit that staging isn't running,** or to run from a `deploy/` folder that differs from
+   `main`'s (update the checkout first). Don't work round either. The first usually means staging is stuck:
    find out why (`journalctl -u church-system-staging-update` on the server) and tell Gary.
 5. **Changed `deploy/pack.sh`, `deploy/install-release.sh`, `deploy/instances/staging.conf` or anything in
    `deploy/staging/`?** The server runs its own reviewed copies, placed by hand, so staging can stop updating until they
