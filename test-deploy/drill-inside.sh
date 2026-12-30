@@ -19,6 +19,7 @@ mongosh --quiet "$live" --eval '
 head -c 300000 /dev/urandom >"$data/uploads/attachments/photo.jpg"
 echo "made-up file" >"$data/uploads/attachments/note.txt"
 echo "{}" >"$data/data/settings.json"
+mkdir -p "$data/data/temp/webpack-cache"; echo "rebuilt by the app" >"$data/data/temp/webpack-cache/1.pack"
 
 # The env file backup.sh reads, as on a server. The key file is restic's own
 # setting; restic reads it from the environment.
@@ -31,6 +32,7 @@ CHURCH_DATA_DIR=$data
 BACKUP_KEEP_WITHIN=35d
 RESTIC_REPOSITORY=/srv/restic
 RESTIC_PASSWORD_FILE=/etc/drill/restic-key
+BACKUP_STAMP_FILE=/etc/drill/last-good
 ENV
 export BACKUP_ENV_FILE=/etc/drill/env
 # shellcheck source=/dev/null
@@ -38,7 +40,7 @@ set -a; . /etc/drill/env; set +a
 restic init --quiet >/dev/null
 
 counts() { mongosh --quiet "$1" --eval 'db.getCollectionNames().sort().map(c => c + "=" + db[c].countDocuments()).join(" ")'; }
-sums() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum); }
+sums() { (cd "$1" && find . -type f -not -path "./data/temp/*" -print0 | sort -z | xargs -0 sha256sum); }
 before_counts=$(counts "$live")
 before_sums=$(sums "$data")
 
@@ -46,6 +48,10 @@ bash /deploy/backup.sh
 bash /deploy/backup.sh   # a second night: still one repository, two snapshots
 [ "$(restic snapshots --json | grep -o '"id"' | wc -l)" -eq 2 ] || { echo "FAIL: expected 2 snapshots"; exit 1; }
 restic check --read-data --quiet
+[ $(( $(date +%s) - $(cat /etc/drill/last-good) )) -lt 60 ] || { echo "FAIL: no fresh time stamp"; exit 1; }
+rm /etc/drill/last-good
+if CHURCH_DATA_DIR=/nowhere BACKUP_ENV_FILE=/nowhere APOS_MONGODB_URI=$live bash /deploy/backup.sh 2>/dev/null; then echo "FAIL: backed up a missing folder"; exit 1; fi
+[ ! -e /etc/drill/last-good ] || { echo "FAIL: a failed backup left a time stamp"; exit 1; }
 
 # Refuses to restore over the live database.
 if bash /deploy/restore.sh "$live" /tmp/x 2>/dev/null; then echo "FAIL: restored over the live database"; exit 1; fi
@@ -57,6 +63,7 @@ start=$(date +%s)
 bash /deploy/restore.sh "$drill" /srv/restored
 took=$(( $(date +%s) - start ))
 
+[ ! -e /srv/restored/data/temp ] || { echo "FAIL: the build cache was backed up"; exit 1; }
 after_counts=$(counts "$drill")
 after_sums=$(sums /srv/restored)
 [ "$before_counts" = "$after_counts" ] || { echo "FAIL: counts differ"; echo "$before_counts"; echo "$after_counts"; exit 1; }
