@@ -66,6 +66,9 @@ echo "# edited" >>"$t/repo/deploy/pack.sh"
 check "edited tools are refused" old-tools "$(verdict "$(deploy "$new")")"
 g checkout -q -- deploy; echo x >"$t/repo/deploy/stray.conf"
 check "a stray file among the tools is refused" old-tools "$(verdict "$(deploy "$new")")"
+g config status.showUntrackedFiles no
+check "even when git is set to hide stray files" old-tools "$(verdict "$(deploy "$new")")"
+g config --unset status.showUntrackedFiles
 rm "$t/repo/deploy/stray.conf"
 echo "# newer" >>"$t/repo/deploy/pack.sh"; g commit -qam three; g push -q origin main; g reset -q --hard "$new"
 check "a checkout behind main is refused" old-tools "$(verdict "$(deploy "$new")")"

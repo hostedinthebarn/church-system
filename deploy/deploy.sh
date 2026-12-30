@@ -13,7 +13,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 git fetch -q origin
 sha=$(git rev-parse --short=12 "$ref^{commit}")
 # An old checkout holds old copies of these scripts, with old checks. The release tools must be main's own.
-if [ -n "$(git -C "$here" status --porcelain -- .)" ] || ! git -C "$here" diff --quiet origin/main -- .; then
+if [ -n "$(git -C "$here" status --porcelain --untracked-files=all -- .)" ] || ! git -C "$here" diff --quiet origin/main -- .; then
   echo "ABORT: deploy/ here isn't the same as on main. Run: git switch main && git merge --ff-only origin/main" >&2
   exit 1
 fi
