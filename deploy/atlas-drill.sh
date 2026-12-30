@@ -16,8 +16,9 @@
 #       Round-trip latency to the cluster, connections, storage against the
 #       free tier's limit, and operations per second over the interval.
 #
-# URIs are read into the environment and handed to mongosh through a script
-# file, never put on a command line where `ps` would show their credentials.
+# mongosh gets the URI through the environment, not its command line. This script
+# (and restore.sh) do take it as an argument, so `ps` shows it to other users of the
+# machine while they run: use a drill-only database user, and delete it afterwards.
 # An Atlas user lives in the "admin" database, so give the URI ?authSource=admin
 # (restore.sh otherwise signs in against the target database).
 # Limits are Atlas Free (M0)'s published ones, overridable for another tier:

@@ -7,8 +7,8 @@ Nothing church-specific is in this file. Names, the bucket and the keys come fro
 ## Before you start (needs the owner of each account)
 
 - The backup repository (`RESTIC_REPOSITORY`, in the HITB storage account for now) and its key.
-- An Atlas project with a free cluster. Make a database user for the drill only, limit the network access list to the scratch Linode's IP, and note the cluster's region. Put the connection string in `/etc/lgc/drill-env` as `ATLAS_URI='mongodb+srv://<user>:<password>@<cluster-host>/<scratch-db>?authSource=admin'` (mode 600). `authSource=admin` is needed: Atlas users live in `admin`.
-- A scratch Linode in the same region as production will be, built as in `deploy/README.md`.
+- An Atlas project with a free cluster. Make a database user for the drill only, limit the network access list to the scratch Linode's IP, and note the cluster's region. Copy the connection string Atlas gives you into `/etc/lgc/drill-env` (mode 600) as `ATLAS_URI`, with the drill user's sign-in, the scratch database's name after the host, and `?authSource=admin` on the end. `authSource=admin` is needed: Atlas users live in `admin`.
+- A scratch Linode of the production size (**2 GB**) in the same region as production will be, built as in `deploy/README.md`.
 - `mongosh`, `mongodb-database-tools` and `restic` on the demo server and the scratch Linode.
 
 ## Steps (write each time down)
@@ -22,6 +22,7 @@ Nothing church-specific is in this file. Names, the bucket and the keys come fro
    - operations per second, peak and typical, against 100/s
    - storage against 0.5 GB
    - connections, peak, against 500
+   - memory on the 2 GB server: at rest, while a bulletin PDF renders (Chrome's total), and whether any swap is used (`free -m`, before and during). If it comes close to the limit, say so on LGC-147 so the plan can show the 4 GB size
    - latency from the Linode to the cluster (median and p95), and any page that felt slow
 7. **Delete the scratch resources**, then confirm: the scratch Linode, its backups, the scratch Atlas database (or cluster, if only the drill used it) and database user, and the restored files. Keep the repository snapshot only if it is the real demo backup.
 8. **Write it up** in the LGC-147 plan and the DRP (LGC-186): the steps as run, the timing of each, the measurements, anything that broke and how it was fixed.
