@@ -948,5 +948,16 @@
   "widgetSocialLinksHeadingHelp": "Leave empty for \"Follow us\". The links are set in the site settings; with none set, this block does not show.",
   "widgetGive": "Give button",
   "widgetGiveDescription": "A button to the church's online giving page, from the site settings.",
-  "widgetGiveLabelHelp": "Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show."
+  "widgetGiveLabelHelp": "Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show.",
+  "bulletinFromPostButton": "Fill the bulletin box",
+  "bulletinFromPostDone": "Added to the bulletin for {{date}}. It is marked as unconfirmed until the office reads it.",
+  "bulletinFromPostAlready": "This post is already in the bulletin for {{date}}. Nothing was changed.",
+  "bulletinFromPostOpen": "Open the bulletin",
+  "bulletinFromPostFailed": "The bulletin box could not be filled.",
+  "bulletinFromPostNotPublished": "Publish the post first. Only a published post can go in the bulletin.",
+  "bulletinFromPostNoSummary": "Add a summary to the post first. The summary is what goes in the bulletin.",
+  "bulletinFromPostTooLong": "The post's summary is longer than {{max}} characters. Shorten it first.",
+  "bulletinFromPostNoUrl": "The post has no web address yet, so the bulletin can't point to it.",
+  "bulletinFromPostNoDate": "The post has no date, so there is no Sunday to put it in.",
+  "bulletinFromPostLocked": "The bulletin for {{date}} is already signed off or printed. Ask the office to reopen it before changing it."
 }

@@ -948,5 +948,16 @@
   "widgetSocialLinksHeadingHelp": "[es] Leave empty for \"Follow us\". The links are set in the site settings; with none set, this block does not show.",
   "widgetGive": "[es] Give button",
   "widgetGiveDescription": "[es] A button to the church's online giving page, from the site settings.",
-  "widgetGiveLabelHelp": "[es] Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show."
+  "widgetGiveLabelHelp": "[es] Leave empty for \"Give\". The link is the online giving link in the site settings; with none set, this block does not show.",
+  "bulletinFromPostButton": "[es] Fill the bulletin box",
+  "bulletinFromPostDone": "[es] Added to the bulletin for {{date}}. It is marked as unconfirmed until the office reads it.",
+  "bulletinFromPostAlready": "[es] This post is already in the bulletin for {{date}}. Nothing was changed.",
+  "bulletinFromPostOpen": "[es] Open the bulletin",
+  "bulletinFromPostFailed": "[es] The bulletin box could not be filled.",
+  "bulletinFromPostNotPublished": "[es] Publish the post first. Only a published post can go in the bulletin.",
+  "bulletinFromPostNoSummary": "[es] Add a summary to the post first. The summary is what goes in the bulletin.",
+  "bulletinFromPostTooLong": "[es] The post's summary is longer than {{max}} characters. Shorten it first.",
+  "bulletinFromPostNoUrl": "[es] The post has no web address yet, so the bulletin can't point to it.",
+  "bulletinFromPostNoDate": "[es] The post has no date, so there is no Sunday to put it in.",
+  "bulletinFromPostLocked": "[es] The bulletin for {{date}} is already signed off or printed. Ask the office to reopen it before changing it."
 }

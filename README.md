@@ -57,6 +57,17 @@ The office builds the weekly bulletin at `/bulletin/<date>/edit`; a person signs
 - **Values come from config.** The coming Sunday is worked out in the site's time zone (`timeZone` in the site config); nothing about the church is in the code.
 - **Tests use made-up names, dates and text only.** `packages/bulletin-logic/test/carry.test.js`, `test-db/bulletin-prefill.test.js` and `test-db/church-mcp-weekly.test.js` cover the carry-over, the "never touch existing content" rule, the flags, the refusals and the sign-off rule.
 
+### Filling the bulletin box from a blog post (LGC-228)
+
+Scott's weekly update is a blog post (LGC-131). Once a post is published, "Fill the bulletin box" in its menu in the Blog posts manager (and in its editor) adds the post to the bulletin. Build choices, decided with Gary on 2026-12-30:
+
+- **Which box.** Announcements, the one typed box that is a list of notices.
+- **Which week.** The Sunday on or after the post's date (`publishedOn`); a post dated on a Sunday goes in that Sunday's bulletin. The office can move the text by hand.
+- **What goes in.** The post's summary (at most the summary field's limit, 300 characters) on one line, then the post's web address, as one new item after whatever the box already holds. Nothing already there is changed. If the post's address is already in the box, nothing is written. The address is built from `APOS_BASE_URL` (the site's own host when it isn't set outside production, and no button result at all in production without it).
+- **Unconfirmed.** The box is flagged "drafted by Claude" like every box the system writes, and sign-off waits until a person edits it or presses "I have read this".
+- **What it never does.** It never signs off, prints or changes the status; it refuses a week that is signed off or printed; a post with no published version writes nothing; a post with no summary is refused. Only office admins can use it.
+- **Where.** `POST /bulletin/from-post/<post id>` (`modules/bulletin/lib/from-post.js`); the button is `modules/blog-post/ui/apos/apps/BulletinFromPost.js`; the date and text rules are `sundayOnOrAfter`, `postItem` and `appendItem` in `packages/bulletin-logic`. Tests: `packages/bulletin-logic/test/fill.test.js`, `test-db/bulletin-from-post.test.js`, `e2e/bulletin-from-post.spec.js`.
+
 ### Events and calendar feeds (LGC-41)
 
 Events are `@apostrophecms/event` 1.0.2, extended in `modules/@apostrophecms/event` with `improve`.

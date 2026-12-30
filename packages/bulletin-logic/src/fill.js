@@ -29,6 +29,12 @@ export function isSunday(date) {
   return weekdayIndex(date) === 0;
 }
 
+// The Sunday on or after a date: the bulletin a blog post's update goes in
+// (LGC-228). A Sunday is its own answer.
+export function sundayOnOrAfter(date) {
+  return addDaysIso(date, (7 - weekdayIndex(date)) % 7);
+}
+
 // "Sunday, November 15, 2026"
 export function longDate(date) {
   const { y, m, d } = parts(date);
@@ -95,6 +101,44 @@ export function textToBlocks(text) {
   }
   flush();
   return blocks;
+}
+
+// ---- A blog post as an announcement ----------------------------------------
+
+// What a post's summary may be, when the post's own field doesn't say.
+export const POST_SUMMARY_MAX = 300;
+
+// The item "Fill the bulletin box" adds from a published post (LGC-228): the
+// post's summary on one line, then the post's web address. `url` must be
+// absolute: a printed relative path is no use to a reader. Returns
+// `{ text }`, or `{ error }` with one of `no-summary`, `summary-too-long`
+// or `no-url`, for the caller to say in the church's words.
+export function postItem({ summary, url, max = POST_SUMMARY_MAX }) {
+  const line = String(summary || '').replace(/\s+/g, ' ').trim();
+  if (!line) {
+    return { error: 'no-summary' };
+  }
+  if (line.length > max) {
+    return { error: 'summary-too-long' };
+  }
+  if (!/^https?:\/\/\S+$/.test(url || '')) {
+    return { error: 'no-url' };
+  }
+  return { text: `${line}\n${url}` };
+}
+
+// Adds an item after what the box already holds, never over it, separated by
+// a blank line. The same address twice writes nothing: `added` is false and
+// the text comes back as it was.
+export function appendItem({ existing, item, url }) {
+  const have = String(existing ?? '');
+  const escaped = String(url).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // An address that is only the start of a longer one doesn't count.
+  if (new RegExp(`${escaped}(?![\\w%~/-])`).test(have)) {
+    return { text: have, added: false };
+  }
+  const kept = have.replace(/\s+$/, '');
+  return { text: kept ? `${kept}\n\n${item}` : item, added: true };
 }
 
 // ---- Roster ----------------------------------------------------------------
