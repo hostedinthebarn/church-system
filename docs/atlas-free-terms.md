@@ -1,6 +1,6 @@
 # Atlas Free (M0): production use, terms and region (LGC-227, for LGC-147)
 
-Read on **2026-12-29**. This is a plain-language reading of MongoDB's published pages, not a legal opinion. Accepting MongoDB's terms for the church is Gary's call (legal gate).
+Read on **2026-12-29**. This is a plain-language reading of MongoDB's published pages, not a legal opinion. Accepting MongoDB's terms is for the account's owner to decide.
 
 ## The short answer
 
@@ -50,7 +50,7 @@ Read on **2026-12-29**. This is a plain-language reading of MongoDB's published 
 
 ## Latency from the Linode
 
-- **Not measured.** I have no access to the Linode or to any Atlas cluster. Gary's Linode is in Dallas, so a cluster in GCP Dallas is the same metro area but a different provider, so the traffic crosses the public internet or a peering point. My expectation is a few milliseconds, ⚠️ UNMEASURED.
+- **Not measured.** I have no access to the Linode or to any Atlas cluster. The planned server is in Dallas, so a cluster in GCP Dallas is the same metro area but a different provider, so the traffic crosses the public internet or a peering point. My expectation is a few milliseconds, ⚠️ UNMEASURED.
 - **Why it matters.** A page can run several database queries, one after the other. Each extra millisecond is paid per query, so 3 ms is fine and 40 ms (a cluster in Virginia or Ohio) is visible.
 - **How to measure it:** `scripts/db-latency.js` sends 50 `ping` commands, which touch no data, and prints min, median, p95 and max. Run it on the Linode against the real cluster:
 
@@ -63,6 +63,6 @@ Read on **2026-12-29**. This is a plain-language reading of MongoDB's published 
 ## What this changes in the migration plan
 
 1. Keep **Atlas Free** as the baseline, because nothing forbids it. Add the three real risks in plain words: MongoDB can end or pause it on notice, there's no uptime promise, and there are no built-in backups.
-2. Name **Flex** as the first step up, with the honest note that MongoDB also markets Flex for development, so **Dedicated (from $56.94 a month)** is the only tier MongoDB calls production. The elders' number stays about $17 a month, and the upgrade path is shown as a range.
+2. Name **Flex** as the first step up, with the honest note that MongoDB also markets Flex for development, so **Dedicated (from $56.94 a month)** is the only tier MongoDB calls production. Show the upgrade path as a range.
 3. Ask MongoDB support in writing, once the church's account exists, whether a small production website on Free is acceptable. "Free and Flex include free Basic Support", so the question costs nothing. File the answer on LGC-147.
 4. Add the Dallas region check and the latency run to the LGC-152 restore drill.
