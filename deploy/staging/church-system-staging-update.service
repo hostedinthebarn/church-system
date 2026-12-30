@@ -9,6 +9,11 @@ User=lgc-staging
 Group=lgc-staging
 Environment=HOME=/opt/lgc-staging
 ExecStart=/bin/bash /usr/local/lib/church-system/staging-update.sh
+# After every run, good or bad: how staging is doing, for the monitor to read. Commits and file names only.
+ExecStopPost=/bin/bash /usr/local/lib/church-system/staging-status.sh
+RuntimeDirectory=church-staging
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
 TimeoutStartSec=15min
 # The live site shares this server and comes first.
 Nice=15

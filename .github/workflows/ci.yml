@@ -46,3 +46,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Backup and restore drill
         run: bash test-deploy/backup-drill.sh
+  # LGC-211: only the commit staging is running may go live, and a stuck staging says so. Bash and git only.
+  staging-first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Staging comes first
+        run: bash test-deploy/staging-first.sh

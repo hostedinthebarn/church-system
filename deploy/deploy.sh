@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy a commit of church-system to the live site. Run from a clean checkout:
-#   deploy/deploy.sh <ssh-host> [git-ref]        (ref defaults to origin/main)
+#   deploy/deploy.sh <ssh-host> [git-ref]        (ref defaults to origin/main; name the commit that was looked at)
 # Staging updates itself on every merge (staging-update.sh); this is the step that promotes a commit.
 # Rules (Hosted in the Barn deploy rules):
 #   - Allowlist, never denylist, and scan what ships: pack.sh.
@@ -12,6 +12,13 @@ ref=${2:-origin/main}
 here=$(cd "$(dirname "$0")" && pwd)
 git fetch -q origin
 sha=$(git rev-parse --short=12 "$ref^{commit}")
+# Staging first: only the commit staging is running now, which is the one that was looked at, may go live.
+if [ "${ALLOW_UNSTAGED:-}" = 1 ]; then
+  echo "WARNING: ALLOW_UNSTAGED=1, so $sha goes live without a check that staging ran it"
+else
+  staged=$(ssh "$host" cat /var/lib/lgc-staging/good) || { echo "ABORT: couldn't read which commit staging is running" >&2; exit 1; }
+  [ "$staged" = "$sha" ] || { echo "ABORT: staging is running ${staged:-nothing}, not $sha. Staging comes first: see CLAUDE.md" >&2; exit 1; }
+fi
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 bash "$here/pack.sh" "$(git rev-parse --show-toplevel)" "$sha" "$work/app.tar"
 dir=$(ssh "$host" mktemp -d /tmp/church-deploy.XXXXXX)
