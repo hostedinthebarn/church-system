@@ -53,6 +53,8 @@ The first is in the app's environment file (`/etc/lgc/env`, mode 640). **The res
 
 **A drill** (nothing live is touched): restore into a scratch database and folder on another machine, start the app against them with mail off, and make the same checks. `test-deploy/backup-drill.sh` does this automatically against made-up data in Docker, and CI runs it on every change: counts per collection and a checksum of every file must match.
 
+The drill against MongoDB Atlas (restore onto a scratch Linode, run the app on Atlas, measure it against the free tier's limits) is in `deploy/DRILL.md`, with `deploy/atlas-drill.sh` to time and measure it.
+
 ## Quarterly
 
 Run a drill against the real backups, record the date, how long it took and the checks, and confirm the alert still fires by pausing the timer for a night.
