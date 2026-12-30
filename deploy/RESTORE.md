@@ -11,11 +11,11 @@ Every night at 02:30, `deploy/backup.sh` (run by `church-system-backup.timer`) t
 
 and stores both in **one encrypted restic snapshot**, so a restore always brings back a database and the files that go with it. Snapshots older than `BACKUP_KEEP_WITHIN` (35 days, from the data agreement) are deleted, so deleted data ages out. A light integrity check runs after each backup.
 
-Directory photos are in the database, so the dump covers them.
+Directory photos are in the database, so the dump covers them. `data/temp` is left out: it's a build cache the app makes again.
 
 ## Where the settings are
 
-In the server's environment file (`/etc/lgc/env`, mode 640), next to the app's own settings:
+The first is in the app's environment file (`/etc/lgc/env`, mode 640). **The rest go in `/etc/lgc/backup.env`, owned by root, mode 600,** so the website can't read the key that opens the backups or the one that could delete them:
 
 | Setting | What it is |
 |---|---|
@@ -32,10 +32,11 @@ In the server's environment file (`/etc/lgc/env`, mode 640), next to the app's o
 ## Install on a server
 
 1. Install `restic` and `mongodb-database-tools` (for `mongodump` and `mongorestore`, matching the server's MongoDB version).
-2. Add the settings above to the environment file. Initialise the repository once: `set -a; . /etc/lgc/env; set +a; restic init`.
-3. Copy `deploy/church-system-backup.service`, `church-system-backup-failed.service` and `church-system-backup.timer` to `/etc/systemd/system/`, then `systemctl daemon-reload && systemctl enable --now church-system-backup.timer`.
-4. Run one backup by hand and read the result: `systemctl start church-system-backup && journalctl -u church-system-backup -n 20`.
-5. Do a restore drill (below) before any real church data goes in, and write its date and result in the go-live checklist.
+2. Create `/etc/lgc/backup.env` with the settings above. Initialise the repository once: `set -a; . /etc/lgc/backup.env; set +a; restic init`.
+3. Copy `deploy/backup.sh` to `/usr/local/lib/church-system/`, owned by root, mode 755. **The service runs that copy, not the one in the release,** because the app's user can write to releases and this job runs as root. Copy it again after any change to `backup.sh`.
+4. Copy `deploy/church-system-backup.service`, `church-system-backup-failed.service` and `church-system-backup.timer` to `/etc/systemd/system/`, then `systemctl daemon-reload && systemctl enable --now church-system-backup.timer`.
+5. Run one backup by hand and read the result: `systemctl start church-system-backup && journalctl -u church-system-backup -n 20`.
+6. Do a restore drill (below) before any real church data goes in, and write its date and result in the go-live checklist.
 
 ## Restore
 
@@ -46,7 +47,7 @@ In the server's environment file (`/etc/lgc/env`, mode 640), next to the app's o
 1. Build the server as in `deploy/README.md`, deploy the app, and stop it: `systemctl stop church-system`.
 2. Put the backup settings and the repository key (from the shared secrets store) in the env file.
 3. `restic snapshots --tag church-system` lists what there is. Pick the newest unless you know the damage is older.
-4. `RESTORE_OVER_LIVE=yes deploy/restore.sh "$APOS_MONGODB_URI" /var/lib/lgc` (with the env file loaded). The database's collections are replaced, and the files are copied into the folder.
+4. `RESTORE_OVER_LIVE=yes deploy/restore.sh "$APOS_MONGODB_URI" /var/lib/lgc` (with both env files loaded). The database's collections are replaced, and the files are copied into the folder.
 5. `chown -R lgc:lgc /var/lib/lgc`, then `systemctl start church-system`.
 6. **Check:** the home page and calendar load; an office admin can sign in; household and people counts look right; a directory photo and a CMS image load.
 
