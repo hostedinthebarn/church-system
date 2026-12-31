@@ -24,7 +24,7 @@ How the proof-of-concept server is built. It is written for any church running t
 
 ## Deploying the app
 
-`deploy/deploy.sh <ssh-host> [git-ref]` (the ref defaults to `origin/main`). It:
+`deploy/deploy.sh <ssh-host> [git-ref]` (the ref defaults to `origin/main`). It refuses a commit that staging isn't running at that moment; `ALLOW_UNSTAGED=1` skips that check, for a live site that is down. Then it:
 
 1. **Takes only the app's files from git** (`app.js`, `package.json`, the lockfile, `lib/`, `modules/`, `packages/`, `sites/` and the licence files), never the working tree. Tests, notes and spikes don't leave the machine.
 2. **Scans exactly what ships** for secret-shaped text. Each reviewed false positive is a row in the script (a file and the exact phrase), and any other hit stops the deploy without printing the match.
@@ -41,7 +41,8 @@ Once the site is public, check the same paths again from the internet.
 Every merge to `main` goes to staging first; `deploy.sh` then promotes a commit to the live site when it's been looked at. Staging is a second copy on the same server with its own user, folders, settings, database and port (`instances/staging.conf`).
 
 - **How it updates:** `church-system-staging-update.timer` runs `staging-update.sh`, which fetches `main` from the public repo and installs it if it's new. Nothing outside the server needs a key to it. A commit gets three tries; after that, the next merge, or deleting `/var/lib/lgc-staging/tries`, starts again. If the new version doesn't answer, the previous one goes back.
-- **It never runs as root.** The updater is the staging user, and `/etc/sudoers.d/church-system-staging` lets that user do one thing: restart the staging service. The scripts it runs are a root-owned copy in `/usr/local/lib/church-system/` (`pack.sh`, `install-release.sh`, `staging-update.sh`, `staging.conf`), placed by hand. Copy them again after reviewing a change to them.
+- **It never runs as root.** The updater is the staging user, and `/etc/sudoers.d/church-system-staging` lets that user do one thing: restart the staging service. The scripts it runs are a root-owned copy in `/usr/local/lib/church-system/` (`pack.sh`, `install-release.sh`, `staging-update.sh`, `staging-status.sh`, `staging.conf`), placed by hand. Copy them again after reviewing a change to them: an old copy can stop staging from updating. The units go to `/etc/systemd/system/`; after changing one, copy it there and run `systemctl daemon-reload`.
+- **How it's doing:** after every run, `staging-status.sh` writes `/run/church-staging/status`: the newest commit on `main`, the one staging is running, whether it gave up, and which of the hand-placed copies differ from the repo. It holds no settings, so a monitoring account can be allowed to read that one file.
 - **What still is shared:** the server's memory, and the local ports. Staging can open the live database's port, so the separation there is the database logins. A live deploy stops staging until it's finished, because two builds don't fit in memory. If a live deploy is killed outright, staging stays stopped until you run `systemctl start church-system-staging church-system-staging-update.timer` or the server restarts.
 - **Settings** in `/etc/lgc-staging/env`: the same names as the live site, with its own database user and session secret, `PORT=3001` and `CHURCH_DEMO_MODE=1`. Leave out every mail setting, so mail goes to the fake outbox and none is sent. Fill the database with `node app church-demo:seed` (made-up people).
 - **Keep it behind a login** (Cloudflare Access) before adding its DNS route.

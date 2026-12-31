@@ -31,6 +31,18 @@ The church's own tools (`modules/church-mcp`, tagged `mcp`, so the site's own as
 | `task_add`, `task_tick`, `task_untick` | Add a one-off task; tick or untick one under the signed-in person's name. This week only. | office | this PR |
 | `directory_search` | Households and people by name, household or serving role: names and serving roles only. The directory's own listing (active, not visitors, not households that left). | office, demo data only | this PR |
 
+## Drafting the weekly update as a blog post (LGC-231)
+
+The weekly update lives in a blog post (LGC-131). Claude may draft it from the author's rough notes; the author or the office edits and publishes it. Checked through a real MCP client, connected as the office administrator (`test-db/mcp-blog-draft.test.js`):
+
+- `create_piece` with type `blog-post` makes a **draft** (never a published copy) with a title, a date, a summary and, through `add_widgets` on the area `body`, the text. The body is an area, so `create_piece` can't carry it: Claude adds a rich-text widget afterwards.
+- **No date given: today's date**, in the church's time zone. This is the one church change: the blog post type's `newInstance` (`modules/blog-post`). A date is required to publish.
+- **The summary is 300 characters or fewer.** An over-long one is not refused: Apostrophe cuts it at 300, in `create_piece` and `update_document` alike, and Claude isn't told. Claude should keep the summary short itself; the person editing it sees the cut text.
+- **Claude can't publish it.** With `publish_document` switched on in a test, the call comes back "forbidden" and no published copy exists. In production the tool is off.
+- The draft shows in the editor's Blog posts list, unpublished.
+
+No church tool was needed, so there is no new audit entry: Apostrophe's change log (`get_changes`) records the writes of the generic tools.
+
 ## Every tool of the old package, and what replaced it
 
 | Old tool | Now | Notes |

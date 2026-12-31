@@ -1,6 +1,6 @@
 # /etc/systemd/system/church-system-backup.service: the nightly backup (LGC-189).
-# Runs as root: it reads the uploads folder and the env file. Settings are in
-# the env file (deploy/backup.sh lists them); nothing church-specific is here.
+# Runs as root, so it runs root's own copy of backup.sh, never the one in the
+# release: the app's user can write there. Settings: backup.sh lists them.
 [Unit]
 Description=church-system: back up the database and uploads
 After=mongod.service network-online.target
@@ -9,6 +9,16 @@ OnFailure=church-system-backup-failed.service
 
 [Service]
 Type=oneshot
-ExecStart=/opt/lgc/current/deploy/backup.sh
+# Root only (mode 600): the storage and encryption settings, which the app must not be able to read.
+EnvironmentFile=/etc/lgc/backup.env
+ExecStart=/usr/local/lib/church-system/backup.sh
+CacheDirectory=church-system-backup
+CacheDirectoryMode=0700
+StateDirectory=church-system-backup
+Environment=RESTIC_CACHE_DIR=/var/cache/church-system-backup
+Environment=BACKUP_STAMP_FILE=/var/lib/church-system-backup/last-good
+TimeoutStartSec=1800
+PrivateTmp=true
+NoNewPrivileges=true
 Nice=10
 IOSchedulingClass=idle
