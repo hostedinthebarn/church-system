@@ -33,7 +33,7 @@ The church's own tools (`modules/church-mcp`, tagged `mcp`, so the site's own as
 
 ## Drafting the weekly update as a blog post (LGC-231)
 
-Scott's weekly update lives in a blog post (LGC-131). Claude may draft it from his rough notes; Scott or the office edits and publishes it. Checked through a real MCP client, connected as the office administrator (`test-db/mcp-blog-draft.test.js`):
+The weekly update lives in a blog post (LGC-131). Claude may draft it from the author's rough notes; the author or the office edits and publishes it. Checked through a real MCP client, connected as the office administrator (`test-db/mcp-blog-draft.test.js`):
 
 - `create_piece` with type `blog-post` makes a **draft** (never a published copy) with a title, a date, a summary and, through `add_widgets` on the area `body`, the text. The body is an area, so `create_piece` can't carry it: Claude adds a rich-text widget afterwards.
 - **No date given: today's date**, in the church's time zone. This is the one church change: the blog post type's `newInstance` (`modules/blog-post`). A date is required to publish.
