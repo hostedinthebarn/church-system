@@ -2,7 +2,8 @@ import './clock.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays, pillDate, celebrationRows
+  addDaysIso, isSunday, longDate, whenText, daysText, textToBlocks, fillServing, fillEvents, fillBirthdays, pillDate, celebrationRows,
+  sundayOnOrAfter, POST_SUMMARY_MAX, postItem, appendItem
 } from '../src/index.js';
 
 test('dates', () => {
@@ -242,4 +243,58 @@ test('celebrationRows: minors only with the church setting, and never in a coupl
   assert.deepEqual(names(), [ 'Ann Adult' ]);
   assert.deepEqual(names({ includeMinors: false }), [ 'Ann Adult' ]);
   assert.deepEqual(names({ includeMinors: true }), [ 'Ann Adult', 'Kid Minor' ]);
+});
+
+// ---- A blog post as an announcement (LGC-228) ------------------------------
+
+test('sundayOnOrAfter: a Sunday stays, any other day moves forward to the next one', () => {
+  assert.equal(sundayOnOrAfter('2026-12-27'), '2026-12-27');
+  assert.equal(sundayOnOrAfter('2026-12-28'), '2027-01-03');
+  assert.equal(sundayOnOrAfter('2026-12-21'), '2026-12-27');
+  assert.equal(sundayOnOrAfter('2026-12-26'), '2026-12-27');
+  assert.equal(sundayOnOrAfter('2026-12-31'), '2027-01-03');
+  assert.equal(sundayOnOrAfter('2027-01-01'), '2027-01-03');
+  assert.equal(sundayOnOrAfter('2028-02-26'), '2028-02-27');
+  assert.equal(sundayOnOrAfter('2028-02-28'), '2028-03-05');
+  assert.throws(() => sundayOnOrAfter('Dec 28'), /YYYY-MM-DD/);
+});
+
+test('postItem: the summary on one line, then the address', () => {
+  const url = 'https://church.example.com/blog/weekly-update';
+  assert.deepEqual(postItem({ summary: '  Supper moves\nto the hall.  ', url }), {
+    text: `Supper moves to the hall.\n${url}`
+  });
+  assert.equal(POST_SUMMARY_MAX, 300);
+  assert.equal(postItem({ summary: 'x'.repeat(300), url }).text.split('\n')[0].length, 300);
+  assert.deepEqual(postItem({ summary: 'x'.repeat(301), url }), { error: 'summary-too-long' });
+  assert.deepEqual(postItem({ summary: 'x'.repeat(21), url, max: 20 }), { error: 'summary-too-long' });
+  assert.deepEqual(postItem({ summary: '', url }), { error: 'no-summary' });
+  assert.deepEqual(postItem({ summary: ' \n ', url }), { error: 'no-summary' });
+  assert.deepEqual(postItem({ url }), { error: 'no-summary' });
+  // A relative path or nothing is never printed.
+  assert.deepEqual(postItem({ summary: 'Hi', url: '/blog/weekly-update' }), { error: 'no-url' });
+  assert.deepEqual(postItem({ summary: 'Hi' }), { error: 'no-url' });
+});
+
+test('appendItem: after what is there, never over it, and the same address once', () => {
+  const url = 'https://church.example.com/blog/a.b';
+  const item = `Hello.\n${url}`;
+  assert.deepEqual(appendItem({ existing: '', item, url }), { text: item, added: true });
+  assert.deepEqual(appendItem({ item, url }), { text: item, added: true });
+  assert.deepEqual(appendItem({ existing: '  \n', item, url }), { text: item, added: true });
+  assert.deepEqual(appendItem({ existing: 'Typed by hand.\n\n- Choir 12/17\n', item, url }), {
+    text: `Typed by hand.\n\n- Choir 12/17\n\n${item}`,
+    added: true
+  });
+  // Already there: nothing changes, byte for byte.
+  const there = `Typed.\n\n${item}\n`;
+  assert.deepEqual(appendItem({ existing: there, item, url }), { text: there, added: false });
+  // The dot in an address is a dot, and a longer address is another post.
+  assert.equal(appendItem({ existing: 'https://church.example.com/blog/aXb', item, url }).added, true);
+  assert.equal(appendItem({ existing: `${url}-two`, item, url }).added, true);
+  assert.equal(appendItem({ existing: `${url}/`, item, url }).added, true);
+  assert.equal(appendItem({ existing: `See ${url}.`, item, url }).added, false);
+  // A second copy later in the box still counts, and trailing blanks and tabs go.
+  assert.equal(appendItem({ existing: `${url}-two and ${url}`, item, url }).added, false);
+  assert.equal(appendItem({ existing: `Typed.\t\t \n`, item, url }).text, `Typed.\n\n${item}`);
 });

@@ -12,6 +12,10 @@
 //   POST /bulletin/<date>/preview  the sheet and the warnings for the editor's
 //                                unsaved boxes and ticks; stores nothing (LGC-129)
 //   POST /bulletin/<date>/status draft | signedOff | printed
+//   POST /bulletin/from-post/<post id>  the button on a published blog post
+//                                (LGC-228): adds its summary and address to
+//                                Announcements for the Sunday on or after the
+//                                post's date, flagged as unconfirmed
 //
 // Claude's help (LGC-160): the MCP tool `bulletin_prefill_week` (modules/church-mcp,
 // which runs lib/prefill.js) starts a week from last week's announcements and
@@ -23,6 +27,7 @@ const logic = require('@church-system/bulletin-logic');
 const rules = require('../../lib/rules.js');
 const { renderEditor, renderPreview } = require('./lib/editor.js');
 const { lastWeekText } = require('./lib/last-week.js');
+const { fillFromPost } = require('./lib/from-post.js');
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES = [ 'draft', 'signedOff', 'printed' ];
@@ -674,6 +679,21 @@ module.exports = {
         })
       },
       post: {
+        // "Fill the bulletin box" (LGC-228). Admin only; the CSRF check is
+        // Apostrophe's own, as for the other POSTs. Never signs off or prints.
+        '/bulletin/from-post/:postId': safe(async (req, res) => {
+          if (!self.adminOnly(req, res)) {
+            return;
+          }
+          const result = await fillFromPost(self, req, req.params.postId);
+          res.set('Cache-Control', 'no-store');
+          return res.json({
+            ok: true,
+            ...result,
+            weekLabel: logic.longDate(result.weekOf),
+            editUrl: `/bulletin/${result.weekOf}/edit`
+          });
+        }),
         '/bulletin/:date/save': safe(async (req, res) => {
           const date = self.validDate(req, res);
           if (!date || !self.adminOnly(req, res)) {
