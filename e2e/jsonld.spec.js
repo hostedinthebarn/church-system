@@ -145,6 +145,36 @@ test.describe('signed in', () => {
     expect(events(await blocks(page)).map(e => e.name)).not.toContain('Elders\' meeting');
   });
 
+  // LGC-235: the members-only event's own page. A member can open it and it
+  // carries no structured data; the same address, opened by a visitor who is
+  // not signed in (which is all a search engine is), is a 404 with none.
+  test('a members-only event page has no Event for a member, and is a 404 for anyone else', async ({ page, browser, baseURL }) => {
+    await page.goto(`/calendar?month=${monthOf(addDays(sunday, 9))}`);
+    await page.getByRole('link', { name: 'Elders\' meeting' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Elders\' meeting' })).toBeVisible();
+    expect(await blocks(page)).toHaveLength(0);
+    const address = page.url();
+    const visitor = await browser.newContext({
+      baseURL,
+      storageState: {
+        cookies: [],
+        origins: []
+      }
+    });
+    try {
+      const guest = await visitor.newPage();
+      const response = await guest.goto(address);
+      expect(response.status()).toBe(404);
+      expect(await blocks(guest)).toHaveLength(0);
+      await expect(guest.getByText('Elders\' meeting')).toHaveCount(0);
+      for (const url of [ '/sitemap.xml', '/sitemap_index.xml' ]) {
+        expect((await guest.goto(url)).status(), url).toBe(404);
+      }
+    } finally {
+      await visitor.close();
+    }
+  });
+
   test('the members\' pages have none', async ({ page }) => {
     for (const url of [ '/members', '/members/directory?layout=a', '/roster', '/calendar/subscribe', '/away' ]) {
       await page.goto(url);
