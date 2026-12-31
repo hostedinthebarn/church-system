@@ -294,4 +294,7 @@ test('appendItem: after what is there, never over it, and the same address once'
   assert.equal(appendItem({ existing: `${url}-two`, item, url }).added, true);
   assert.equal(appendItem({ existing: `${url}/`, item, url }).added, true);
   assert.equal(appendItem({ existing: `See ${url}.`, item, url }).added, false);
+  // A second copy later in the box still counts, and trailing blanks and tabs go.
+  assert.equal(appendItem({ existing: `${url}-two and ${url}`, item, url }).added, false);
+  assert.equal(appendItem({ existing: `Typed.\t\t \n`, item, url }).text, `Typed.\n\n${item}`);
 });

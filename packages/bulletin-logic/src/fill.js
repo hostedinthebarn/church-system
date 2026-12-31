@@ -132,12 +132,13 @@ export function postItem({ summary, url, max = POST_SUMMARY_MAX }) {
 // the text comes back as it was.
 export function appendItem({ existing, item, url }) {
   const have = String(existing ?? '');
-  const escaped = String(url).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   // An address that is only the start of a longer one doesn't count.
-  if (new RegExp(`${escaped}(?![\\w%~/-])`).test(have)) {
-    return { text: have, added: false };
+  for (let at = have.indexOf(url); at !== -1; at = have.indexOf(url, at + 1)) {
+    if (!/[\w%~/-]/.test(have.charAt(at + url.length))) {
+      return { text: have, added: false };
+    }
   }
-  const kept = have.replace(/\s+$/, '');
+  const kept = have.trimEnd();
   return { text: kept ? `${kept}\n\n${item}` : item, added: true };
 }
 
