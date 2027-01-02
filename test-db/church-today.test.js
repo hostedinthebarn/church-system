@@ -83,7 +83,9 @@ test('an away date that ends on the church\'s today is still listed, and gone th
 test('the series top-up reaches a year from the church\'s date, not from UTC\'s', async () => {
   // Weekly on Saturdays. A year from the church's 2026-12-31 is 2027-12-31; from UTC's
   // 2027-01-01 it would reach Saturday 2028-01-01.
-  const parent = await apos.event.insert(req, {
+  // Created at the same pretend time: inserting builds the series a year on from today, so
+  // with the real clock this failed every day from 2027-01-01.
+  const parent = await atTime(EVENING, () => apos.event.insert(req, {
     ...apos.event.newInstance(),
     title: 'Saturday work day',
     startDate: '2027-01-02',
@@ -92,7 +94,7 @@ test('the series top-up reaches a year from the church\'s date, not from UTC\'s'
     dateType: 'repeat',
     repeatPattern: 'weekly',
     repeatEnds: 'never'
-  });
+  }));
   const dates = async () => (await apos.doc.db.find({
     type: '@apostrophecms/event',
     aposMode: 'draft',
