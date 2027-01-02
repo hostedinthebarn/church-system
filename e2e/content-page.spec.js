@@ -10,9 +10,24 @@ const AxeBuilder = require('@axe-core/playwright').default;
 
 const PASSWORD = process.env.E2E_ADMIN_PASSWORD || 'e2e-only-password';
 const AXE_TAGS = [ 'wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa' ];
-const SLUG = '/e2e-blocks';
+// The page asks for this slug, but a database that outlives a run (the Worker's,
+// a laptop's) may still hold an older page there; Apostrophe then gives ours
+// the next free slug ('/e2e-blocks1'). The test reads the slug it was given
+// back, never this constant, so an old page can't be shown in its place (LGC-239).
+const WANTED_SLUG = '/e2e-blocks';
 test.describe.configure({ mode: 'serial' });
 test.setTimeout(120_000);
+
+// The page this run made, so the test can delete it and leave nothing behind.
+let madePageId = null;
+test.afterEach(async ({ page }) => {
+  if (!madePageId) {
+    return;
+  }
+  const pageId = madePageId;
+  madePageId = null;
+  await page.request.delete(`/api/v1/@apostrophecms/page/${encodeURIComponent(pageId)}`, { headers: await csrf(page) });
+});
 
 let widgetId = 0;
 const id = () => `e2e${String(++widgetId).padStart(6, '0')}`;
@@ -149,12 +164,18 @@ test('a page built from every block shows, passes axe at three widths and fits a
       _position: 'lastChild',
       type: 'content-page',
       title: 'E2E blocks',
-      slug: SLUG,
+      slug: WANTED_SLUG,
       visibility: 'public',
       main
     }
   });
   expect(made.ok(), await made.text()).toBeTruthy();
+  const created = await made.json();
+  // Deleting the draft takes the published copy with it.
+  madePageId = created._id.replace(/:published$/, ':draft');
+  // Where the page really is, whatever was already in the database.
+  const SLUG = created.slug;
+  expect(SLUG, 'the page keeps the slug it asked for, or the next free one').toMatch(new RegExp(`^${WANTED_SLUG}\\d*$`));
 
   // The public view, signed out.
   const pub = await page.context().browser().newContext({ baseURL: page.url().split('/').slice(0, 3).join('/') });
